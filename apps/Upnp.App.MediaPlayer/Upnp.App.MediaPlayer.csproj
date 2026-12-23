@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <PackageReference Include="Upnp.Client" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="LibVLCSharp" />
   </ItemGroup>
 

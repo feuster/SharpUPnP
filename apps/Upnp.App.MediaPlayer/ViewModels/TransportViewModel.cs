@@ -1,0 +1,129 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Upnp.Client;
+using Upnp.Core;
+
+namespace Upnp.App.MediaPlayer.ViewModels;
+
+/// <summary>The transport bar. Everything goes through the control, so controllers hear of it.</summary>
+public sealed class TransportViewModel : ObservableObject, IDisposable
+{
+    private readonly IMediaRendererControl _control;
+    private readonly Action<Action> _post;
+    private bool _hasMedia, _isPlaying, _isMuted, _seeking;
+    private double _position, _duration;
+    private int _volume;
+    private string _message = "";
+
+    public TransportViewModel(IMediaRendererControl control, Action<Action> post)
+    {
+        _control = control;
+        _post = post;
+        PlayPauseCommand = new AsyncRelayCommand(() =>
+            RunAsync(IsPlaying ? _control.PauseAsync : _control.PlayAsync));
+        StopCommand = new AsyncRelayCommand(() => RunAsync(_control.StopAsync));
+        MuteCommand = new AsyncRelayCommand(() => RunAsync(ct => _control.SetMuteAsync(!_control.State.Mute, ct)));
+        control.StateChanged += OnState;
+        Apply();
+    }
+
+    public IAsyncRelayCommand PlayPauseCommand { get; }
+    public IAsyncRelayCommand StopCommand { get; }
+    public IAsyncRelayCommand MuteCommand { get; }
+
+    public bool HasMedia { get => _hasMedia; private set => SetProperty(ref _hasMedia, value); }
+    public bool IsPlaying { get => _isPlaying; private set => SetProperty(ref _isPlaying, value); }
+    public bool IsMuted { get => _isMuted; private set => SetProperty(ref _isMuted, value); }
+
+    /// <summary>Why the last command did not work; empty when it did.</summary>
+    public string Message { get => _message; private set => SetProperty(ref _message, value); }
+
+    /// <summary>Seconds.</summary>
+    public double Position
+    {
+        get => _position;
+        set
+        {
+            if (SetProperty(ref _position, value)) OnPropertyChanged(nameof(Time));
+        }
+    }
+
+    /// <summary>Seconds; 0 when unknown.</summary>
+    public double Duration
+    {
+        get => _duration;
+        private set
+        {
+            if (SetProperty(ref _duration, value)) OnPropertyChanged(nameof(Time));
+        }
+    }
+
+    public string Time => $"{Format(Position)} / {(Duration > 0 ? Format(Duration) : "--:--")}";
+
+    public int Volume
+    {
+        get => _volume;
+        set
+        {
+            if (SetProperty(ref _volume, value)) _ = RunAsync(ct => _control.SetVolumeAsync(value, ct));
+        }
+    }
+
+    /// <summary>The user took hold of the seek slider.</summary>
+    public void BeginSeek() => _seeking = true;
+
+    /// <summary>The user let go of it.</summary>
+    public async Task EndSeekAsync()
+    {
+        if (!_seeking) return;
+        var target = TimeSpan.FromSeconds(Position);
+        await RunAsync(ct => _control.SeekAsync(target, ct));
+        _seeking = false;
+    }
+
+    /// <summary>Called by the view a few times a second.</summary>
+    public void Tick()
+    {
+        if (!_seeking) Position = _control.Position.TotalSeconds;
+    }
+
+    public void Dispose() => _control.StateChanged -= OnState;
+
+    private void OnState(object? sender, RendererState state) => _post(Apply);
+
+    private void Apply()
+    {
+        var state = _control.State;
+        HasMedia = state.Uri is not null;
+        IsPlaying = state.Transport == TransportState.Playing;
+        IsMuted = state.Mute;
+        // Not through the property: that would send the value back.
+        SetProperty(ref _volume, state.Volume, nameof(Volume));
+        Duration = state.Duration?.TotalSeconds ?? 0;
+        if (state.Failed) Message = "This media cannot be played.";
+        Tick();
+    }
+
+    private async Task RunAsync(Func<CancellationToken, Task> command)
+    {
+        try
+        {
+            await command(CancellationToken.None);
+            if (!_control.State.Failed) Message = "";
+        }
+        catch (UpnpException e)
+        {
+            Message = e.Message;
+        }
+        catch (OperationCanceledException)
+        {
+            // Overtaken by a later command.
+        }
+    }
+
+    private static string Format(double seconds)
+    {
+        var time = TimeSpan.FromSeconds(Math.Max(0, seconds));
+        return time.TotalHours >= 1 ? time.ToString(@"h\:mm\:ss") : time.ToString(@"m\:ss");
+    }
+}
