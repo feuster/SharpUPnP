@@ -8,6 +8,7 @@ namespace Upnp.App.MediaPlayer.ViewModels;
 /// <summary>The transport bar. Everything goes through the control, so controllers hear of it.</summary>
 public sealed class TransportViewModel : ObservableObject, IDisposable
 {
+    private const string Failed = "This media cannot be played.";
     private readonly IMediaRendererControl _control;
     private readonly Action<Action> _post;
     private bool _hasMedia, _isPlaying, _isMuted, _seeking;
@@ -100,7 +101,8 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
         // Not through the property: that would send the value back.
         SetProperty(ref _volume, state.Volume, nameof(Volume));
         Duration = state.Duration?.TotalSeconds ?? 0;
-        if (state.Failed) Message = "This media cannot be played.";
+        if (state.Failed) Message = Failed;
+        else if (Message == Failed) Message = "";
         Tick();
     }
 

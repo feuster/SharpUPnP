@@ -30,6 +30,30 @@ internal sealed class FakeRenderer : IUpnpMediaRenderer
     }
 }
 
+// The null backend, except that nothing named "bad" can be loaded.
+internal sealed class PickyBackend : IMediaPlaybackBackend
+{
+    private readonly NullPlaybackBackend _inner = new();
+    public int Volume => _inner.Volume;
+    public bool Mute => _inner.Mute;
+    public TimeSpan Position => _inner.Position;
+    public TimeSpan? Duration => _inner.Duration;
+    public IReadOnlyList<Upnp.Core.ProtocolInfo> SupportedProtocols => _inner.SupportedProtocols;
+    public event EventHandler<PlaybackStateChangedEventArgs>? StateChanged { add => _inner.StateChanged += value; remove => _inner.StateChanged -= value; }
+    public event EventHandler<PositionChangedEventArgs>? PositionChanged { add => _inner.PositionChanged += value; remove => _inner.PositionChanged -= value; }
+    public event EventHandler<MetadataChangedEventArgs>? MetadataChanged { add => _inner.MetadataChanged += value; remove => _inner.MetadataChanged -= value; }
+    public event EventHandler<VolumeChangedEventArgs>? VolumeChanged { add => _inner.VolumeChanged += value; remove => _inner.VolumeChanged -= value; }
+    public Task LoadAsync(Uri uri, Upnp.Core.DidlItem? metadata, CancellationToken ct) =>
+        uri.AbsolutePath.Contains("bad") ? Task.FromException(new IOException("bad")) : _inner.LoadAsync(uri, metadata, ct);
+    public Task PlayAsync(CancellationToken ct) => _inner.PlayAsync(ct);
+    public Task PauseAsync(CancellationToken ct) => _inner.PauseAsync(ct);
+    public Task StopAsync(CancellationToken ct) => _inner.StopAsync(ct);
+    public Task SeekAsync(TimeSpan position, CancellationToken ct) => _inner.SeekAsync(position, ct);
+    public Task SetVolumeAsync(int percent, CancellationToken ct) => _inner.SetVolumeAsync(percent, ct);
+    public Task SetMuteAsync(bool mute, CancellationToken ct) => _inner.SetMuteAsync(mute, ct);
+    public ValueTask DisposeAsync() => _inner.DisposeAsync();
+}
+
 public sealed class ViewModelTests : IAsyncDisposable
 {
     private const string Metadata =
@@ -90,6 +114,19 @@ public sealed class ViewModelTests : IAsyncDisposable
         Assert.NotEqual("", transport.Message);
         await _control.SetUriAsync(new("http://host/a.mp3"), null, Ct);
         await transport.PlayPauseCommand.ExecuteAsync(null);
+        Assert.Equal("", transport.Message);
+    }
+
+    [Fact]
+    public async Task The_failure_message_goes_when_the_next_track_plays()
+    {
+        await using var control = new MediaRendererControl(new PickyBackend());
+        using var transport = new TransportViewModel(control, a => a());
+        await control.SetUriAsync(new("http://host/bad.mp3"), null, Ct);
+        await Assert.ThrowsAnyAsync<Exception>(() => control.PlayAsync(Ct));
+        Assert.NotEqual("", transport.Message);
+        await control.SetUriAsync(new("http://host/good.mp3"), null, Ct);
+        await control.PlayAsync(Ct);
         Assert.Equal("", transport.Message);
     }
 

@@ -69,8 +69,11 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend
         };
         Player.EndReached += (_, _) =>
         {
+            // LibVLC calls it an end also when the bytes stopped coming or never made sense.
+            var state = _input?.Broken == true || Volatile.Read(ref _time) <= 0
+                ? PlaybackState.Failed : PlaybackState.Ended;
             if (_starting?.TrySetException(new IOException("The media ended before it played.")) != true)
-                Later(() => StateChanged?.Invoke(this, new(PlaybackState.Ended)));
+                Later(() => StateChanged?.Invoke(this, new(state)));
         };
         Player.TimeChanged += (_, e) =>
         {
@@ -129,8 +132,7 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend
             End();
             _input = input;
             _media = new(_vlc, input);
-            // LibVLC's own MP4 reader reports no time for sound that does not come from a file.
-            if (input.IsMp4Sound) _media.AddOption(":demux=avformat");
+            if (input.Demux is { } demux) _media.AddOption(":demux=" + demux);
         }
     }
 

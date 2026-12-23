@@ -44,6 +44,8 @@ internal sealed class HttpInput : MediaInput
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
             limit.CancelAfter(Answer);
             await input.RequestAsync(0, limit.Token).ConfigureAwait(false);
+            // Before LibVLC gets the input: it asks once whether it can seek.
+            input.CanSeek = input._length is not null;
             return input;
         }
         catch (Exception e)
@@ -54,8 +56,11 @@ internal sealed class HttpInput : MediaInput
         }
     }
 
-    /// <summary>Sound in an MP4 container.</summary>
-    public bool IsMp4Sound { get; private set; }
+    /// <summary>The reader LibVLC has to use; null when it may choose by the content.</summary>
+    public string? Demux { get; private set; }
+
+    /// <summary>The bytes stopped coming before the end.</summary>
+    public bool Broken { get; private set; }
 
     /// <summary>Ends a read that LibVLC is waiting in.</summary>
     public void Cancel() => _cancelled.Cancel();
@@ -63,7 +68,6 @@ internal sealed class HttpInput : MediaInput
     public override bool Open(out ulong size)
     {
         size = _length is { } length ? (ulong)length : ulong.MaxValue;
-        CanSeek = _length is not null;
         return _offset == 0 && _stream is not null || Move(0);
     }
 
@@ -79,12 +83,16 @@ internal sealed class HttpInput : MediaInput
             return count;
         }
         if (_buffer.Length < wanted) _buffer = new byte[wanted];
+        if (Broken) return 0;
         // Twice: a long pause can make the server drop the connection.
         for (var attempt = 0; attempt < 2; attempt++)
         {
             try
             {
-                var read = _stream!.ReadAsync(_buffer.AsMemory(0, wanted), _cancelled.Token).AsTask()
+                // A server that vanishes leaves the connection open and silent.
+                using var limit = CancellationTokenSource.CreateLinkedTokenSource(_cancelled.Token);
+                limit.CancelAfter(Answer);
+                var read = _stream!.ReadAsync(_buffer.AsMemory(0, wanted), limit.Token).AsTask()
                     .GetAwaiter().GetResult();
                 if (read > 0)
                 {
@@ -101,7 +109,9 @@ internal sealed class HttpInput : MediaInput
             }
             if (!Move(_offset)) break;
         }
-        return -1;
+        // Not -1: LibVLC would ask again at once, for ever.
+        Broken = true;
+        return 0;
     }
 
     public override bool Seek(ulong offset) => (long)offset == _offset && _stream is not null || Move((long)offset);
@@ -140,8 +150,6 @@ internal sealed class HttpInput : MediaInput
 
     private async Task RequestAsync(long offset, CancellationToken ct)
     {
-        _response?.Dispose();
-        (_response, _stream, _head) = (null, null, default);
         using var request = new HttpRequestMessage(HttpMethod.Get, _uri);
         if (offset > 0) request.Headers.Range = new RangeHeaderValue(offset, null);
         var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct)
@@ -151,24 +159,40 @@ internal sealed class HttpInput : MediaInput
             response.Dispose();
             throw new IOException($"The server answered {(int)response.StatusCode}.");
         }
-        _response = response;
-        _stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-        _offset = offset;
-        if (offset != 0) return;
+        // Only an accepted answer replaces the one that is being read.
+        var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        if (offset != 0)
+        {
+            Take(response, stream, offset);
+            return;
+        }
         _length = response.Content.Headers.ContentLength;
 
         // Every time the start is read: LibVLC picks the format by it, and a playlist would lead it anywhere.
         var head = new byte[HeadLength];
-        var read = await _stream.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, ct)
+        var read = await stream.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, ct)
             .ConfigureAwait(false);
         if (!IsMedia(head.AsSpan(0, read)))
         {
-            _stream = null;
+            response.Dispose();
             throw new IOException("The content is not a known media format.");
         }
+        Take(response, stream, 0);
         _head = head.AsMemory(0, read);
-        IsMp4Sound = head.AsSpan(4, 4).SequenceEqual("ftyp"u8)
-            && response.Content.Headers.ContentType?.MediaType?.StartsWith("audio/", StringComparison.Ordinal) == true;
+        var type = response.Content.Headers.ContentType?.MediaType ?? "";
+        // LibVLC skips an ID3 tag and then picks a reader, also one for playlists: it must not choose.
+        if (head.AsSpan().StartsWith("ID3"u8))
+            Demux = type.Contains("flac", StringComparison.Ordinal) ? "flac" : "es";
+        // LibVLC's own MP4 reader reports no time for sound that does not come from a file.
+        else if (head.AsSpan(4, 4).SequenceEqual("ftyp"u8) && type.StartsWith("audio/", StringComparison.Ordinal))
+            Demux = "avformat";
+    }
+
+    private void Take(HttpResponseMessage response, Stream stream, long offset)
+    {
+        _response?.Dispose();
+        (_response, _stream, _head, _offset) = (response, stream, default, offset);
+        Broken = false;
     }
 
     // One transport stream packet and the start of the next.

@@ -69,6 +69,19 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] Player: setting the seek slider through accessibility tools does not seek (mouse and keys do)
 - [ ] Player: seeking and the settings window are not checked by hand
 
+## Phase 8 review, deferred
+
+- [ ] Player: on closing, the window stops playback before the device leaves the network
+- [ ] Player: a hanging LibVLC stop would keep the process alive; closing may delay a Windows sign-out
+- [ ] Player: a lost pointer capture leaves the seek slider frozen; the slider is enabled with unknown duration
+- [ ] Player: Play right after Pause could restart the track
+- [ ] Player: the mini player is hidden when the main window is minimised, and each one stays in memory
+- [ ] Player: cover art is decoded on the UI thread without a pixel limit
+- [ ] Player: the log shows only the outer error message
+- [ ] Player: MP3 radio that starts inside a frame is refused; MP4 sound sent as video/mp4 shows no time
+- [ ] Renderer service: a throwing `Started` subscriber ends it
+- [ ] Docs: summary of `IHostedUpnpDevice`; `Volume` and `Mute` missing in ARCHITECTURE.md 3.6
+
 ## Test devices
 
 - BubbleUPnP on an Android phone is available for future tests (controller and renderer checks)

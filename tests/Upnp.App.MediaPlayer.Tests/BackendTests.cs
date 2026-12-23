@@ -19,7 +19,7 @@ internal sealed class MediaStub : IDisposable
         _listener.Start();
         var wav = Wav(length);
         File.WriteAllBytes(_local, wav);
-        _ = ServeAsync(wav);
+        _ = ServeAsync(wav, Wav(TimeSpan.FromSeconds(60)));
     }
 
     public Uri Base { get; }
@@ -61,7 +61,7 @@ internal sealed class MediaStub : IDisposable
         return buffer.ToArray();
     }
 
-    private async Task ServeAsync(byte[] wav)
+    private async Task ServeAsync(byte[] wav, byte[] longWav)
     {
         while (_listener.IsListening)
         {
@@ -85,6 +85,56 @@ internal sealed class MediaStub : IDisposable
                         response.AddHeader("Accept-Ranges", "bytes");
                         response.ContentLength64 = body.Length - start;
                         await response.OutputStream.WriteAsync(body.AsMemory(start));
+                        break;
+                    case "/silent.mp3":
+                        var mp3 = await File.ReadAllBytesAsync(
+                            Path.Combine(AppContext.BaseDirectory, "Media", "silent.mp3"));
+                        response.ContentType = "audio/mpeg";
+                        response.ContentLength64 = mp3.Length;
+                        await response.OutputStream.WriteAsync(mp3);
+                        break;
+                    // A playlist behind an empty ID3 tag: LibVLC skips the tag before it picks a reader.
+                    case "/tagged.m3u8":
+                        byte[] tagged =
+                        [
+                            .. "ID3"u8, 3, 0, 0, 0, 0, 0, 0,
+                            .. System.Text.Encoding.UTF8.GetBytes(
+                                "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\n" + new Uri(_local).AbsoluteUri
+                                + "\n#EXT-X-ENDLIST\n"),
+                        ];
+                        response.ContentType = "audio/mpeg";
+                        response.ContentLength64 = tagged.Length;
+                        await response.OutputStream.WriteAsync(tagged);
+                        break;
+                    // Too long for LibVLC to hold as a whole, so a seek asks the server.
+                    case "/norange.wav":
+                        var hour = Wav(TimeSpan.FromMinutes(60));
+                        response.ContentType = "audio/wav";
+                        response.ContentLength64 = hour.Length;
+                        await response.OutputStream.WriteAsync(hour);
+                        break;
+                    // Ten seconds of sound, then the connection drops or falls silent; it cannot be taken up again.
+                    case "/drops.wav" or "/stalls.wav":
+                        if (context.Request.Headers["Range"] is not null)
+                        {
+                            response.StatusCode = 404;
+                            break;
+                        }
+                        response.ContentType = "audio/wav";
+                        response.ContentLength64 = longWav.Length;
+                        await response.OutputStream.WriteAsync(longWav.AsMemory(0, 160_000));
+                        await response.OutputStream.FlushAsync();
+                        if (context.Request.Url.AbsolutePath == "/drops.wav")
+                        {
+                            _ = Task.Delay(1500).ContinueWith(_ => response.Abort(), TaskScheduler.Default);
+                        }
+                        // Kept open and silent until the listener closes.
+                        continue;
+                    // A known signature and nothing behind it.
+                    case "/broken.wav":
+                        byte[] junk = [.. "RIFF"u8, .. new byte[4000]];
+                        response.ContentLength64 = junk.Length;
+                        await response.OutputStream.WriteAsync(junk);
                         break;
                     case "/redirect":
                         response.StatusCode = 302;
@@ -193,6 +243,46 @@ public sealed class BackendTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_tagged_mp3_plays()
+    {
+        await StartAsync("silent.mp3");
+        await WaitAsync(() => _backend!.Position > TimeSpan.FromSeconds(1));
+        Assert.False(Has(PlaybackState.Failed));
+    }
+
+    [Theory]
+    [InlineData("drops.wav")]
+    [InlineData("stalls.wav")]
+    [InlineData("broken.wav")]
+    public async Task What_breaks_off_counts_as_failed(string path)
+    {
+        try
+        {
+            await StartAsync(path);
+        }
+        catch (IOException)
+        {
+            return;
+        }
+        // A silent connection is only given up after a while.
+        for (var i = 0; i < 1600 && !Has(PlaybackState.Failed) && !Has(PlaybackState.Ended); i++)
+            await Task.Delay(25, Ct);
+        Assert.True(Has(PlaybackState.Failed));
+        Assert.False(Has(PlaybackState.Ended));
+    }
+
+    [Fact]
+    public async Task A_seek_the_server_cannot_serve_does_not_end_the_track()
+    {
+        await StartAsync("norange.wav");
+        await WaitAsync(() => _backend!.Position > TimeSpan.Zero);
+        await _backend!.SeekAsync(TimeSpan.FromMinutes(50), Ct);
+        await Task.Delay(3000, Ct);
+        Assert.False(Has(PlaybackState.Ended));
+        Assert.False(Has(PlaybackState.Failed));
+    }
+
+    [Fact]
     public async Task A_seek_before_play_starts_there()
     {
         await _backend!.LoadAsync(new(_media.Base, "a.wav"), null, Ct);
@@ -214,6 +304,7 @@ public sealed class BackendTests : IAsyncLifetime
     [Theory]
     [InlineData("list.m3u")]
     [InlineData("list.m3u8")]
+    [InlineData("tagged.m3u8")]
     public async Task A_playlist_does_not_lead_to_local_files(string path)
     {
         try
