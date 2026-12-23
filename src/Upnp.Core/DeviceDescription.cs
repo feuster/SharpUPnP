@@ -16,7 +16,7 @@ public sealed record DeviceDescription(DeviceInfo Device, Uri? UrlBase = null, i
         var baseUrl = UrlBase is { IsAbsoluteUri: true, Scheme: "http" or "https" } ? UrlBase : location;
         return Uri.TryCreate(baseUrl, url, out var result)
             ? result
-            : throw new UpnpParseException($"Invalid URL '{url.OriginalString}'.");
+            : throw UpnpDiagnostics.Report(new UpnpParseException($"Invalid URL '{url.OriginalString}'."));
     }
 }
 

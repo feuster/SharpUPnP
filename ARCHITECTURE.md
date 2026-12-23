@@ -89,7 +89,8 @@ public class UpnpException(UpnpErrorCode code, string description) : Exception;
 
 Parsers and writers: `DeviceDescriptionSerializer`, `ScpdSerializer`, `SoapSerializer`, `DidlLiteSerializer`,
 `LastChangeSerializer`, `GenaPropertySetSerializer`. All XML readers set `DtdProcessing.Prohibit`,
-`XmlResolver = null` and a size limit. Parsers tolerate unknown elements and common vendor deviations.
+`XmlResolver = null` and a size limit.
+`UpnpDiagnostics` keeps the last error and raises an event for each one, including content that was skipped. Parsers tolerate unknown elements and common vendor deviations.
 
 ### 3.2 Upnp.Ssdp
 

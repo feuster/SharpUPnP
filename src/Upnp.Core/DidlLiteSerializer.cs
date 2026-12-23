@@ -38,12 +38,12 @@ public static class DidlLiteSerializer
     private static DidlObject ReadObject(XElement e)
     {
         string Attribute(string name) =>
-            e.Attribute(name)?.Value ?? throw new UpnpParseException($"DIDL object without {name}.");
+            e.Attribute(name)?.Value ?? throw UpnpDiagnostics.Report(new UpnpParseException($"DIDL object without {name}."));
 
         var id = Attribute("id");
         var parent = Attribute("parentID");
         // Untitled files exist: the element must be there, but may be empty.
-        var title = e.Child("title")?.Value.Trim() ?? throw new UpnpParseException("DIDL object without title.");
+        var title = e.Child("title")?.Value.Trim() ?? throw UpnpDiagnostics.Report(new UpnpParseException("DIDL object without title."));
         var upnpClass = e.Required("class");
 
         DidlObject result = e.Name.LocalName == "container"
@@ -72,7 +72,10 @@ public static class DidlLiteSerializer
         // A leading slash would be read as a file path on Unix.
         if (text.StartsWith('/') || !Uri.TryCreate(text, UriKind.Absolute, out var uri)
             || !ProtocolInfo.TryParse(res.Attribute("protocolInfo")?.Value, out var protocol))
+        {
+            UpnpDiagnostics.Report(new UpnpParseException($"DIDL resource skipped: '{text}'."));
             return null;
+        }
 
         return new(uri, protocol,
             long.TryParse(res.Attribute("size")?.Value, CultureInfo.InvariantCulture, out var size) ? size : null,

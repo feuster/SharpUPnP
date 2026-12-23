@@ -30,7 +30,7 @@ public static class ScpdSerializer
     private static ArgumentDirection Direction(string text) =>
         text.Equals("out", StringComparison.OrdinalIgnoreCase) ? ArgumentDirection.Out
         : text.Equals("in", StringComparison.OrdinalIgnoreCase) ? ArgumentDirection.In
-        : throw new UpnpParseException($"Unknown argument direction '{text}'.");
+        : throw UpnpDiagnostics.Report(new UpnpParseException($"Unknown argument direction '{text}'."));
 
     private static StateVariable ReadVariable(XElement v)
     {

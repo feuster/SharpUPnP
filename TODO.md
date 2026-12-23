@@ -21,7 +21,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 ## Next
 
 - [x] Commit the current state
-- [x] Phase 1: Upnp.Core ([plan](docs/superpowers/plans/2026-12-23-phase-1-upnp-core.md); 82 tests on Windows and Ubuntu)
+- [x] Phase 1: Upnp.Core ([plan](docs/superpowers/plans/2026-12-23-phase-1-upnp-core.md); 88 tests on Windows and Ubuntu)
 
 ## Later
 

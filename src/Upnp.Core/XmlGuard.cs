@@ -12,13 +12,13 @@ internal static class XmlGuard
 
     public static XDocument Load(ReadOnlyMemory<byte> xml, int maxBytes)
     {
-        if (xml.Length > maxBytes) throw new UpnpParseException($"XML exceeds {maxBytes} bytes.");
+        if (xml.Length > maxBytes) throw UpnpDiagnostics.Report(new UpnpParseException($"XML exceeds {maxBytes} bytes."));
         return Load(settings => XmlReader.Create(new MemoryStream(xml.ToArray(), writable: false), settings));
     }
 
     public static XDocument Load(string xml, int maxChars)
     {
-        if (xml.Length > maxChars) throw new UpnpParseException($"XML exceeds {maxChars} characters.");
+        if (xml.Length > maxChars) throw UpnpDiagnostics.Report(new UpnpParseException($"XML exceeds {maxChars} characters."));
         return Load(settings => XmlReader.Create(new StringReader(xml), settings));
     }
 
@@ -31,14 +31,14 @@ internal static class XmlGuard
             using (var scan = open(settings))
                 while (scan.Read())
                     if (scan.Depth > MaxDepth)
-                        throw new UpnpParseException($"XML nested deeper than {MaxDepth} elements.");
+                        throw UpnpDiagnostics.Report(new UpnpParseException($"XML nested deeper than {MaxDepth} elements."));
 
             using var reader = open(settings);
             return XDocument.Load(reader);
         }
         catch (XmlException e)
         {
-            throw new UpnpParseException("Invalid XML.", e);
+            throw UpnpDiagnostics.Report(new UpnpParseException("Invalid XML.", e));
         }
     }
 
@@ -96,12 +96,12 @@ internal static class XmlGuard
         parent.Child(name)?.Value.Trim() is { Length: > 0 } value ? value : null;
 
     public static string Required(this XElement parent, string name) =>
-        parent.Text(name) ?? throw new UpnpParseException($"Missing <{name}> in <{parent.Name.LocalName}>.");
+        parent.Text(name) ?? throw UpnpDiagnostics.Report(new UpnpParseException($"Missing <{name}> in <{parent.Name.LocalName}>."));
 
     public static XElement Root(this XDocument doc, string name) =>
         doc.Root is { } root && root.Name.LocalName == name
             ? root
-            : throw new UpnpParseException($"Root element <{name}> expected.");
+            : throw UpnpDiagnostics.Report(new UpnpParseException($"Root element <{name}> expected."));
 
     public static int ToInt(string? text) =>
         int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : 0;

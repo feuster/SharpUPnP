@@ -15,7 +15,7 @@ public static class DeviceDescriptionSerializer
     public static DeviceDescription Read(ReadOnlyMemory<byte> xml)
     {
         var root = Load(xml, MaxBytes).Root("root");
-        var device = root.Child("device") ?? throw new UpnpParseException("Missing <device>.");
+        var device = root.Child("device") ?? throw UpnpDiagnostics.Report(new UpnpParseException("Missing <device>."));
         var configId = root.Attribute("configId")?.Value;
         return new(ReadDevice(device, 1), ToUri(root.Text("URLBase")),
             configId is null ? null : ToInt(configId));
@@ -23,13 +23,13 @@ public static class DeviceDescriptionSerializer
 
     private static DeviceInfo ReadDevice(XElement e, int depth)
     {
-        if (depth > MaxDepth) throw new UpnpParseException($"Devices nested deeper than {MaxDepth}.");
+        if (depth > MaxDepth) throw UpnpDiagnostics.Report(new UpnpParseException($"Devices nested deeper than {MaxDepth}."));
 
         List<XElement> List(string list, string item) => e.Child(list)?.Children(item).ToList() ?? [];
 
         var icons = List("iconList", "icon")
             .Select(i => (Element: i, Url: ToUri(i.Text("url"))))
-            .Where(i => i.Url is not null)
+            .Where(i => Keep(i.Url is not null, "Icon without URL skipped."))
             .Select(i => new IconDescription(i.Element.Text("mimetype") ?? "", ToInt(i.Element.Text("width")),
                 ToInt(i.Element.Text("height")), ToInt(i.Element.Text("depth")), i.Url!))
             .ToList();
@@ -37,7 +37,8 @@ public static class DeviceDescriptionSerializer
         var services = List("serviceList", "service")
             .Select(s => (Type: s.Text("serviceType"), Id: s.Text("serviceId"), Scpd: ToUri(s.Text("SCPDURL")),
                 Control: ToUri(s.Text("controlURL")), Events: ToUri(s.Text("eventSubURL"))))
-            .Where(s => s is { Type: not null, Id: not null, Scpd: not null, Control: not null })
+            .Where(s => Keep(s is { Type: not null, Id: not null, Scpd: not null, Control: not null },
+                $"Incomplete service '{s.Id ?? s.Type}' skipped."))
             .Select(s => new ServiceReference(s.Type!, s.Id!, s.Scpd!, s.Control!, s.Events))
             .ToList();
         var embedded = List("deviceList", "device").Select(d => ReadDevice(d, depth + 1)).ToList();
@@ -52,6 +53,12 @@ public static class DeviceDescriptionSerializer
             ModelUrl = ToUri(e.Text("modelURL")),
             PresentationUrl = ToUri(e.Text("presentationURL")),
         };
+    }
+
+    private static bool Keep(bool usable, string skipped)
+    {
+        if (!usable) UpnpDiagnostics.Report(new UpnpParseException(skipped));
+        return usable;
     }
 
     /// <summary>Writes a description document as UTF-8.</summary>

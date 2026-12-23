@@ -43,20 +43,20 @@ public static class SoapSerializer
         if (action.Name.LocalName == "Fault")
         {
             var error = action.Child("detail")?.Child("UPnPError")
-                        ?? throw new UpnpParseException("SOAP fault without UPnPError.");
-            throw new UpnpException(new(ToInt(error.Required("errorCode"))), error.Text("errorDescription") ?? "");
+                        ?? throw UpnpDiagnostics.Report(new UpnpParseException("SOAP fault without UPnPError."));
+            throw UpnpDiagnostics.Report(new UpnpException(new(ToInt(error.Required("errorCode"))), error.Text("errorDescription") ?? ""));
         }
 
         const string suffix = "Response";
         var name = action.Name.LocalName;
         return name.EndsWith(suffix, StringComparison.Ordinal)
             ? new(action.Name.NamespaceName, name[..^suffix.Length], Arguments(action))
-            : throw new UpnpParseException($"Unexpected element <{name}> in SOAP response.");
+            : throw UpnpDiagnostics.Report(new UpnpParseException($"Unexpected element <{name}> in SOAP response."));
     }
 
     private static XElement Body(ReadOnlyMemory<byte> xml, int maxBytes) =>
         Load(xml, maxBytes).Root("Envelope").Child("Body")?.Elements().FirstOrDefault()
-        ?? throw new UpnpParseException("SOAP message has no body content.");
+        ?? throw UpnpDiagnostics.Report(new UpnpParseException("SOAP message has no body content."));
 
     private static List<KeyValuePair<string, string>> Arguments(XElement action) =>
         action.Elements().Select(e => KeyValuePair.Create(e.Name.LocalName, ValueOf(e))).ToList();
