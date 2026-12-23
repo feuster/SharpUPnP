@@ -87,7 +87,8 @@ public sealed partial class MainWindow : Window
         {
             _mini = new MiniPlayerWindow { DataContext = DataContext };
             _mini.Closed += (_, _) => _mini = null;
-            _mini.Show(this);
+            // Without an owner: it stays when the main window is minimised.
+            _mini.Show();
         }
         else _mini.Activate();
     }
