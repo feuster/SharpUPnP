@@ -48,7 +48,13 @@ public sealed partial class LibraryDrawer : UserControl
 
     private void Refocus()
     {
-        if (!_refocus || _list.ItemCount == 0) return;
+        if (!_refocus) return;
+        // Empty while loading or for good: the list itself keeps the keyboard, so that Backspace leads out.
+        if (_list.ItemCount == 0)
+        {
+            _list.Focus(NavigationMethod.Directional);
+            return;
+        }
         _refocus = false;
         _list.SelectedIndex = 0;
         _list.UpdateLayout();

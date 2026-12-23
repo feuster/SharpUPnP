@@ -90,6 +90,78 @@ public sealed class LibraryViewModelTests : IAsyncDisposable
         Assert.Equal("Server", Assert.Single(library.Entries).Title);
     }
 
+    // Like the message loop of a busy window: what is posted waits until it is run.
+    private sealed class HeldLoop : SynchronizationContext
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<Action> _posted = new();
+        public override void Post(SendOrPostCallback d, object? state) => _posted.Enqueue(() => d(state));
+        public void Run()
+        {
+            while (_posted.TryDequeue(out var next)) next();
+        }
+    }
+
+    [Fact]
+    public void Two_quick_steps_back_end_at_the_servers()
+    {
+        var library = Library(Server(async (id, ct) =>
+        {
+            if (id == "0") return [Folder("1", "Music")];
+            await Task.Delay(Timeout.Infinite, ct);
+            return [];
+        }));
+        var before = SynchronizationContext.Current;
+        var loop = new HeldLoop();
+        SynchronizationContext.SetSynchronizationContext(loop);
+        try
+        {
+            _ = library.RefreshCommand.ExecuteAsync(null);
+            _ = library.OpenCommand.ExecuteAsync(library.Entries[0]);
+            _ = library.OpenCommand.ExecuteAsync(library.Entries[0]);
+            var first = library.BackCommand.ExecuteAsync(null);
+            // The cancelling is over, but the loop has not come back to the first command yet.
+            Thread.Sleep(200);
+            var second = library.BackCommand.ExecuteAsync(null);
+            for (var i = 0; i < 100 && !(first.IsCompleted && second.IsCompleted); i++)
+            {
+                loop.Run();
+                Thread.Sleep(10);
+            }
+            Assert.False(library.CanGoBack);
+            Assert.Equal("Server", Assert.Single(library.Entries).Title);
+            Assert.False(library.IsBusy);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(before);
+        }
+    }
+
+    [Fact]
+    public async Task A_failure_without_words_still_says_something()
+    {
+        var library = Library(Server((_, _) => Task.FromException<IReadOnlyList<DidlObject>>(
+            new UpnpException(new(501), ""))));
+        await library.RefreshCommand.ExecuteAsync(null);
+        await library.OpenCommand.ExecuteAsync(library.Entries[0]);
+        Assert.NotEqual("", library.Message);
+    }
+
+    [Fact]
+    public async Task Long_text_from_a_server_is_cut()
+    {
+        var huge = new string('x', 100_000);
+        var library = Library(Server((id, _) => id == "0"
+            ? Answer(Folder("1", huge))
+            : Task.FromException<IReadOnlyList<DidlObject>>(new HttpRequestException(huge))));
+        await library.RefreshCommand.ExecuteAsync(null);
+        await library.OpenCommand.ExecuteAsync(library.Entries[0]);
+        Assert.InRange(library.Entries[0].Title.Length, 1, 200);
+        await library.OpenCommand.ExecuteAsync(library.Entries[0]);
+        Assert.InRange(library.Message.Length, 1, 200);
+        Assert.InRange(library.Path.Length, 1, 500);
+    }
+
     [Fact]
     public async Task An_answer_for_a_folder_that_was_left_is_dropped()
     {

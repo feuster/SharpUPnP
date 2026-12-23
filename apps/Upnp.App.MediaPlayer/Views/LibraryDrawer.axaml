@@ -12,9 +12,9 @@
       </StackPanel>
       <TextBlock Text="{Binding Library.Path}" TextTrimming="CharacterEllipsis" Opacity="0.7" />
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding Library.IsBusy}" AutomationProperties.Name="Loading" />
-      <TextBlock Text="{Binding Library.Message}" TextWrapping="Wrap" Foreground="OrangeRed" />
+      <TextBlock Text="{Binding Library.Message}" TextWrapping="Wrap" MaxLines="4" Foreground="OrangeRed" />
     </StackPanel>
-    <ListBox Name="Entries" ItemsSource="{Binding Library.Entries}" AutomationProperties.Name="Library">
+    <ListBox Name="Entries" Focusable="True" ItemsSource="{Binding Library.Entries}" AutomationProperties.Name="Library">
       <ListBox.Styles>
         <!-- On the item itself: a screen reader would otherwise read the folder mark. -->
         <Style Selector="ListBoxItem" x:DataType="vms:LibraryEntry">

@@ -32,7 +32,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Phase 6: Upnp.Controller and Controller app ([plan](docs/superpowers/plans/2026-12-23-phase-6-upnp-controller.md); browsed our server and MiniDLNA, drove a DIGITRADIO, 379 tests)
 - [x] Phase 7: Upnp.Client ([plan](docs/superpowers/plans/2026-12-23-phase-7-upnp-client.md); our controller drives the headless renderer; final review done; checked with BubbleUPnP, 411 tests)
 - [x] Phase 8: MediaPlayer app ([plan](docs/superpowers/plans/2026-12-23-phase-8-mediaplayer.md), checked by the user)
-- [ ] Player: browse media servers and play without a controller ([plan](docs/superpowers/plans/2026-12-24-player-library.md), in progress)
+- [x] Player: browse media servers and play without a controller ([plan](docs/superpowers/plans/2026-12-24-player-library.md), 35 app tests)
 - [ ] Phase 9: hardening and release 1.0
 
 ## Open points
@@ -76,7 +76,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] Player: a hanging LibVLC stop would keep the process alive; closing may delay a Windows sign-out
 - [ ] Player: a lost pointer capture leaves the seek slider frozen; the slider is enabled with unknown duration
 - [ ] Player: Play right after Pause could restart the track
-- [ ] Player: the mini player is hidden when the main window is minimised, and each one stays in memory
+- [ ] Player: each closed mini player stays in memory
 - [ ] Player: cover art is decoded on the UI thread without a pixel limit
 - [ ] Player: the log shows only the outer error message
 - [ ] Player: MP3 radio that starts inside a frame is refused; MP4 sound sent as video/mp4 shows no time
@@ -115,3 +115,13 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] MediaServer app ignores an invalid Port setting
 - [ ] Scanner keeps the previous index in memory; names differing only in unpaired surrogates share an ID
 - [ ] Network interfaces of the media server cannot be chosen
+
+## Player library review, deferred
+
+- [ ] A folder is shown only after all its pages arrived; no overall time limit
+- [ ] One device that does not answer delays the whole server list, and only the log says why
+- [ ] Closing the drawer can start a search when no server was found
+- [ ] Backspace at the server list makes a later Refresh move the focus into the list
+- [ ] An entry without a title is a blank line
+- [ ] Some errors are logged twice
+- [ ] By hand: keyboard in an empty or hanging folder

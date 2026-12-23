@@ -49,6 +49,13 @@ public sealed class LibraryViewModel : ObservableObject
     public bool CanGoBack => _path.Count > 0;
     public string Path => string.Join(" / ", _path.Reverse().Select(e => e.Title));
 
+    // Servers may send megabytes, which would freeze the window or push the list out of it.
+    private static string Short(string text)
+    {
+        const int Most = 200;
+        return Text.Clean(text.Length > Most ? text[..Most] : text);
+    }
+
     private Task RefreshAsync()
     {
         _path.Clear();
@@ -56,7 +63,7 @@ public sealed class LibraryViewModel : ObservableObject
         return ListAsync(async ct =>
         {
             var found = await _find(ct);
-            return _servers = [.. found.Select(s => new LibraryEntry(Text.Clean(s.Name), true, s, null))];
+            return _servers = [.. found.Select(s => new LibraryEntry(Short(s.Name), true, s, null))];
         });
     }
 
@@ -87,19 +94,22 @@ public sealed class LibraryViewModel : ObservableObject
     private Task BrowseAsync(LibraryEntry folder) => ListAsync(async ct =>
     {
         var objects = await folder.Server.BrowseAsync(folder.Object?.Id ?? "0", ct);
-        return [.. objects.Select(o => new LibraryEntry(Text.Clean(o.Title), o is DidlContainer, folder.Server, o))];
+        return [.. objects.Select(o => new LibraryEntry(Short(o.Title), o is DidlContainer, folder.Server, o))];
     });
 
     private async Task ListAsync(Func<CancellationToken, Task<IReadOnlyList<LibraryEntry>>> list)
     {
-        // What was asked before is of no interest any more.
-        await _listing.CancelAsync();
+        // Replaced before anything is awaited: a command that comes meanwhile then replaces this one.
+        var before = _listing;
         var listing = _listing = new();
         Entries = [];
         Message = "";
         IsBusy = true;
         try
         {
+            // What was asked before is of no interest any more.
+            await before.CancelAsync();
+            if (listing != _listing) return;
             var entries = await list(listing.Token);
             if (listing != _listing) return;
             Entries = entries;
@@ -110,7 +120,8 @@ public sealed class LibraryViewModel : ObservableObject
             // Whatever a server does: it ends as a line in the window.
             if (listing != _listing) return;
             UpnpDiagnostics.Report(e);
-            Message = Text.Clean(e.Message);
+            var why = Short(e.Message);
+            Message = why.Length > 0 ? why : "The server could not be read.";
         }
         finally
         {
@@ -137,7 +148,7 @@ public sealed class LibraryViewModel : ObservableObject
         }
         catch (UpnpException e)
         {
-            Message = e.Message;
+            Message = Short(e.Message);
         }
         catch (OperationCanceledException)
         {
