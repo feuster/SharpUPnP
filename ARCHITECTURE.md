@@ -1,7 +1,7 @@
 # SharpUPnP Architecture
 
 Modular UPnP AV / DLNA-compatible ecosystem in C# 14 on .NET 10, for Windows and Linux (x64 and ARM64).
-Status: specification; phase 0, `Upnp.Core`, `Upnp.Ssdp` and `Upnp.WebServer` are implemented. Delivery order is in [ROADMAP.md](ROADMAP.md).
+Status: specification; phase 0, `Upnp.Core`, `Upnp.Ssdp`, `Upnp.WebServer` and `Upnp.Hosting` are implemented. Delivery order is in [ROADMAP.md](ROADMAP.md).
 
 ## 1. Goals and constraints
 
@@ -80,7 +80,7 @@ public interface IUpnpDevice { UniqueDeviceName Udn { get; } string DeviceType {
     IReadOnlyList<IUpnpDevice> EmbeddedDevices { get; } }
 public interface IUpnpService { string ServiceType { get; } string ServiceId { get; }
     ServiceDescription Description { get; }
-    ValueTask<SoapResponse> InvokeAsync(SoapRequest request, CancellationToken ct);
+    ValueTask<SoapResponse> InvokeAsync(SoapRequest request, Uri baseUrl, CancellationToken ct);
     IReadOnlyDictionary<string, string> GetEventedState();
     event EventHandler<StateChangedEventArgs>? StateChanged; }
 
@@ -141,10 +141,16 @@ dispatches SOAP to `IUpnpService.InvokeAsync`, holds GENA subscriptions and send
 
 ```csharp
 public interface IUpnpDeviceHost { Task<IAsyncDisposable> StartAsync(IUpnpDevice device, CancellationToken ct); }
-services.AddUpnpDeviceHost(o => { o.Port = 0; o.Interfaces = null; /* all eligible */ });
+services.AddUpnpDeviceHost(o => { o.Port = 0; o.Ttl = 2; });
+public static class DeviceIdentity { static UniqueDeviceName LoadOrCreate(string name, string? directory = null); }
 ```
 
-The device UDN is generated once and persisted, so controllers recognize the device after a restart.
+- `DeviceIdentity` generates a UDN once and stores it, so controllers recognize the device after a restart.
+- One web server per eligible address. A network change starts and stops only the servers it concerns; an address is
+  announced only after its server listens, and one that cannot be served yet is retried.
+- `baseUrl` of an action is the device's URL on the interface the call arrived on, for building media links.
+- Eventing: 1800 s per subscription, at most 128, 32 per subscriber address, 3 callbacks each. A queue of 100 per
+  subscriber drops the oldest event, which shows as a gap in `SEQ`. No redirects, no proxy, 30 s per message.
 
 ### 3.5 Upnp.Server
 
