@@ -49,6 +49,9 @@ try
         case ["status", var location]:
             await PrintStatusAsync(await TransportAsync(location));
             break;
+        case ["watch", var location]:
+            await WatchAsync(await ConnectAsync(location));
+            break;
         case ["volume", var location, .. var rest]:
             var rendering = new RenderingControlClient(Need(await ConnectAsync(location), RenderingControl));
             if (rest is [var text] && int.TryParse(text, out var percent)) await rendering.SetVolumeAsync(percent, ct);
@@ -59,7 +62,8 @@ try
             break;
         default:
             Console.Error.WriteLine("usage: [discover | browse <server> [id] | play <renderer> <server> <id> | "
-                + "pause <renderer> | stop <renderer> | status <renderer> | volume <renderer> [0-100]]\n"
+                + "pause <renderer> | stop <renderer> | status <renderer> | watch <renderer> | "
+                + "volume <renderer> [0-100]]\n"
                 + "<server> and <renderer> are description URLs, as discover prints them.");
             return 2;
     }
@@ -216,6 +220,20 @@ async Task ControlAsync(RemoteDevice renderer)
             Console.Error.WriteLine($"error: {Clean(e.Message)}");
         }
     }
+}
+
+// Prints what the renderer reports until Ctrl+C.
+async Task WatchAsync(RemoteDevice renderer)
+{
+    var events = services.GetRequiredService<IEventSubscriber>();
+    async Task PrintAsync(string type)
+    {
+        await foreach (var e in events.SubscribeAsync(Need(renderer, type), ct))
+            foreach (var v in (e.LastChange?.Variables ?? []).Where(v => !v.Name.Contains("MetaData")))
+                Console.WriteLine($"{DateTime.Now:HH:mm:ss} {Clean(v.Name)} = {Clean(v.Value)}");
+    }
+    // A failed subscription ends the command.
+    await await Task.WhenAny(PrintAsync(AvTransport), PrintAsync(RenderingControl));
 }
 
 async Task PrintStatusAsync(AVTransportClient transport)
