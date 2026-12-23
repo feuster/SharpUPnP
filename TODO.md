@@ -28,8 +28,8 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Phase 2: Upnp.Ssdp ([plan](docs/superpowers/plans/2026-12-23-phase-2-upnp-ssdp.md), 159 tests)
 - [x] Phase 3: Upnp.WebServer ([plan](docs/superpowers/plans/2026-12-23-phase-3-upnp-webserver.md), 238 tests)
 - [x] Phase 4: Upnp.Hosting ([plan](docs/superpowers/plans/2026-12-23-phase-4-upnp-hosting.md), 286 tests; Windows control point found and switched the test lamp)
-- [ ] Phase 5: Upnp.Server and MediaServer app ([plan](docs/superpowers/plans/2026-12-23-phase-5-upnp-server.md); Kodi on a second device finds it, stutter on seek and file switch under investigation; VLC and BubbleUPnP check open)
-- [ ] Phase 6: Upnp.Controller and Controller app
+- [ ] Phase 5: Upnp.Server and MediaServer app ([plan](docs/superpowers/plans/2026-12-23-phase-5-upnp-server.md); VLC on Android checked; Kodi finds it, stutter on seek and file switch under investigation)
+- [ ] Phase 6: Upnp.Controller and Controller app ([plan](docs/superpowers/plans/2026-12-23-phase-6-upnp-controller.md), in progress)
 - [ ] Phase 7: Upnp.Client
 - [ ] Phase 8: MediaPlayer app
 - [ ] Phase 9: hardening and release 1.0
