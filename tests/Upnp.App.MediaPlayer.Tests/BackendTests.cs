@@ -242,6 +242,20 @@ public sealed class BackendTests : IAsyncLifetime
         await WaitAsync(() => _backend!.Position > TimeSpan.FromSeconds(2));
     }
 
+    // gain = 10^(10 · log2(p) / 20); LibVLC amplifies by the cube of what it is given.
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(10, 28)]
+    [InlineData(25, 46)]
+    [InlineData(50, 68)]
+    [InlineData(100, 100)]
+    public void The_volume_follows_hearing(int percent, int given)
+    {
+        Assert.Equal(given, LibVlcPlaybackBackend.VlcVolume(percent));
+        var wanted = percent == 0 ? 0 : Math.Pow(10, 10 * Math.Log2(percent / 100.0) / 20);
+        Assert.Equal(wanted, Math.Pow(given / 100.0, 3), 0.01);
+    }
+
     [Fact]
     public async Task A_tagged_mp3_plays()
     {

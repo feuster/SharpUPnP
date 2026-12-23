@@ -440,7 +440,7 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
 
 - **The player fetches media itself** and hands LibVLC the bytes: LibVLC would follow redirects and playlists to
   local files and network shares. Only http and https are requested, and content without a known binary media
-  signature is refused. Behind an ID3 tag the demuxer is forced, so that LibVLC cannot choose a playlist reader.
+  signature is refused. The volume follows hearing, gain = 10^(10·log2(p)/20). Behind an ID3 tag the demuxer is forced, so that LibVLC cannot choose a playlist reader.
 - Data flow: `UI command → IMediaRendererControl → backend → state change → { GENA LastChange, UI }`.
   ViewModels never call the backend directly, so local actions are always evented to controllers.
 - Events are marshalled with `Dispatcher.UIThread.Post`. The seek slider ignores updates while being dragged.

@@ -222,11 +222,20 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend
         return ValueTask.CompletedTask;
     }
 
+    /// <summary>What LibVLC is given for a volume of <paramref name="percent"/>.</summary>
+    public static int VlcVolume(int percent)
+    {
+        // Loudness as heard: gain = 10^(10 · log2(p) / 20), half the volume sounds half as loud.
+        var gain = Math.Pow(10, 10 * Math.Log2(percent / 100.0) / 20);
+        // LibVLC's outputs amplify by the cube of their volume.
+        return (int)Math.Round(100 * Math.Cbrt(gain));
+    }
+
     // Under the lock. LibVLC forgets volume and mute when it opens a new output, so they are set again once it plays.
     private void Apply()
     {
         if (_disposed || !_started) return;
-        Player.Volume = Volume;
+        Player.Volume = VlcVolume(Volume);
         Player.Mute = Mute;
     }
 
