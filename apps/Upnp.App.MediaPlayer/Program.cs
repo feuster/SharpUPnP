@@ -1,4 +1,6 @@
 using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -39,6 +41,10 @@ internal static class Program
                 control.StateChanged += (_, s) => log.Add("Renderer", $"{s.Transport} {s.Uri?.AbsoluteUri}");
                 var renderer = host.Services.GetRequiredService<IUpnpMediaRenderer>();
                 app = () => new App(control, renderer, backend, log);
+                // Ctrl+C and SIGTERM reach the host only: the window has to be told.
+                host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(() =>
+                    Dispatcher.UIThread.Post(() => (Application.Current?.ApplicationLifetime
+                        as IClassicDesktopStyleApplicationLifetime)?.MainWindow?.Close()));
                 host.Start();
             }
             catch (LibVlcMissingException e)
