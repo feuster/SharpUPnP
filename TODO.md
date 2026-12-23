@@ -29,7 +29,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Phase 3: Upnp.WebServer ([plan](docs/superpowers/plans/2026-12-23-phase-3-upnp-webserver.md), 238 tests)
 - [x] Phase 4: Upnp.Hosting ([plan](docs/superpowers/plans/2026-12-23-phase-4-upnp-hosting.md), 286 tests; Windows control point found and switched the test lamp)
 - [ ] Phase 5: Upnp.Server and MediaServer app ([plan](docs/superpowers/plans/2026-12-23-phase-5-upnp-server.md); VLC on Android checked; Kodi finds it, stutter on seek and file switch under investigation)
-- [ ] Phase 6: Upnp.Controller and Controller app ([plan](docs/superpowers/plans/2026-12-23-phase-6-upnp-controller.md), in progress)
+- [ ] Phase 6: Upnp.Controller and Controller app ([plan](docs/superpowers/plans/2026-12-23-phase-6-upnp-controller.md); browsed our server and MiniDLNA, drove a DIGITRADIO; in final review)
 - [ ] Phase 7: Upnp.Client
 - [ ] Phase 8: MediaPlayer app
 - [ ] Phase 9: hardening and release 1.0
@@ -48,8 +48,8 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       request; a failed bind needs a new instance; transfers and handlers can outlive `DisposeAsync` briefly; an IPv6
       host with many addresses evades the limit per source
 - [ ] Searches for a lower device or service version than announced are not answered (only `:1` so far)
-- [ ] Phase 6: page `Browse` by `NumberReturned`, not by parsed object count (broken objects are skipped)
-- [ ] Phase 6/7: reject `file:`, UNC and foreign-host URLs from parsed documents (ARCHITECTURE 7.1)
+- [x] Phase 6: page `Browse` by `NumberReturned`, not by parsed object count (broken objects are skipped)
+- [ ] Phase 7 (done for the controller in phase 6): reject `file:`, UNC and foreign-host URLs from parsed documents (ARCHITECTURE 7.1)
 - [ ] Core, minor: duration can lose 1 ms or be dropped with 10+ fraction digits; negative `res` size passes;
       garbage numbers read as 0; foreign elements can shadow `dc:title`; strict SCPD; `Channel` capitalisation
 - [ ] Hosting, minor: a hanging first callback uses up the 30 s for all of them; teardown has no try/finally; a
