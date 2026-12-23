@@ -10,5 +10,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Upnp.Core.Tests/Upnp.Core.Tests.csproj" />
+    <Project Path="tests/Upnp.Ssdp.Tests/Upnp.Ssdp.Tests.csproj" />
   </Folder>
 </Solution>

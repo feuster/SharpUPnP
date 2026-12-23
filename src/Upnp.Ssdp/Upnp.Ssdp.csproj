@@ -4,4 +4,9 @@
     <PackageReference Include="Upnp.Core" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Upnp.Ssdp.Tests" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
 </Project>
