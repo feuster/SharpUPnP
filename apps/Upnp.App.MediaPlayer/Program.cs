@@ -7,7 +7,9 @@ using Microsoft.Extensions.Logging;
 using Upnp.App.MediaPlayer;
 using Upnp.App.MediaPlayer.Services;
 using Upnp.Client;
+using Upnp.Controller;
 using Upnp.Core;
+using Upnp.Ssdp;
 
 internal static class Program
 {
@@ -27,6 +29,7 @@ internal static class Program
         {
             if (name is not null) o.FriendlyName = name;
         });
+        builder.Services.AddUpnpController();
         var host = builder.Build();
         UpnpDiagnostics.ErrorOccurred += (_, e) => log.Add("Error", e.Exception.Message);
 
@@ -40,7 +43,9 @@ internal static class Program
                 var control = host.Services.GetRequiredService<IMediaRendererControl>();
                 control.StateChanged += (_, s) => log.Add("Renderer", $"{s.Transport} {s.Uri?.AbsoluteUri}");
                 var renderer = host.Services.GetRequiredService<IUpnpMediaRenderer>();
-                app = () => new App(control, renderer, backend, log);
+                var servers = Servers.Finder(host.Services.GetRequiredService<ControlPoint>(),
+                    host.Services.GetRequiredService<ISsdpDiscovery>());
+                app = () => new App(control, renderer, backend, log, servers);
                 // Ctrl+C and SIGTERM reach the host only: the window has to be told.
                 host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(() =>
                     Dispatcher.UIThread.Post(() => (Application.Current?.ApplicationLifetime

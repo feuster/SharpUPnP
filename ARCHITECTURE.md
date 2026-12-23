@@ -438,6 +438,8 @@ ViewModels: NowPlaying, Transport, NetworkStatus, Log
 Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upnp.Client
 ```
 
+- **Library drawer:** browses media servers through `Upnp.Controller` and starts a file through
+  `IMediaRendererControl`, like any controller would.
 - **The player fetches media itself** and hands LibVLC the bytes: LibVLC would follow redirects and playlists to
   local files and network shares. Only http and https are requested, and content without a known binary media
   signature is refused. The volume follows hearing, gain = 10^(10·log2(p)/20). Behind an ID3 tag the demuxer is forced, so that LibVLC cannot choose a playlist reader.

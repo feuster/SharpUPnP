@@ -81,6 +81,13 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    // The servers are looked for when the library is opened for the first time.
+    private void OnLibrary(object? sender, RoutedEventArgs e)
+    {
+        if (Screen is { Library: { IsBusy: false, Entries.Count: 0, CanGoBack: false } library })
+            library.RefreshCommand.Execute(null);
+    }
+
     private void OnMiniPlayer(object? sender, RoutedEventArgs e)
     {
         if (_mini is null)

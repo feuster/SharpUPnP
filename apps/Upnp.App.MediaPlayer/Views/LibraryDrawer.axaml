@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Upnp.App.MediaPlayer"
+             xmlns:vms="using:Upnp.App.MediaPlayer.ViewModels"
+             x:Class="Upnp.App.MediaPlayer.Views.LibraryDrawer"
+             x:DataType="vm:Screen">
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Margin="8" Spacing="6">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Back" Command="{Binding Library.BackCommand}" IsEnabled="{Binding Library.CanGoBack}" />
+        <Button Content="Refresh" Command="{Binding Library.RefreshCommand}" />
+      </StackPanel>
+      <TextBlock Text="{Binding Library.Path}" TextTrimming="CharacterEllipsis" Opacity="0.7" />
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding Library.IsBusy}" AutomationProperties.Name="Loading" />
+      <TextBlock Text="{Binding Library.Message}" TextWrapping="Wrap" Foreground="OrangeRed" />
+    </StackPanel>
+    <ListBox Name="Entries" ItemsSource="{Binding Library.Entries}" AutomationProperties.Name="Library">
+      <ListBox.Styles>
+        <!-- On the item itself: a screen reader would otherwise read the folder mark. -->
+        <Style Selector="ListBoxItem" x:DataType="vms:LibraryEntry">
+          <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+        </Style>
+      </ListBox.Styles>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vms:LibraryEntry">
+          <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</UserControl>

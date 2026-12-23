@@ -12,7 +12,7 @@ using Upnp.Client;
 namespace Upnp.App.MediaPlayer;
 
 public sealed record Screen(NowPlayingViewModel NowPlaying, TransportViewModel Transport,
-    NetworkStatusViewModel Network, LogViewModel Log);
+    NetworkStatusViewModel Network, LogViewModel Log, LibraryViewModel Library);
 
 public sealed class App : Application
 {
@@ -27,10 +27,11 @@ public sealed class App : Application
     };
 
     public App(IMediaRendererControl control, IUpnpMediaRenderer renderer, LibVlcPlaybackBackend backend,
-        LogBuffer log) => _window = () =>
+        LogBuffer log, Func<CancellationToken, Task<IReadOnlyList<LibraryServer>>> servers) => _window = () =>
         {
             Action<Action> post = a => Dispatcher.UIThread.Post(a);
-            var screen = new Screen(new(control, post), new(control, post), new(renderer, post), new(log, post));
+            var screen = new Screen(new(control, post), new(control, post), new(renderer, post), new(log, post),
+                new(servers, control));
             return new MainWindow(control, backend.Player) { DataContext = screen };
         };
 

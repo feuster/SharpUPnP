@@ -1,0 +1,107 @@
+using Upnp.App.MediaPlayer.ViewModels;
+using Upnp.Client;
+using Upnp.Core;
+using Xunit;
+
+namespace Upnp.App.MediaPlayer.Tests;
+
+public sealed class LibraryViewModelTests : IAsyncDisposable
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private readonly MediaRendererControl _control = new(new NullPlaybackBackend());
+
+    public ValueTask DisposeAsync() => _control.DisposeAsync();
+
+    private static DidlContainer Folder(string id, string title) => new(id, "0", title, "object.container");
+
+    private static DidlItem Song(string id, string title, string uri) => new(id, "0", title,
+        "object.item.audioItem.musicTrack",
+        [new(new(uri), new("http-get", "*", "audio/mpeg", "*"))]);
+
+    private static LibraryServer Server(Func<string, CancellationToken, Task<IReadOnlyList<DidlObject>>> browse) =>
+        new("Ser\u0007ver", browse);
+
+    private LibraryViewModel Library(params LibraryServer[] servers) =>
+        new(_ => Task.FromResult<IReadOnlyList<LibraryServer>>(servers), _control);
+
+    private static Task<IReadOnlyList<DidlObject>> Answer(params DidlObject[] objects) =>
+        Task.FromResult<IReadOnlyList<DidlObject>>(objects);
+
+    [Fact]
+    public async Task Folders_are_opened_and_left_again()
+    {
+        var library = Library(Server((id, _) => id == "0"
+            ? Answer(Folder("1", "Mu\u0007sic"))
+            : Answer(Song("2", "Song", "http://host/a.mp3"))));
+        await library.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal("Server", Assert.Single(library.Entries).Title);
+        Assert.False(library.CanGoBack);
+
+        await library.OpenCommand.ExecuteAsync(library.Entries[0]);
+        var folder = Assert.Single(library.Entries);
+        Assert.Equal("Music", folder.Title);
+        Assert.True(folder.IsFolder);
+        await library.OpenCommand.ExecuteAsync(folder);
+        Assert.Equal("Song", Assert.Single(library.Entries).Title);
+        Assert.Equal("Server / Music", library.Path);
+
+        await library.BackCommand.ExecuteAsync(null);
+        Assert.Equal("Music", Assert.Single(library.Entries).Title);
+        await library.BackCommand.ExecuteAsync(null);
+        Assert.Equal("Server", Assert.Single(library.Entries).Title);
+    }
+
+    [Fact]
+    public async Task A_file_is_played_with_its_description()
+    {
+        var library = Library(Server((_, _) => Answer(Song("2", "Song", "http://host/a.mp3"))));
+        await library.RefreshCommand.ExecuteAsync(null);
+        await library.OpenCommand.ExecuteAsync(library.Entries[0]);
+        await library.OpenCommand.ExecuteAsync(library.Entries[0]);
+        Assert.Equal(TransportState.Playing, _control.State.Transport);
+        Assert.Equal(new Uri("http://host/a.mp3"), _control.State.Uri);
+        Assert.Equal("Song", _control.State.Metadata?.Title);
+        Assert.Equal("", library.Message);
+    }
+
+    [Fact]
+    public async Task What_is_not_on_the_web_is_not_played()
+    {
+        var library = Library(Server((_, _) => Answer(Song("2", "Local", "file:///etc/passwd"))));
+        await library.RefreshCommand.ExecuteAsync(null);
+        await library.OpenCommand.ExecuteAsync(library.Entries[0]);
+        await library.OpenCommand.ExecuteAsync(library.Entries[0]);
+        Assert.Null(_control.State.Uri);
+        Assert.NotEqual("", library.Message);
+    }
+
+    [Fact]
+    public async Task A_server_that_fails_leaves_a_message()
+    {
+        var library = Library(Server((_, _) => Task.FromException<IReadOnlyList<DidlObject>>(
+            new HttpRequestException("gone"))));
+        await library.RefreshCommand.ExecuteAsync(null);
+        await library.OpenCommand.ExecuteAsync(library.Entries[0]);
+        Assert.Contains("gone", library.Message);
+        Assert.False(library.IsBusy);
+        // Nothing is shown of the folder, and there is a way back.
+        Assert.Empty(library.Entries);
+        await library.BackCommand.ExecuteAsync(null);
+        Assert.Equal("Server", Assert.Single(library.Entries).Title);
+    }
+
+    [Fact]
+    public async Task An_answer_for_a_folder_that_was_left_is_dropped()
+    {
+        var slow = new TaskCompletionSource<IReadOnlyList<DidlObject>>();
+        var library = Library(Server((_, _) => slow.Task));
+        await library.RefreshCommand.ExecuteAsync(null);
+        var waiting = library.OpenCommand.ExecuteAsync(library.Entries[0]);
+        Assert.True(library.IsBusy);
+        await library.BackCommand.ExecuteAsync(null);
+        slow.SetResult([Song("2", "Late", "http://host/a.mp3")]);
+        await waiting.WaitAsync(Ct);
+        Assert.Equal("Server", Assert.Single(library.Entries).Title);
+        Assert.False(library.IsBusy);
+    }
+}

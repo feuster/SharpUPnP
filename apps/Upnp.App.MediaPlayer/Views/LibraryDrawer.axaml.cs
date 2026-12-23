@@ -1,0 +1,57 @@
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using Upnp.App.MediaPlayer.ViewModels;
+
+namespace Upnp.App.MediaPlayer.Views;
+
+public sealed partial class LibraryDrawer : UserControl
+{
+    private readonly ListBox _list;
+    // The list was used: the next one gets the keyboard, which is lost with the old entries.
+    private bool _refocus;
+
+    public LibraryDrawer()
+    {
+        AvaloniaXamlLoader.Load(this);
+        var entries = _list = this.FindControl<ListBox>("Entries")!;
+        entries.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == ItemsControl.ItemsSourceProperty) Dispatcher.UIThread.Post(Refocus);
+        };
+        entries.DoubleTapped += (_, e) =>
+        {
+            // Not the scroll bar or the empty space below the list.
+            if ((e.Source as Control)?.DataContext is LibraryEntry entry) Open(entry);
+        };
+        entries.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter && entries.SelectedItem is LibraryEntry entry) Open(entry);
+            else if (e.Key == Key.Back) Back();
+            else return;
+            e.Handled = true;
+        };
+    }
+
+    private void Open(LibraryEntry entry)
+    {
+        _refocus = entry.IsFolder;
+        (DataContext as Screen)?.Library.OpenCommand.Execute(entry);
+    }
+
+    private void Back()
+    {
+        _refocus = true;
+        (DataContext as Screen)?.Library.BackCommand.Execute(null);
+    }
+
+    private void Refocus()
+    {
+        if (!_refocus || _list.ItemCount == 0) return;
+        _refocus = false;
+        _list.SelectedIndex = 0;
+        _list.UpdateLayout();
+        _list.ContainerFromIndex(0)?.Focus(NavigationMethod.Directional);
+    }
+}

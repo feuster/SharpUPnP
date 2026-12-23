@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="Upnp.Client" />
+    <PackageReference Include="Upnp.Controller" />
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
