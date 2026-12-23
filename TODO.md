@@ -7,7 +7,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Architecture specification (ARCHITECTURE.md)
 - [x] Roadmap (ROADMAP.md)
 - [x] Agents, skills and project rules recorded in CLAUDE.md
-- [x] `git init` (nothing committed yet)
+- [x] `git init`
 
 ## Phase 0 (results in [docs/spikes.md](docs/spikes.md))
 
@@ -21,7 +21,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 ## Next
 
 - [x] Commit the current state
-- [ ] Phase 1: Upnp.Core
+- [ ] Phase 1: Upnp.Core ([plan](docs/superpowers/plans/2026-12-23-phase-1-upnp-core.md), awaiting approval)
 
 ## Later
 
