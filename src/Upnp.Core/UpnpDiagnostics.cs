@@ -19,7 +19,9 @@ public static class UpnpDiagnostics
     /// </summary>
     public static event EventHandler<UpnpError>? ErrorOccurred;
 
-    internal static T Report<T>(T exception) where T : Exception
+    /// <summary>Records an error and raises the event. Libraries built on Core report through this.</summary>
+    /// <returns>The same exception, so it can be thrown in one expression.</returns>
+    public static T Report<T>(T exception) where T : Exception
     {
         var error = new UpnpError(DateTimeOffset.UtcNow, exception);
         _lastError = error;
