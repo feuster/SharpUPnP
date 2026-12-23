@@ -55,7 +55,7 @@ Control point, typed clients, event subscriber, Spectre.Console UI.
 
 AVTransport, RenderingControl, state machine, `NullPlaybackBackend`.
 
-**Check:** state machine tests; our controller and BubbleUPnP control the headless renderer end to end.
+**Check:** state machine tests; our controller and Kodi or VLC control the headless renderer end to end.
 
 ## Phase 8: MediaPlayer app
 
