@@ -194,10 +194,14 @@ public interface IMediaPlaybackBackend : IAsyncDisposable {
     event EventHandler<VolumeChangedEventArgs>? VolumeChanged; }
 
 public interface IMediaRendererControl {   // the ONLY way to change renderer state, for SOAP and UI alike
-    RendererState State { get; } event EventHandler<RendererState>? StateChanged;
-    Task SetUriAsync(Uri uri, string? didlMetadata, CancellationToken ct);
+    RendererState State { get; } TimeSpan Position { get; }
+    event EventHandler<RendererState>? StateChanged;
+    Task SetUriAsync(Uri? uri, string? didlMetadata, CancellationToken ct);
     Task PlayAsync(CancellationToken ct); /* Pause, Stop, Seek, SetVolume, SetMute */ }
 ```
+
+`services.AddUpnpMediaRenderer<TBackend>()` announces the device. Commands that take longer than 2 s are answered
+while the state is `TRANSITIONING`; a late failure shows as `TransportStatus=ERROR_OCCURRED`.
 
 `NullPlaybackBackend` ships for headless use and tests. The LibVLC backend lives in the player app, so no library
 depends on LibVLC.
