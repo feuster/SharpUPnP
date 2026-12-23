@@ -478,7 +478,7 @@ Also usable with plain commands for scripts and headless hosts.
 
 Unit tests for XML round trips (with captured real-world samples), SSDP parsing, the transport state machine, range
 and GENA behaviour. Integration tests run host and control point over loopback (test-only option that allows it);
-multicast and interop tests are separate and manual or on dedicated runners (VLC, BubbleUPnP, a smart TV).
+multicast and interop tests are separate and manual or on dedicated runners (VLC, Kodi, a smart TV).
 CI matrix: Windows and Linux. Tests use xunit.v3 on Microsoft.Testing.Platform (selected in `global.json`), run with
 `dotnet test --solution Upnp.Libraries.slnx`.
 

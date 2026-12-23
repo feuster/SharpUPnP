@@ -9,6 +9,7 @@
     <Project Path="src/Upnp.WebServer/Upnp.WebServer.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Upnp.Client.Tests/Upnp.Client.Tests.csproj" />
     <Project Path="tests/Upnp.Controller.Tests/Upnp.Controller.Tests.csproj" />
     <Project Path="tests/Upnp.Core.Tests/Upnp.Core.Tests.csproj" />
     <Project Path="tests/Upnp.Hosting.Tests/Upnp.Hosting.Tests.csproj" />

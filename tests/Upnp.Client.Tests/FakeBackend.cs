@@ -1,0 +1,42 @@
+using Upnp.Core;
+
+namespace Upnp.Client.Tests;
+
+/// <summary>Records calls; loading can be held back or fail.</summary>
+internal sealed class FakeBackend : IMediaPlaybackBackend
+{
+    public List<string> Calls { get; } = [];
+    public TaskCompletionSource? HoldLoad { get; set; }
+    public bool IgnoreCancel { get; set; }
+    public bool Fail { get; set; }
+    public TimeSpan Position { get; set; }
+    public TimeSpan? Duration { get; set; }
+    public IReadOnlyList<ProtocolInfo> SupportedProtocols { get; } = [new("http-get", "*", "audio/mpeg", "*")];
+
+    public event EventHandler<PlaybackStateChangedEventArgs>? StateChanged;
+    public event EventHandler<PositionChangedEventArgs>? PositionChanged { add { } remove { } }
+    public event EventHandler<MetadataChangedEventArgs>? MetadataChanged { add { } remove { } }
+    public event EventHandler<VolumeChangedEventArgs>? VolumeChanged { add { } remove { } }
+
+    public void Raise(PlaybackState state) => StateChanged?.Invoke(this, new(state));
+
+    private Task Call(string call)
+    {
+        lock (Calls) Calls.Add(call);
+        return Fail ? Task.FromException(new IOException("broken")) : Task.CompletedTask;
+    }
+
+    public async Task LoadAsync(Uri uri, DidlItem? metadata, CancellationToken ct)
+    {
+        await Call($"load {uri.AbsolutePath}");
+        if (HoldLoad is { } hold) await (IgnoreCancel ? hold.Task : hold.Task.WaitAsync(ct));
+    }
+
+    public Task PlayAsync(CancellationToken ct) => Call("play");
+    public Task PauseAsync(CancellationToken ct) => Call("pause");
+    public Task StopAsync(CancellationToken ct) => Call("stop");
+    public Task SeekAsync(TimeSpan position, CancellationToken ct) => Call($"seek {position.TotalSeconds}");
+    public Task SetVolumeAsync(int percent, CancellationToken ct) => Call($"volume {percent}");
+    public Task SetMuteAsync(bool mute, CancellationToken ct) => Call($"mute {mute}");
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+}

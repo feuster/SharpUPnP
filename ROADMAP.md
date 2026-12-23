@@ -43,7 +43,7 @@ a foreign CALLBACK URL is refused.
 
 ContentDirectory, ConnectionManager, library scanning, Windows Service and systemd.
 
-**Check:** VLC and BubbleUPnP browse the server, play a file and seek.
+**Check:** VLC or Kodi browse the server, play a file and seek.
 
 ## Phase 6: Upnp.Controller and Controller app
 
