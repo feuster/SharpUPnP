@@ -106,9 +106,12 @@ async Task PlayAsync(RemoteDevice renderer, DidlItem item)
     Console.WriteLine($"playing {Clean(item.Title)} on {Name(renderer)}");
 }
 
-T Choose<T>(string title, IEnumerable<T> choices, Func<T, string> label) where T : notnull =>
-    AnsiConsole.Prompt(new SelectionPrompt<T>().Title(Markup.Escape(title)).PageSize(20)
-        .UseConverter(c => Markup.Escape(Clean(label(c)))).AddChoices(choices));
+// The prompts must get the token: Ctrl+C only cancels it, so that network calls end cleanly.
+Task<T> Choose<T>(string title, IEnumerable<T> choices, Func<T, string> label) where T : notnull =>
+    new SelectionPrompt<T>().Title(Markup.Escape(Clean(title))).PageSize(20)
+        .UseConverter(c => Markup.Escape(Clean(label(c)))).AddChoices(choices).ShowAsync(AnsiConsole.Console, ct);
+
+Task<int> AskAsync(string question) => new TextPrompt<int>(question).ShowAsync(AnsiConsole.Console, ct);
 
 async Task InteractiveAsync()
 {
@@ -119,8 +122,8 @@ async Task InteractiveAsync()
         Console.Error.WriteLine($"found {servers.Count} servers and {renderers.Count} renderers; both are needed");
         return;
     }
-    var server = Choose("Media server", servers, Name);
-    var renderer = Choose("Renderer", renderers, Name);
+    var server = await Choose("Media server", servers, Name);
+    var renderer = await Choose("Renderer", renderers, Name);
     // The renderer fetches the media itself, so the server's links must be on its network.
     RemoteDevice near;
     try
@@ -141,13 +144,13 @@ async Task InteractiveAsync()
         {
             // Null is the way back, or out at the top.
             var entries = (await content.BrowseAllAsync(path.Peek().Id, ct)).Select(o => new Entry(o));
-            var chosen = Choose(path.Peek().Title, entries.Prepend(new Entry(null)),
+            var chosen = (await Choose(path.Peek().Title, entries.Prepend(new Entry(null)),
                 e => e.Object switch
                 {
                     null => path.Count > 1 ? ".." : "(quit)",
                     DidlContainer c => c.Title + "/",
                     var o => o.Title,
-                }).Object;
+                })).Object;
             switch (chosen)
             {
                 case null when path.Count == 1:
@@ -167,7 +170,7 @@ async Task InteractiveAsync()
         catch (Exception e) when (IsExpected(e))
         {
             Console.Error.WriteLine($"error: {Clean(e.Message)}");
-            if (!AnsiConsole.Confirm("Try again?")) return;
+            if (!await new ConfirmationPrompt("Try again?").ShowAsync(AnsiConsole.Console, ct)) return;
             if (path.Count > 1) path.Pop();
         }
     }
@@ -179,7 +182,7 @@ async Task ControlAsync(RemoteDevice renderer)
     var rendering = renderer.Service(RenderingControl) is { } service ? new RenderingControlClient(service) : null;
     while (true)
     {
-        var action = Choose(Name(renderer),
+        var action = await Choose(Name(renderer),
             new[] { "status", "pause", "resume", "seek", "volume", "stop", "back" }, a => a);
         try
         {
@@ -195,11 +198,11 @@ async Task ControlAsync(RemoteDevice renderer)
                     await transport.PlayAsync(ct);
                     break;
                 case "seek":
-                    await transport.SeekAsync(TimeSpan.FromSeconds(AnsiConsole.Ask<int>("Second:")), ct);
+                    await transport.SeekAsync(TimeSpan.FromSeconds(await AskAsync("Second:")), ct);
                     break;
                 case "volume" when rendering is not null:
                     Console.WriteLine($"volume {(await rendering.GetVolumeAsync(ct))?.ToString() ?? "unknown"}");
-                    await rendering.SetVolumeAsync(AnsiConsole.Ask<int>("New volume (0-100):"), ct);
+                    await rendering.SetVolumeAsync(await AskAsync("New volume (0-100):"), ct);
                     break;
                 case "stop":
                     await transport.StopAsync(ct);
