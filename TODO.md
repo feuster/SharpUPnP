@@ -16,7 +16,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Clean-copy build on Windows and Ubuntu
 - [x] Spike A: video on Windows x64 and Ubuntu (WSLg)
 - [x] Spike B: multicast on Windows and Ubuntu
-- [ ] CI workflow written, never run (needs a GitHub remote)
+- [x] CI workflow runs on GitHub (Ubuntu and Windows)
 
 ## Next
 
@@ -25,7 +25,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 
 ## Later
 
-- [ ] Phase 2: Upnp.Ssdp
+- [ ] Phase 2: Upnp.Ssdp ([plan](docs/superpowers/plans/2026-12-23-phase-2-upnp-ssdp.md), awaiting approval)
 - [ ] Phase 3: Upnp.WebServer
 - [ ] Phase 4: Upnp.Hosting
 - [ ] Phase 5: Upnp.Server and MediaServer app
