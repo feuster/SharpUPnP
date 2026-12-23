@@ -65,6 +65,10 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] Renderer control: it reads the duration once after the start and ignores the backend's VolumeChanged and
       MetadataChanged events; a real backend needs them
 
+## Test devices
+
+- BubbleUPnP on an Android phone is available for future tests (controller and renderer checks)
+
 ## Phase 7 review, deferred
 
 - [ ] Renderer: Stop waits behind a hanging volume or pause call; the command queue is unbounded; shutdown can wait a
