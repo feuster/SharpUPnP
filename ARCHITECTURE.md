@@ -1,7 +1,7 @@
 # SharpUPnP Architecture
 
 Modular UPnP AV / DLNA-compatible ecosystem in C# 14 on .NET 10, for Windows and Linux (x64 and ARM64).
-Status: specification; phase 0, `Upnp.Core`, `Upnp.Ssdp`, `Upnp.WebServer`, `Upnp.Hosting` and `Upnp.Server` are implemented. Delivery order is in [ROADMAP.md](ROADMAP.md).
+Status: specification; phase 0, `Upnp.Core`, `Upnp.Ssdp`, `Upnp.WebServer`, `Upnp.Hosting`, `Upnp.Server` and `Upnp.Controller` are implemented. Delivery order is in [ROADMAP.md](ROADMAP.md).
 
 ## 1. Goals and constraints
 
@@ -208,14 +208,20 @@ Illegal transitions return error 701. Commands are serialized through one `Chann
 ### 3.7 Upnp.Controller
 
 ```csharp
-public interface IUpnpControlPoint {
-    IAsyncEnumerable<DeviceEvent> WatchAsync(CancellationToken ct);   // found / updated / lost (byebye or max-age)
-    Task<RemoteDevice> ConnectAsync(Uri location, CancellationToken ct); }
-public interface IContentDirectoryClient { Task<BrowseResult> BrowseAsync(string id, BrowseFlag flag, int start, int count, CancellationToken ct); /* Search, GetSystemUpdateID */ }
-public interface IAVTransportClient { /* SetAVTransportURI, Play, Pause, Stop, Seek, Next, Previous, GetTransportInfo, GetPositionInfo, GetMediaInfo */ }
+public sealed class ControlPoint {      // ConnectAsync(location), FindAsync(discovery, deviceType)
+}                                       // RemoteDevice.Service(type), LocationNear(renderer)
+public sealed class DeviceWatcher {     // IAsyncEnumerable<DeviceEvent> WatchAsync: found / updated / lost
+}
+public interface IContentDirectoryClient { /* BrowseAsync, BrowseAllAsync, GetAsync, SearchAsync */ }
+public interface IAVTransportClient { /* SetUri, Play, Pause, Stop, Seek, Next, Previous, GetState, GetPosition */ }
 public interface IRenderingControlClient { /* GetVolume, SetVolume, GetMute, SetMute */ }
 public interface IEventSubscriber { IAsyncEnumerable<ServiceEvent> SubscribeAsync(RemoteService service, CancellationToken ct); } // auto-renews
+services.AddUpnpController();
 ```
+
+A description may only name URLs on its own host; redirects and proxies are not used; replies are bounded and timed.
+A server hands out media URLs with the address it was asked on, so a controller connects to it on the network of the
+renderer (`LocationNear`).
 
 ## 4. Local NuGet workflow
 

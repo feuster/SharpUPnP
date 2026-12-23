@@ -23,6 +23,19 @@ public sealed class RemoteDevice
     /// <summary>Where it was fetched from.</summary>
     public Uri Location { get; }
 
+    // Every address a search saw, with the local interface that heard it.
+    internal IReadOnlyList<(Uri Location, int Interface)> Addresses { get; set; } = [];
+
+    /// <summary>The address of this device on a network the other one is on too, IPv4 first. Connect to a media
+    /// server there before handing its media URLs to a renderer.</summary>
+    public Uri LocationNear(RemoteDevice other)
+    {
+        var theirs = other.Addresses.Select(a => a.Interface).ToHashSet();
+        return Addresses.Where(a => theirs.Contains(a.Interface))
+            .OrderBy(a => a.Location.HostNameType == UriHostNameType.IPv4 ? 0 : 1)
+            .Select(a => a.Location).FirstOrDefault() ?? Location;
+    }
+
     /// <summary>The first service of this type, in the device or an embedded one. A higher version counts.</summary>
     public RemoteService? Service(string serviceType)
     {

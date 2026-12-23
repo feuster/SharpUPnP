@@ -1,116 +1,215 @@
-// Temporary SSDP and hosting check tool; phase 6 replaces it with the real controller.
-using System.Net;
+using Microsoft.Extensions.DependencyInjection;
+using Spectre.Console;
+using Upnp.Controller;
 using Upnp.Core;
-using Upnp.Hosting;
 using Upnp.Ssdp;
 
-UpnpDiagnostics.ErrorOccurred += (_, error) => Console.Error.WriteLine($"error: {error.Exception.Message}");
-using var interfaces = new NetworkInterfaceProvider();
+const string MediaServer = "urn:schemas-upnp-org:device:MediaServer:1";
+const string MediaRenderer = "urn:schemas-upnp-org:device:MediaRenderer:1";
+const string ContentDirectory = "urn:schemas-upnp-org:service:ContentDirectory:1";
+const string AvTransport = "urn:schemas-upnp-org:service:AVTransport:1";
+const string RenderingControl = "urn:schemas-upnp-org:service:RenderingControl:1";
+
+await using var services = new ServiceCollection().AddUpnpController().BuildServiceProvider();
+var point = services.GetRequiredService<ControlPoint>();
+var discovery = services.GetRequiredService<ISsdpDiscovery>();
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
-var seconds = args.Length > 1 && int.TryParse(args[1], out var s) ? s : 20;
-stop.CancelAfter(TimeSpan.FromSeconds(seconds));
-
-foreach (var i in interfaces.GetEligibleInterfaces())
-    Console.WriteLine($"interface {i.InterfaceName} {i.Address}/{i.PrefixLength}");
+var ct = stop.Token;
 
 try
 {
-    switch (args.FirstOrDefault())
+    switch (args)
     {
-        case "discover":
-            var discovery = new SsdpDiscovery(interfaces);
-            var listening = Task.Run(async () =>
-            {
-                await foreach (var n in discovery.ListenAsync(stop.Token))
-                    Console.WriteLine($"{n.Kind,-7} {n.Usn} {n.Location}");
-            });
-            await foreach (var m in discovery.SearchAsync("upnp:rootdevice", 3, stop.Token))
-                Console.WriteLine($"found   {m.Usn} {m.Location}");
-            await listening;
+        case ["discover"]:
+            var players = await FindAsync(MediaRenderer);
+            // A server is listed with the address the renderers can reach.
+            foreach (var device in await FindAsync(MediaServer))
+                Console.WriteLine($"server   {Name(device)}  "
+                    + $"{(players.Count > 0 ? device.LocationNear(players[0]) : device.Location)}");
+            foreach (var device in players) Console.WriteLine($"renderer {Name(device)}  {device.Location}");
             break;
-        case "host":
-            var lamp = new Lamp();
-            await using (await new UpnpDeviceHost(interfaces).StartAsync(lamp, stop.Token))
-            {
-                Console.WriteLine($"hosting {lamp.Udn} for {seconds} s");
-                using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
-                while (await timer.WaitForNextTickAsync(stop.Token))
-                    lamp.Power.Switch(!lamp.Power.On);
-            }
+        case ["browse", var location, .. var rest]:
+            foreach (var o in await Content(await ConnectAsync(location))
+                .BrowseAllAsync(rest.FirstOrDefault() ?? "0", ct))
+                Console.WriteLine($"{(o is DidlContainer ? "dir " : "file")} {Clean(o.Id)}  {Clean(o.Title)}");
+            break;
+        case ["play", var renderer, var server, var id]:
+            var content = Content(await ConnectAsync(server));
+            var item = await content.GetAsync(id, ct) as DidlItem
+                ?? throw new InvalidOperationException("No playable item with this id.");
+            await PlayAsync(await ConnectAsync(renderer), item);
+            break;
+        case ["pause", var location]:
+            await (await TransportAsync(location)).PauseAsync(ct);
+            break;
+        case ["stop", var location]:
+            await (await TransportAsync(location)).StopAsync(ct);
+            break;
+        case ["status", var location]:
+            await PrintStatusAsync(await TransportAsync(location));
+            break;
+        case ["volume", var location, .. var rest]:
+            var rendering = new RenderingControlClient(Need(await ConnectAsync(location), RenderingControl));
+            if (rest is [var text] && int.TryParse(text, out var percent)) await rendering.SetVolumeAsync(percent, ct);
+            Console.WriteLine($"volume {(await rendering.GetVolumeAsync(ct))?.ToString() ?? "unknown"}");
+            break;
+        case [] when !Console.IsInputRedirected:
+            await InteractiveAsync();
             break;
         default:
-            Console.WriteLine("usage: discover|host [seconds]");
-            break;
+            Console.Error.WriteLine("usage: [discover | browse <server> [id] | play <renderer> <server> <id> | "
+                + "pause <renderer> | stop <renderer> | status <renderer> | volume <renderer> [0-100]]\n"
+                + "<server> and <renderer> are description URLs, as discover prints them.");
+            return 2;
     }
+    return 0;
 }
-catch (OperationCanceledException)
+catch (OperationCanceledException) when (ct.IsCancellationRequested)
 {
-    // Time is up or Ctrl+C.
+    return 0;
 }
-
-internal sealed class Lamp : IUpnpDevice
+catch (Exception e) when (IsExpected(e))
 {
-    public SwitchPower Power { get; } = new();
-    public UniqueDeviceName Udn { get; } = DeviceIdentity.LoadOrCreate("test-lamp");
-    public string DeviceType => "urn:schemas-upnp-org:device:BinaryLight:1";
-    public string FriendlyName => "SharpUPnP test lamp";
-    public string Manufacturer => "SharpUPnP";
-    public string ModelName => "Test lamp";
-    public IReadOnlyList<IUpnpService> Services => [Power];
-    public IReadOnlyList<IUpnpDevice> EmbeddedDevices => [];
+    Console.Error.WriteLine($"error: {Clean(e.Message)}");
+    return 1;
 }
 
-internal sealed class SwitchPower : IUpnpService
+static bool IsExpected(Exception e) => e is UpnpException or UpnpParseException or HttpRequestException
+    or TimeoutException or InvalidOperationException or UriFormatException;
+
+// Names come from the network: no control characters may reach the terminal.
+static string Clean(string text) => string.Concat(text.Where(c => !char.IsControl(c)));
+
+static string Name(RemoteDevice device) => Clean(device.Description.Device.FriendlyName);
+
+static RemoteService Need(RemoteDevice device, string type) => device.Service(type)
+    ?? throw new InvalidOperationException($"{Name(device)} has no {type.Split(':')[^2]}.");
+
+Task<RemoteDevice> ConnectAsync(string location) => point.ConnectAsync(new Uri(location), ct);
+
+ContentDirectoryClient Content(RemoteDevice device) => new(Need(device, ContentDirectory));
+
+async Task<AVTransportClient> TransportAsync(string location) =>
+    new(Need(await ConnectAsync(location), AvTransport));
+
+Task<IReadOnlyList<RemoteDevice>> FindAsync(string deviceType) => point.FindAsync(discovery, deviceType,
+    (location, e) => Console.Error.WriteLine($"skipped {location}: {Clean(e.Message)}"), ct);
+
+async Task PlayAsync(RemoteDevice renderer, DidlItem item)
 {
-    public bool On { get; private set; }
-    public string ServiceType => "urn:schemas-upnp-org:service:SwitchPower:1";
-    public string ServiceId => "urn:upnp-org:serviceId:SwitchPower";
+    if (item.Resources.Count == 0) throw new InvalidOperationException("The item has nothing to play.");
+    var transport = new AVTransportClient(Need(renderer, AvTransport));
+    await transport.SetUriAsync(item.Resources[0].Uri, item, ct);
+    await transport.PlayAsync(ct);
+    Console.WriteLine($"playing {Clean(item.Title)} on {Name(renderer)}");
+}
 
-    public ServiceDescription Description { get; } = new(
-        [
-            new("SetTarget", [new("newTargetValue", ArgumentDirection.In, "Target")]),
-            new("GetTarget", [new("RetTargetValue", ArgumentDirection.Out, "Target")]),
-            new("GetStatus", [new("ResultStatus", ArgumentDirection.Out, "Status")]),
-        ],
-        [
-            new("Target", "boolean", false, "0", [], null),
-            new("Status", "boolean", true, "0", [], null),
-        ]);
+T Choose<T>(string title, IEnumerable<T> choices, Func<T, string> label) where T : notnull =>
+    AnsiConsole.Prompt(new SelectionPrompt<T>().Title(Markup.Escape(title)).PageSize(20)
+        .UseConverter(c => Markup.Escape(Clean(label(c)))).AddChoices(choices));
 
-    private string Value => On ? "1" : "0";
-
-    public void Switch(bool on)
+async Task InteractiveAsync()
+{
+    var servers = await FindAsync(MediaServer);
+    var renderers = await FindAsync(MediaRenderer);
+    if (servers.Count == 0 || renderers.Count == 0)
     {
-        On = on;
-        Console.WriteLine($"lamp is {(on ? "on" : "off")}");
-        StateChanged?.Invoke(this, new(GetEventedState()));
+        Console.Error.WriteLine($"found {servers.Count} servers and {renderers.Count} renderers; both are needed");
+        return;
     }
-
-    public ValueTask<SoapResponse> InvokeAsync(SoapRequest request, Uri baseUrl, CancellationToken ct)
+    var server = Choose("Media server", servers, Name);
+    var renderer = Choose("Renderer", renderers, Name);
+    // The renderer fetches the media itself, so the server's links must be on its network.
+    var content = Content(await point.ConnectAsync(server.LocationNear(renderer), ct));
+    var path = new Stack<(string Id, string Title)>([("0", "root")]);
+    while (true)
     {
-        Console.WriteLine($"action {request.ActionName} via {baseUrl.Host}");
-        List<KeyValuePair<string, string>> result = [];
-        switch (request.ActionName)
+        ct.ThrowIfCancellationRequested();
+        try
         {
-            case "SetTarget":
-                var value = request.Arguments[0].Value;
-                if (value is not ("0" or "1"))
-                    throw new UpnpException(UpnpErrorCode.ArgumentValueInvalid, "Argument Value Invalid");
-                Switch(value == "1");
-                break;
-            case "GetTarget":
-                result.Add(new("RetTargetValue", Value));
-                break;
-            default:
-                result.Add(new("ResultStatus", Value));
-                break;
+            // Null is the way back, or out at the top.
+            var entries = (await content.BrowseAllAsync(path.Peek().Id, ct)).Select(o => new Entry(o));
+            var chosen = Choose(path.Peek().Title, entries.Prepend(new Entry(null)),
+                e => e.Object switch
+                {
+                    null => path.Count > 1 ? ".." : "(quit)",
+                    DidlContainer c => c.Title + "/",
+                    var o => o.Title,
+                }).Object;
+            switch (chosen)
+            {
+                case null when path.Count == 1:
+                    return;
+                case null:
+                    path.Pop();
+                    break;
+                case DidlContainer c:
+                    path.Push((c.Id, c.Title));
+                    break;
+                case DidlItem item:
+                    await PlayAsync(renderer, item);
+                    await ControlAsync(renderer);
+                    break;
+            }
         }
-        return ValueTask.FromResult(new SoapResponse(request.ServiceType, request.ActionName, result));
+        catch (Exception e) when (IsExpected(e))
+        {
+            Console.Error.WriteLine($"error: {Clean(e.Message)}");
+            if (!AnsiConsole.Confirm("Try again?")) return;
+            if (path.Count > 1) path.Pop();
+        }
     }
-
-    public IReadOnlyDictionary<string, string> GetEventedState() =>
-        new Dictionary<string, string> { ["Status"] = Value };
-
-    public event EventHandler<StateChangedEventArgs>? StateChanged;
 }
+
+async Task ControlAsync(RemoteDevice renderer)
+{
+    var transport = new AVTransportClient(Need(renderer, AvTransport));
+    var rendering = renderer.Service(RenderingControl) is { } service ? new RenderingControlClient(service) : null;
+    while (true)
+    {
+        var action = Choose(Name(renderer),
+            new[] { "status", "pause", "resume", "seek", "volume", "stop", "back" }, a => a);
+        try
+        {
+            switch (action)
+            {
+                case "status":
+                    await PrintStatusAsync(transport);
+                    break;
+                case "pause":
+                    await transport.PauseAsync(ct);
+                    break;
+                case "resume":
+                    await transport.PlayAsync(ct);
+                    break;
+                case "seek":
+                    await transport.SeekAsync(TimeSpan.FromSeconds(AnsiConsole.Ask<int>("Second:")), ct);
+                    break;
+                case "volume" when rendering is not null:
+                    Console.WriteLine($"volume {(await rendering.GetVolumeAsync(ct))?.ToString() ?? "unknown"}");
+                    await rendering.SetVolumeAsync(AnsiConsole.Ask<int>("New volume (0-100):"), ct);
+                    break;
+                case "stop":
+                    await transport.StopAsync(ct);
+                    return;
+                case "back":
+                    return;
+            }
+        }
+        catch (Exception e) when (IsExpected(e))
+        {
+            Console.Error.WriteLine($"error: {Clean(e.Message)}");
+        }
+    }
+}
+
+async Task PrintStatusAsync(AVTransportClient transport)
+{
+    var at = await transport.GetPositionAsync(ct);
+    Console.WriteLine($"{Clean(await transport.GetStateAsync(ct))} {Time(at.Position)} / {Time(at.Duration)}");
+}
+
+static string Time(TimeSpan? value) => value is { } time ? UpnpDuration.Format(time) : "unknown";
+
+internal sealed record Entry(DidlObject? Object);

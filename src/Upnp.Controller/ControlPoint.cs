@@ -1,5 +1,6 @@
 using System.Net;
 using Upnp.Core;
+using Upnp.Ssdp;
 
 namespace Upnp.Controller;
 
@@ -44,6 +45,42 @@ public sealed class ControlPoint(ControlPointOptions? options = null) : IDisposa
             foreach (var child in device.EmbeddedDevices) pending.Enqueue(child);
         }
         return new(description, location, services);
+    }
+
+    /// <summary>Searches once and connects to every device found, by name.</summary>
+    /// <remarks>A device answering on several addresses is reached over IPv4 when possible: the media URLs a
+    /// server hands out use the same address, and many renderers know IPv4 only.</remarks>
+    /// <param name="discovery">How to search.</param>
+    /// <param name="deviceType">The device type searched for.</param>
+    /// <param name="failed">Told about a device that cannot be connected to.</param>
+    /// <param name="ct">Gives up.</param>
+    public async Task<IReadOnlyList<RemoteDevice>> FindAsync(ISsdpDiscovery discovery, string deviceType,
+        Action<Uri, Exception>? failed, CancellationToken ct)
+    {
+        var answers = new List<SsdpMessage>();
+        await foreach (var answer in discovery.SearchAsync(deviceType, 2, ct).ConfigureAwait(false))
+            answers.Add(answer);
+
+        var found = new List<RemoteDevice>();
+        foreach (var device in answers.GroupBy(a => a.Usn.Udn))
+        {
+            foreach (var location in device.Select(a => a.Location).Distinct()
+                .OrderBy(l => l.HostNameType == UriHostNameType.IPv4 ? 0 : 1))
+            {
+                try
+                {
+                    var connected = await ConnectAsync(location, ct).ConfigureAwait(false);
+                    connected.Addresses = [.. device.Select(a => (a.Location, a.Interface.InterfaceIndex))];
+                    found.Add(connected);
+                    break;
+                }
+                catch (Exception e) when (e is HttpRequestException or TimeoutException or UpnpParseException)
+                {
+                    failed?.Invoke(location, e);
+                }
+            }
+        }
+        return [.. found.OrderBy(d => d.Description.Device.FriendlyName, StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <inheritdoc/>

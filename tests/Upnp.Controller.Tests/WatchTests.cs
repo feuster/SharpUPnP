@@ -87,6 +87,44 @@ public sealed class WatchTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Find_prefers_ipv4_and_skips_what_cannot_be_connected()
+    {
+        using var stub = new StubDevice { Reply = (_, _) => (200, StubDevice.Description()) };
+        SsdpMessage Answer(string udn, Uri location) => new(new(new(udn), null), "x", location, null, null, null,
+            new(IPAddress.Loopback, 1900), Lan);
+        _discovery.Found.Add(Answer("uuid:stub", new("http://[::1]:1/d.xml")));
+        _discovery.Found.Add(Answer("uuid:stub", stub.Location));
+        _discovery.Found.Add(Answer("uuid:gone", new("http://127.0.0.1:1/d.xml")));
+        using var point = new ControlPoint();
+        var skipped = new List<Uri>();
+
+        var found = await point.FindAsync(_discovery, "x", (location, _) => skipped.Add(location), Ct);
+        Assert.Equal(stub.Location, Assert.Single(found).Location);
+        Assert.Equal(1, Assert.Single(skipped).Port);
+    }
+
+    [Fact]
+    public async Task The_address_on_the_renderers_network_is_chosen()
+    {
+        using var stub = new StubDevice { Reply = (_, _) => (200, StubDevice.Description()) };
+        var other = new LocalEndpointInfo(IPAddress.Parse("10.0.0.2"), 24, 2, "virtual");
+        SsdpMessage Answer(string udn, Uri location, LocalEndpointInfo via) => new(new(new(udn), null), "x",
+            location, null, null, null, new(IPAddress.Loopback, 1900), via);
+        var onLan = new Uri("http://127.0.0.1:1/d.xml");
+        using var point = new ControlPoint();
+
+        _discovery.Found.Add(Answer("uuid:server", stub.Location, other));
+        _discovery.Found.Add(Answer("uuid:server", onLan, Lan));
+        var server = Assert.Single(await point.FindAsync(_discovery, "x", null, Ct));
+        _discovery.Found.Clear();
+        _discovery.Found.Add(Answer("uuid:renderer", stub.Location, Lan));
+        var renderer = Assert.Single(await point.FindAsync(_discovery, "x", null, Ct));
+
+        Assert.Equal(onLan, server.LocationNear(renderer));
+        Assert.Equal(renderer.Location, renderer.LocationNear(server));
+    }
+
+    [Fact]
     public async Task Silent_device_expires()
     {
         Notify(SsdpNotificationKind.Alive, "uuid:a", maxAge: 0.3);
