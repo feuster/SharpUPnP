@@ -459,7 +459,7 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
 
 [Spectre.Console](https://spectreconsole.net) interactive CLI: discover devices, pick server and renderer, browse
 (`Browse` with paging), send `SetAVTransportURI` with the item's DIDL-Lite, then Play, Pause, Seek, Volume.
-Also usable with plain commands for scripts and headless hosts.
+Also usable with plain commands for scripts and headless hosts; `watch <renderer>` prints its events.
 
 ## 7. Cross-cutting
 

@@ -64,6 +64,10 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 
 - [x] Renderer control takes duration, volume and media details from the backend's events
 - [ ] Player: media formats without a known binary signature are refused; playlists and HLS streams do not play
+- [ ] Player: the log shows renderer states, warnings and errors, but no SOAP or GENA traffic (the libraries do not
+      log it)
+- [ ] Player: setting the seek slider through accessibility tools does not seek (mouse and keys do)
+- [ ] Player: seeking and the settings window are not checked by hand
 
 ## Test devices
 
@@ -75,7 +79,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       full timeout; a late Ended can clear Failed; a late failure of pause, seek or volume is not reported to the
       controller; metadata up to 64 KiB can produce a LastChange too large to read
 - [ ] NullPlaybackBackend: a timer callback racing a seek can end the new playback
-- [ ] Phase 8: the control assumes volume 100 and never reads the backend's; FactoryDefaults jumps to 100
+- [ ] FactoryDefaults sets the volume to 100
 
 ## Phase 6 review, deferred
 
