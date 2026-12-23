@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<s:Body>
+<u:BrowseResponse xmlns:u="urn:schemas-upnp-org:service:ContentDirectory:1">
+<Result>&lt;DIDL-Lite xmlns:dc=&quot;http://purl.org/dc/elements/1.1/&quot; xmlns:upnp=&quot;urn:schemas-upnp-org:metadata-1-0/upnp/&quot; xmlns=&quot;urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/&quot;&gt;&lt;container id=&quot;4:cont1:20:0:0:&quot; parentID=&quot;0&quot; restricted=&quot;0&quot; searchable=&quot;1&quot; childCount=&quot;6&quot; &gt;&lt;dc:title&gt;Musik&lt;/dc:title&gt; &lt;upnp:class&gt;object.container&lt;/upnp:class&gt; &lt;/container&gt;&lt;container id=&quot;4:cont1:90:0:0:&quot; parentID=&quot;0&quot; restricted=&quot;0&quot; searchable=&quot;1&quot; childCount=&quot;2&quot; &gt;&lt;dc:title&gt;Bilder&lt;/dc:title&gt; &lt;upnp:class&gt;object.container&lt;/upnp:class&gt; &lt;/container&gt;&lt;container id=&quot;4:cont2:120:0:0:&quot; parentID=&quot;0&quot; restricted=&quot;0&quot; searchable=&quot;1&quot; childCount=&quot;2&quot; &gt;&lt;dc:title&gt;Filme&lt;/dc:title&gt; &lt;upnp:class&gt;object.container&lt;/upnp:class&gt; &lt;/container&gt;&lt;/DIDL-Lite&gt;</Result>
+<NumberReturned>3</NumberReturned>
+<TotalMatches>6</TotalMatches>
+<UpdateID>0</UpdateID>
+</u:BrowseResponse>
+</s:Body>
+</s:Envelope>

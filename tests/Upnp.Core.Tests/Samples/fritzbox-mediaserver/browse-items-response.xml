@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<s:Body>
+<u:BrowseResponse xmlns:u="urn:schemas-upnp-org:service:ContentDirectory:1">
+<Result>&lt;DIDL-Lite xmlns:dc=&quot;http://purl.org/dc/elements/1.1/&quot; xmlns:upnp=&quot;urn:schemas-upnp-org:metadata-1-0/upnp/&quot; xmlns=&quot;urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/&quot;&gt;&lt;item id=&quot;5:audio5:part11:11:5&quot; parentID=&quot;4:cont1:50:0:0:&quot; restricted=&quot;0&quot;&gt; &lt;dc:title&gt;Fly FRITZ! Fly&lt;/dc:title&gt; &lt;upnp:class&gt;object.item.audioItem.musicTrack&lt;/upnp:class&gt; &lt;upnp:genre&gt;Po&lt;/upnp:genre&gt; &lt;upnp:actor&gt;AVM GmbH&lt;/upnp:actor&gt; &lt;upnp:album&gt;FRITZ!&lt;/upnp:album&gt; &lt;upnp:originalTrackNumber&gt;1&lt;/upnp:originalTrackNumber&gt; &lt;dc:date&gt;2009-01-01&lt;/dc:date&gt; &lt;dc:creator&gt;AVM GmbH&lt;/dc:creator&gt; &lt;upnp:artist role=&quot;AlbumArtist&quot;&gt;AVM GmbH&lt;/upnp:artist&gt; &lt;upnp:artist role=&quot;Performer&quot;&gt;AVM GmbH&lt;/upnp:artist&gt; &lt;res protocolInfo=&quot;http-get:*:audio/mpeg:DLNA.ORG_PN=MP3;DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000&quot; size=&quot;104464&quot; duration=&quot;0:00:00.000&quot; &gt;http://192.0.2.10:49200/AUDIO/DLNA-1-0/Musik/FRITZ-Song.mp3&lt;/res&gt; &lt;/item&gt;&lt;/DIDL-Lite&gt;</Result>
+<NumberReturned>1</NumberReturned>
+<TotalMatches>1</TotalMatches>
+<UpdateID>0</UpdateID>
+</u:BrowseResponse>
+</s:Body>
+</s:Envelope>
