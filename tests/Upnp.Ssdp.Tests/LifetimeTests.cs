@@ -35,6 +35,45 @@ public class LifetimeTests
         });
     }
 
+    // No socket is opened while there is no address; afterwards the fake stands in.
+    private sealed class OfflineThenFake(FakeNetwork network) : ISsdpChannelFactory
+    {
+        public ISsdpChannel Open(IReadOnlyList<LocalEndpointInfo> endpoints, bool listen) => endpoints.Count == 0
+            ? new UdpChannelFactory(2).Open(endpoints, listen)
+            : network.Open(endpoints, listen);
+    }
+
+    [Fact]
+    public async Task Listening_resumes_when_an_address_appears()
+    {
+        var interfaces = new FakeInterfaces();
+        var network = new FakeNetwork();
+        network.Receive("NOTIFY * HTTP/1.1\r\nNT: a\r\nNTS: ssdp:byebye\r\nUSN: uuid:1\r\n\r\n");
+        var discovery = new SsdpDiscovery(interfaces, new OfflineThenFake(network), null);
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await using var found = discovery.ListenAsync(limit.Token).GetAsyncEnumerator(limit.Token);
+        var next = found.MoveNextAsync().AsTask();
+        Assert.False(next.IsCompleted);
+
+        interfaces.Endpoints.Add(FakeInterfaces.Lan);
+        interfaces.RaiseChanged();
+
+        Assert.True(await next);
+    }
+
+    [Fact]
+    public void A_failing_subscriber_does_not_hide_the_change_from_others()
+    {
+        using var provider = new NetworkInterfaceProvider();
+        var reached = false;
+        provider.Changed += (_, _) => throw new InvalidOperationException("boom");
+        provider.Changed += (_, _) => reached = true;
+
+        provider.RaiseChanged();
+
+        Assert.True(reached);
+    }
+
     [Fact]
     public async Task Disposing_from_a_change_handler_does_not_throw()
     {

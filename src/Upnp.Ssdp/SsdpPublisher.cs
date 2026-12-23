@@ -192,9 +192,13 @@ public sealed class SsdpPublisher : ISsdpPublisher
             {
                 await foreach (var packet in channel.ReceiveAsync(ct).ConfigureAwait(false))
                 {
-                    if (!packet.Interface.Contains(packet.Source.Address)
-                        || !SsdpDatagram.TryParse(packet.Data.Span, out var datagram)
-                        || datagram.Kind != SsdpKind.Search)
+                    if (!packet.Interface.Contains(packet.Source.Address)) continue;
+                    if (!SsdpDatagram.TryParse(packet.Data.Span, out var datagram))
+                    {
+                        _owner._logger.LogDebug("Dropped a malformed datagram from {Source}", packet.Source);
+                        continue;
+                    }
+                    if (datagram.Kind != SsdpKind.Search)
                         continue;
 
                     var (matches, maxDelay) = _responder.Answer(datagram, packet.Source.Address, packet.Multicast);

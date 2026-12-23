@@ -31,15 +31,19 @@ public sealed class NetworkInterfaceProvider : INetworkInterfaceProvider, IDispo
     public event EventHandler? Changed;
 
     // On a timer thread an exception from a subscriber would end the process.
-    private void RaiseChanged()
+    internal void RaiseChanged()
     {
-        try
+        // One by one, so a failing subscriber does not leave the others on old sockets.
+        foreach (var handler in Delegate.EnumerateInvocationList(Changed))
         {
-            Changed?.Invoke(this, EventArgs.Empty);
-        }
-        catch (Exception e)
-        {
-            UpnpDiagnostics.Report(e);
+            try
+            {
+                handler(this, EventArgs.Empty);
+            }
+            catch (Exception e)
+            {
+                UpnpDiagnostics.Report(e);
+            }
         }
     }
 
