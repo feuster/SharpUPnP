@@ -26,7 +26,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 ## Later
 
 - [x] Phase 2: Upnp.Ssdp ([plan](docs/superpowers/plans/2026-12-23-phase-2-upnp-ssdp.md), 159 tests)
-- [ ] Phase 3: Upnp.WebServer ([plan](docs/superpowers/plans/2026-12-23-phase-3-upnp-webserver.md), awaiting approval)
+- [x] Phase 3: Upnp.WebServer ([plan](docs/superpowers/plans/2026-12-23-phase-3-upnp-webserver.md), 233 tests)
 - [ ] Phase 4: Upnp.Hosting
 - [ ] Phase 5: Upnp.Server and MediaServer app
 - [ ] Phase 6: Upnp.Controller and Controller app

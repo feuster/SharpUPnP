@@ -1,7 +1,7 @@
 # SharpUPnP Architecture
 
 Modular UPnP AV / DLNA-compatible ecosystem in C# 14 on .NET 10, for Windows and Linux (x64 and ARM64).
-Status: specification; phase 0, `Upnp.Core` and `Upnp.Ssdp` are implemented. Delivery order is in [ROADMAP.md](ROADMAP.md).
+Status: specification; phase 0, `Upnp.Core`, `Upnp.Ssdp` and `Upnp.WebServer` are implemented. Delivery order is in [ROADMAP.md](ROADMAP.md).
 
 ## 1. Goals and constraints
 
@@ -113,23 +113,25 @@ It owns HTTP and delegates meaning to handlers, so it knows nothing about device
 
 ```csharp
 public interface IUpnpWebServer : IAsyncDisposable {
-    Task StartAsync(IReadOnlyList<IPAddress> addresses, int port, CancellationToken ct);
-    IReadOnlyList<Uri> BaseAddresses { get; }
+    Task StartAsync(IReadOnlyList<LocalSubnet> addresses, CancellationToken ct);
+    IReadOnlyList<Uri> BaseAddresses { get; }  Uri? BaseAddressFor(IPAddress local);
     IDisposable Map(UpnpRoutes routes); }
 public sealed record UpnpRoutes(string BasePath,   // one per hosted device or callback listener
     IDescriptionProvider? Descriptions = null, ISoapActionHandler? Actions = null,
     IEventSubscriptionHandler? Subscriptions = null, IEventNotificationSink? Notifications = null,
-    IMediaResourceProvider? Media = null);
+    IMediaResourceProvider? Media = null, IMediaResourceProvider? Art = null);
 public interface IDescriptionProvider { bool TryGet(string path, IPAddress localAddress, out ReadOnlyMemory<byte> xml); }
-public interface ISoapActionHandler { ValueTask<SoapResponse> HandleAsync(string servicePath, SoapRequest r, CancellationToken ct); }
-public interface IEventSubscriptionHandler { SubscriptionResult Subscribe(SubscribeRequest r);
-    SubscriptionResult Renew(string sid, TimeSpan timeout); bool Unsubscribe(string sid); }
-public interface IEventNotificationSink { ValueTask OnNotifyAsync(GenaNotification n, CancellationToken ct); }
+public interface ISoapActionHandler { ValueTask<SoapResponse> HandleAsync(string service, SoapRequest r, CancellationToken ct); }
+public interface IEventSubscriptionHandler { SubscriptionResult? Subscribe(SubscribeRequest r);
+    SubscriptionResult? Renew(string service, string sid, TimeSpan? timeout); bool Unsubscribe(string service, string sid); }
+public interface IEventNotificationSink { ValueTask<bool> OnNotifyAsync(GenaNotification n, CancellationToken ct); }
 public interface IMediaResourceProvider { ValueTask<MediaResource?> GetAsync(string resourceId, CancellationToken ct); }
 ```
 
 Routes: `/description.xml`, `/scpd/{service}.xml`, `/control/{service}`, `/event/{service}`,
 `/callback/{token}`, `/media/{resourceId}`, `/art/{resourceId}`, all below the route's `BasePath`.
+A server is fixed after start; when addresses change, its owner replaces it. It takes each address with its subnet and
+refuses requests from outside all of them. It reads no configuration of the application and leaves Ctrl+C to it.
 Depends on `Upnp.Core`.
 
 ### 3.4 Upnp.Hosting
@@ -340,11 +342,12 @@ Docs: [System.Net.Sockets](https://learn.microsoft.com/dotnet/api/system.net.soc
 
 - Kestrel binds the chosen interface addresses with a dynamic port by default.
   Docs: [Kestrel](https://learn.microsoft.com/aspnet/core/fundamentals/servers/kestrel).
+- Media has no minimum data rate, so a paused renderer is not cut off; at most 200 connections are open at once.
 - Media is sent with `Results.File(..., enableRangeProcessing: true)`: `Accept-Ranges: bytes`, `206`, `416`, `HEAD`,
   conditional requests ([RFC 9110 §14](https://www.rfc-editor.org/rfc/rfc9110.html#section-14)). One range per request is enough.
 - DLNA headers:
   - `contentFeatures.dlna.org: DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000`
-    (images use the interactive flags), returned when the request has `getcontentFeatures.dlna.org: 1`.
+    (images: `DLNA.ORG_FLAGS=00F00000000000000000000000000000`), returned when the request has `getcontentFeatures.dlna.org: 1`.
   - `transferMode.dlna.org: Streaming` for audio/video, `Interactive` for images.
   - `protocolInfo`: `http-get:*:<mime>:<same DLNA fields>`; `DLNA.ORG_PN` only when the profile is certain.
   - DLNA guidelines are not freely published; these values are checked against real devices in the interop phase.
