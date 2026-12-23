@@ -1,0 +1,274 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
+using LibVLCSharp.Shared;
+using Upnp.Client;
+using Upnp.Core;
+using VlcPlayer = LibVLCSharp.Shared.MediaPlayer;
+
+namespace Upnp.App.MediaPlayer;
+
+/// <summary>LibVLC cannot be loaded.</summary>
+public sealed class LibVlcMissingException(Exception inner) : Exception(
+    OperatingSystem.IsWindows()
+        ? "LibVLC could not be loaded."
+        : "LibVLC is missing. Install libvlc5, vlc-plugin-base and vlc-plugin-video-output.", inner);
+
+/// <summary>Plays through LibVLC. <see cref="Player"/> is what a video view shows.</summary>
+public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend
+{
+    private readonly LibVLC _vlc;
+    private readonly Lock _lock = new();
+    private Media? _media;
+    private HttpInput? _input;
+    // Read without the lock, which is held while LibVLC stops.
+    private long _time;
+    private long _length;
+    private TaskCompletionSource? _starting;
+    private volatile int _session;
+    private bool _started;
+    private bool _disposed;
+
+    static LibVlcPlaybackBackend()
+    {
+        // Without the development package there is no libvlc.so, only the versioned one.
+        if (OperatingSystem.IsLinux())
+            NativeLibrary.SetDllImportResolver(typeof(LibVLC).Assembly, Resolve);
+    }
+
+    public LibVlcPlaybackBackend() : this([])
+    {
+    }
+
+    public LibVlcPlaybackBackend(params string[] options)
+    {
+        try
+        {
+            LibVLCSharp.Shared.Core.Initialize();
+            // A picture stays until something else is played.
+            _vlc = new(["--image-duration=-1", "--no-video-title-show", .. options]);
+        }
+        catch (Exception e) when (e is DllNotFoundException or VLCException)
+        {
+            throw new LibVlcMissingException(e);
+        }
+        Player = new(_vlc) { EnableHardwareDecoding = true };
+
+        // LibVLC raises these on its own threads, where calling back into it can deadlock.
+        Player.Playing += (_, _) =>
+        {
+            _starting?.TrySetResult();
+            Later(() =>
+            {
+                lock (_lock) Apply();
+            });
+        };
+        Player.EncounteredError += (_, _) =>
+        {
+            if (_starting?.TrySetException(new IOException("The media cannot be played.")) != true)
+                Later(() => StateChanged?.Invoke(this, new(PlaybackState.Failed)));
+        };
+        Player.EndReached += (_, _) =>
+        {
+            if (_starting?.TrySetException(new IOException("The media ended before it played.")) != true)
+                Later(() => StateChanged?.Invoke(this, new(PlaybackState.Ended)));
+        };
+        Player.TimeChanged += (_, e) =>
+        {
+            Volatile.Write(ref _time, e.Time);
+            Later(() => PositionChanged?.Invoke(this, new(Position)));
+        };
+        Player.LengthChanged += (_, e) =>
+        {
+            Volatile.Write(ref _length, e.Length);
+            Later(() => PositionChanged?.Invoke(this, new(Position)));
+        };
+    }
+
+    /// <summary>The player a video view is attached to.</summary>
+    public VlcPlayer Player { get; }
+
+    public int Volume { get; private set; } = 100;
+    public bool Mute { get; private set; }
+
+    public TimeSpan Position => TimeSpan.FromMilliseconds(Math.Max(0, Volatile.Read(ref _time)));
+
+    public TimeSpan? Duration =>
+        Volatile.Read(ref _length) is > 0 and var length ? TimeSpan.FromMilliseconds(length) : null;
+
+    public IReadOnlyList<ProtocolInfo> SupportedProtocols { get; } = [.. new[]
+    {
+        "audio/mpeg", "audio/mp4", "audio/aac", "audio/flac", "audio/x-flac", "audio/ogg", "audio/opus",
+        "audio/wav", "audio/x-wav", "audio/x-ms-wma", "audio/aiff", "video/mp4", "video/x-matroska", "video/webm",
+        "video/x-msvideo", "video/avi", "video/mpeg", "video/mp2t", "video/quicktime", "video/x-ms-wmv",
+        "video/x-flv", "video/3gpp", "image/jpeg", "image/png", "image/gif", "image/bmp",
+    }.Select(mime => new ProtocolInfo("http-get", "*", mime, "*"))];
+
+    public event EventHandler<PlaybackStateChangedEventArgs>? StateChanged;
+    public event EventHandler<PositionChangedEventArgs>? PositionChanged;
+    public event EventHandler<MetadataChangedEventArgs>? MetadataChanged { add { } remove { } }
+    public event EventHandler<VolumeChangedEventArgs>? VolumeChanged;
+
+    public async Task LoadAsync(Uri uri, DidlItem? metadata, CancellationToken ct)
+    {
+        if (!(uri.IsAbsoluteUri && uri.Scheme is "http" or "https"))
+            throw new IOException("Only http and https can be played.");
+        lock (_lock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            End();
+        }
+        var input = await HttpInput.OpenAsync(uri, ct).ConfigureAwait(false);
+        lock (_lock)
+        {
+            if (_disposed || ct.IsCancellationRequested)
+            {
+                input.Dispose();
+                ct.ThrowIfCancellationRequested();
+                throw new ObjectDisposedException(nameof(LibVlcPlaybackBackend));
+            }
+            End();
+            _input = input;
+            _media = new(_vlc, input);
+            // LibVLC's own MP4 reader reports no time for sound that does not come from a file.
+            if (input.IsMp4Sound) _media.AddOption(":demux=avformat");
+        }
+    }
+
+    public async Task PlayAsync(CancellationToken ct)
+    {
+        TaskCompletionSource starting;
+        lock (_lock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            var media = _media ?? throw new InvalidOperationException("Nothing is loaded.");
+            if (_started && Player.State == VLCState.Paused)
+            {
+                Player.SetPause(false);
+                return;
+            }
+            // After its end the player has to be stopped before it plays again.
+            if (_started) Player.Stop();
+            starting = _starting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _started = true;
+            if (!Player.Play(media)) throw new IOException("The media cannot be played.");
+        }
+        await starting.Task.WaitAsync(ct).ConfigureAwait(false);
+    }
+
+    public Task PauseAsync(CancellationToken ct)
+    {
+        lock (_lock)
+        {
+            if (!_disposed) Player.SetPause(true);
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken ct)
+    {
+        lock (_lock)
+        {
+            if (!_disposed) End();
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task SeekAsync(TimeSpan position, CancellationToken ct)
+    {
+        lock (_lock)
+        {
+            if (_disposed) return Task.CompletedTask;
+            Volatile.Write(ref _time, (long)position.TotalMilliseconds);
+            if (_started) Player.Time = (long)position.TotalMilliseconds;
+            else _media?.AddOption(FormattableString.Invariant($":start-time={position.TotalSeconds:0.###}"));
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task SetVolumeAsync(int percent, CancellationToken ct)
+    {
+        lock (_lock)
+        {
+            Volume = Math.Clamp(percent, 0, 100);
+            Apply();
+        }
+        VolumeChanged?.Invoke(this, new(Volume, Mute));
+        return Task.CompletedTask;
+    }
+
+    public Task SetMuteAsync(bool mute, CancellationToken ct)
+    {
+        lock (_lock)
+        {
+            Mute = mute;
+            Apply();
+        }
+        VolumeChanged?.Invoke(this, new(Volume, Mute));
+        return Task.CompletedTask;
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        lock (_lock)
+        {
+            if (_disposed) return ValueTask.CompletedTask;
+            End();
+            _disposed = true;
+            Player.Dispose();
+            _vlc.Dispose();
+        }
+        return ValueTask.CompletedTask;
+    }
+
+    // Under the lock. LibVLC forgets volume and mute when it opens a new output, so they are set again once it plays.
+    private void Apply()
+    {
+        if (_disposed || !_started) return;
+        Player.Volume = Volume;
+        Player.Mute = Mute;
+    }
+
+    // Under the lock. The order matters: Stop waits for LibVLC's reader, which may be waiting for the server.
+    private void End()
+    {
+        _starting?.TrySetCanceled();
+        _starting = null;
+        _input?.Cancel();
+        if (_started) Player.Stop();
+        // Only now: what LibVLC still said while stopping belongs to the old media.
+        _session++;
+        _started = false;
+        _media?.Dispose();
+        _media = null;
+        _input?.Dispose();
+        _input = null;
+        Volatile.Write(ref _time, 0);
+        Volatile.Write(ref _length, 0);
+    }
+
+    // News from a session that is over is dropped.
+    private void Later(Action action)
+    {
+        var session = _session;
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            try
+            {
+                lock (_lock)
+                {
+                    if (_disposed || session != _session) return;
+                }
+                action();
+            }
+            catch (Exception e)
+            {
+                UpnpDiagnostics.Report(e);
+            }
+        });
+    }
+
+    private static IntPtr Resolve(string library, Assembly assembly, DllImportSearchPath? path) =>
+        library is "libvlc" && NativeLibrary.TryLoad("libvlc.so.5", assembly, path, out var handle)
+            ? handle
+            : IntPtr.Zero;
+}

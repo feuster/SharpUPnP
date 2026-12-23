@@ -62,8 +62,8 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 
 ## Phase 8 notes
 
-- [ ] Renderer control: it reads the duration once after the start and ignores the backend's VolumeChanged and
-      MetadataChanged events; a real backend needs them
+- [x] Renderer control takes duration, volume and media details from the backend's events
+- [ ] Player: media formats without a known binary signature are refused; playlists and HLS streams do not play
 
 ## Test devices
 

@@ -1,0 +1,245 @@
+using System.Net;
+using System.Net.Sockets;
+using Upnp.Client;
+using Xunit;
+
+namespace Upnp.App.MediaPlayer.Tests;
+
+/// <summary>A loopback server with a silent WAV and a redirect to the same WAV as a local file.</summary>
+internal sealed class MediaStub : IDisposable
+{
+    private readonly HttpListener _listener = new();
+    private readonly string _local = Path.GetTempFileName();
+
+    public MediaStub(TimeSpan length)
+    {
+        var port = FreePort();
+        Base = new($"http://127.0.0.1:{port}/");
+        _listener.Prefixes.Add(Base.AbsoluteUri);
+        _listener.Start();
+        var wav = Wav(length);
+        File.WriteAllBytes(_local, wav);
+        _ = ServeAsync(wav);
+    }
+
+    public Uri Base { get; }
+
+    public void Dispose()
+    {
+        _listener.Close();
+        File.Delete(_local);
+    }
+
+    private static int FreePort()
+    {
+        var probe = new TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+        return port;
+    }
+
+    private static byte[] Wav(TimeSpan length)
+    {
+        const int Rate = 8000;
+        var data = (int)(length.TotalSeconds * Rate) * 2;
+        using var buffer = new MemoryStream();
+        using var writer = new BinaryWriter(buffer);
+        writer.Write("RIFF"u8);
+        writer.Write(36 + data);
+        writer.Write("WAVEfmt "u8);
+        writer.Write(16);
+        writer.Write((short)1);
+        writer.Write((short)1);
+        writer.Write(Rate);
+        writer.Write(Rate * 2);
+        writer.Write((short)2);
+        writer.Write((short)16);
+        writer.Write("data"u8);
+        writer.Write(data);
+        writer.Write(new byte[data]);
+        return buffer.ToArray();
+    }
+
+    private async Task ServeAsync(byte[] wav)
+    {
+        while (_listener.IsListening)
+        {
+            try
+            {
+                var context = await _listener.GetContextAsync();
+                var response = context.Response;
+                switch (context.Request.Url!.AbsolutePath)
+                {
+                    case "/a.wav" or "/silent.m4a":
+                        var m4a = context.Request.Url.AbsolutePath.EndsWith(".m4a");
+                        var body = m4a ? await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Media", "silent.m4a")) : wav;
+                        var start = 0;
+                        if (context.Request.Headers["Range"] is { } range && range.StartsWith("bytes="))
+                        {
+                            start = int.Parse(range[6..].Split('-')[0]);
+                            response.StatusCode = 206;
+                            response.AddHeader("Content-Range", $"bytes {start}-{body.Length - 1}/{body.Length}");
+                        }
+                        response.ContentType = m4a ? "audio/mp4" : "audio/wav";
+                        response.AddHeader("Accept-Ranges", "bytes");
+                        response.ContentLength64 = body.Length - start;
+                        await response.OutputStream.WriteAsync(body.AsMemory(start));
+                        break;
+                    case "/redirect":
+                        response.StatusCode = 302;
+                        response.RedirectLocation = new Uri(_local).AbsoluteUri;
+                        break;
+                    case "/list.m3u" or "/list.m3u8":
+                        var list = System.Text.Encoding.UTF8.GetBytes(
+                            "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\n" + new Uri(_local).AbsoluteUri
+                            + "\n#EXT-X-ENDLIST\n");
+                        response.ContentType = "audio/x-mpegurl";
+                        response.ContentLength64 = list.Length;
+                        await response.OutputStream.WriteAsync(list);
+                        break;
+                    default:
+                        response.StatusCode = 404;
+                        break;
+                }
+                response.Close();
+            }
+            catch (Exception e) when (e is HttpListenerException or IOException or ObjectDisposedException)
+            {
+                // VLC closes connections as it likes.
+            }
+        }
+    }
+}
+
+public sealed class BackendTests : IAsyncLifetime
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private readonly MediaStub _media = new(TimeSpan.FromSeconds(4));
+    private LibVlcPlaybackBackend? _backend;
+    private readonly List<PlaybackState> _states = [];
+
+    public ValueTask InitializeAsync()
+    {
+        try
+        {
+            _backend = new("--vout=dummy", "--aout=dummy", "--intf=dummy");
+            _backend.StateChanged += (_, e) =>
+            {
+                lock (_states) _states.Add(e.State);
+            };
+        }
+        catch (LibVlcMissingException)
+        {
+            Assert.Skip("libvlc is not installed");
+        }
+        return ValueTask.CompletedTask;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_backend is not null) await _backend.DisposeAsync();
+        _media.Dispose();
+    }
+
+    private bool Has(PlaybackState state)
+    {
+        lock (_states) return _states.Contains(state);
+    }
+
+    private static async Task WaitAsync(Func<bool> condition)
+    {
+        for (var i = 0; i < 400 && !condition(); i++) await Task.Delay(25, Ct);
+        Assert.True(condition());
+    }
+
+    private async Task StartAsync(string path)
+    {
+        await _backend!.LoadAsync(new(_media.Base, path), null, Ct);
+        await _backend.PlayAsync(Ct).WaitAsync(TimeSpan.FromSeconds(15), Ct);
+    }
+
+    [Fact]
+    public async Task Plays_pauses_seeks_and_ends()
+    {
+        var positions = 0;
+        _backend!.PositionChanged += (_, _) => Interlocked.Increment(ref positions);
+        await StartAsync("a.wav");
+        await WaitAsync(() => _backend.Duration is { TotalSeconds: > 3.5 and < 4.5 });
+        await WaitAsync(() => _backend.Position > TimeSpan.Zero && Volatile.Read(ref positions) > 0);
+
+        await _backend.PauseAsync(Ct);
+        await Task.Delay(300, Ct);
+        var paused = _backend.Position;
+        await Task.Delay(500, Ct);
+        Assert.Equal(paused, _backend.Position);
+
+        await _backend.SeekAsync(TimeSpan.FromSeconds(3), Ct);
+        await _backend.PlayAsync(Ct);
+        await WaitAsync(() => Has(PlaybackState.Ended));
+
+        // Once more after the end.
+        await StartAsync("a.wav");
+        await _backend.StopAsync(Ct);
+        Assert.Equal(TimeSpan.Zero, _backend.Position);
+    }
+
+    // LibVLC's own MP4 reader reports no time for sound that does not come from a file.
+    [Fact]
+    public async Task The_position_of_an_mp4_song_moves()
+    {
+        await StartAsync("silent.m4a");
+        await WaitAsync(() => _backend!.Position > TimeSpan.FromSeconds(2));
+    }
+
+    [Fact]
+    public async Task A_seek_before_play_starts_there()
+    {
+        await _backend!.LoadAsync(new(_media.Base, "a.wav"), null, Ct);
+        await _backend.SeekAsync(TimeSpan.FromSeconds(2), Ct);
+        await _backend.PlayAsync(Ct);
+        await WaitAsync(() => _backend.Position >= TimeSpan.FromSeconds(2));
+    }
+
+    [Theory]
+    [InlineData("missing.wav")]
+    [InlineData("redirect")]
+    public async Task What_cannot_be_played_fails_and_the_next_track_plays(string path)
+    {
+        await Assert.ThrowsAsync<IOException>(() => StartAsync(path));
+        await StartAsync("a.wav");
+        await WaitAsync(() => _backend!.Duration is not null);
+    }
+
+    [Theory]
+    [InlineData("list.m3u")]
+    [InlineData("list.m3u8")]
+    public async Task A_playlist_does_not_lead_to_local_files(string path)
+    {
+        try
+        {
+            await StartAsync(path);
+        }
+        catch (IOException)
+        {
+        }
+        await Task.Delay(2000, Ct);
+        Assert.Null(_backend!.Duration);
+        await StartAsync("a.wav");
+    }
+
+    [Fact]
+    public async Task Only_web_media_is_opened() =>
+        await Assert.ThrowsAsync<IOException>(() => _backend!.LoadAsync(new("file:///etc/hostname"), null, Ct));
+
+    [Fact]
+    public async Task Volume_and_mute_are_kept()
+    {
+        var changes = 0;
+        _backend!.VolumeChanged += (_, _) => changes++;
+        await _backend.SetVolumeAsync(30, Ct);
+        await _backend.SetMuteAsync(true, Ct);
+        await StartAsync("a.wav");
+        Assert.Equal((30, true, 2), (_backend.Volume, _backend.Mute, changes));
+    }
+}

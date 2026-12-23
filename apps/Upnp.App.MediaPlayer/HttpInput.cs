@@ -1,0 +1,202 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Runtime.InteropServices;
+using LibVLCSharp.Shared;
+using Upnp.Core;
+
+namespace Upnp.App.MediaPlayer;
+
+/// <summary>
+/// Hands LibVLC the bytes of a web resource. LibVLC must not fetch it itself: it follows redirects to local files
+/// and network shares.
+/// </summary>
+internal sealed class HttpInput : MediaInput
+{
+    private static readonly TimeSpan Answer = TimeSpan.FromSeconds(20);
+
+    // Redirects stay within http and https: the handler follows nothing else.
+    private static readonly HttpClient Client = new(new SocketsHttpHandler
+    {
+        UseProxy = false,
+        UseCookies = false,
+        MaxAutomaticRedirections = 5,
+    })
+    { Timeout = Timeout.InfiniteTimeSpan };
+
+    private readonly Uri _uri;
+    private readonly CancellationTokenSource _cancelled = new();
+    private HttpResponseMessage? _response;
+    private Stream? _stream;
+    private byte[] _buffer = [];
+    // The checked first bytes that LibVLC has not had yet.
+    private ReadOnlyMemory<byte> _head;
+    private long? _length;
+    private long _offset;
+
+    private HttpInput(Uri uri) => _uri = uri;
+
+    /// <summary>Asks for the resource; what the server does not deliver fails here.</summary>
+    public static async Task<HttpInput> OpenAsync(Uri uri, CancellationToken ct)
+    {
+        var input = new HttpInput(uri);
+        try
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(Answer);
+            await input.RequestAsync(0, limit.Token).ConfigureAwait(false);
+            return input;
+        }
+        catch (Exception e)
+        {
+            input.Dispose();
+            if (ct.IsCancellationRequested) throw;
+            throw new IOException("The media cannot be fetched.", e);
+        }
+    }
+
+    /// <summary>Sound in an MP4 container.</summary>
+    public bool IsMp4Sound { get; private set; }
+
+    /// <summary>Ends a read that LibVLC is waiting in.</summary>
+    public void Cancel() => _cancelled.Cancel();
+
+    public override bool Open(out ulong size)
+    {
+        size = _length is { } length ? (ulong)length : ulong.MaxValue;
+        CanSeek = _length is not null;
+        return _offset == 0 && _stream is not null || Move(0);
+    }
+
+    public override int Read(IntPtr buf, uint len)
+    {
+        var wanted = (int)Math.Min(len, 256 * 1024);
+        if (_head.Length > 0)
+        {
+            var count = Math.Min(wanted, _head.Length);
+            Marshal.Copy(_head[..count].ToArray(), 0, buf, count);
+            _head = _head[count..];
+            _offset += count;
+            return count;
+        }
+        if (_buffer.Length < wanted) _buffer = new byte[wanted];
+        // Twice: a long pause can make the server drop the connection.
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            try
+            {
+                var read = _stream!.ReadAsync(_buffer.AsMemory(0, wanted), _cancelled.Token).AsTask()
+                    .GetAwaiter().GetResult();
+                if (read > 0)
+                {
+                    Marshal.Copy(_buffer, 0, buf, read);
+                    _offset += read;
+                    return read;
+                }
+                if (_length is null || _offset >= _length) return 0;
+            }
+            catch (Exception e)
+            {
+                if (_cancelled.IsCancellationRequested) return -1;
+                UpnpDiagnostics.Report(e);
+            }
+            if (!Move(_offset)) break;
+        }
+        return -1;
+    }
+
+    public override bool Seek(ulong offset) => (long)offset == _offset && _stream is not null || Move((long)offset);
+
+    // Also called between two plays of the same media: the connection stays until disposal.
+    public override void Close()
+    {
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _cancelled.Cancel();
+            _response?.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
+    private bool Move(long offset)
+    {
+        try
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(_cancelled.Token);
+            limit.CancelAfter(Answer);
+            RequestAsync(offset, limit.Token).GetAwaiter().GetResult();
+            return true;
+        }
+        catch (Exception e)
+        {
+            // LibVLC is on the other side: nothing may be thrown into it.
+            if (!_cancelled.IsCancellationRequested) UpnpDiagnostics.Report(e);
+            return false;
+        }
+    }
+
+    private async Task RequestAsync(long offset, CancellationToken ct)
+    {
+        _response?.Dispose();
+        (_response, _stream, _head) = (null, null, default);
+        using var request = new HttpRequestMessage(HttpMethod.Get, _uri);
+        if (offset > 0) request.Headers.Range = new RangeHeaderValue(offset, null);
+        var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct)
+            .ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode || (offset > 0 && response.StatusCode != HttpStatusCode.PartialContent))
+        {
+            response.Dispose();
+            throw new IOException($"The server answered {(int)response.StatusCode}.");
+        }
+        _response = response;
+        _stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        _offset = offset;
+        if (offset != 0) return;
+        _length = response.Content.Headers.ContentLength;
+
+        // Every time the start is read: LibVLC picks the format by it, and a playlist would lead it anywhere.
+        var head = new byte[HeadLength];
+        var read = await _stream.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, ct)
+            .ConfigureAwait(false);
+        if (!IsMedia(head.AsSpan(0, read)))
+        {
+            _stream = null;
+            throw new IOException("The content is not a known media format.");
+        }
+        _head = head.AsMemory(0, read);
+        IsMp4Sound = head.AsSpan(4, 4).SequenceEqual("ftyp"u8)
+            && response.Content.Headers.ContentType?.MediaType?.StartsWith("audio/", StringComparison.Ordinal) == true;
+    }
+
+    // One transport stream packet and the start of the next.
+    private const int HeadLength = 197;
+
+    // Binary signatures only. Playlists, which refer to other files, are text.
+    private static bool IsMedia(ReadOnlySpan<byte> head)
+    {
+        if (head.Length < 12) return false;
+        ReadOnlySpan<byte> at4 = head[4..8];
+        return head.StartsWith("ID3"u8) || head.StartsWith("fLaC"u8) || head.StartsWith("OggS"u8)
+            || head.StartsWith("RIFF"u8) || head.StartsWith("FORM"u8) || head.StartsWith("FLV\u0001"u8)
+            || head.StartsWith("MAC "u8) || head.StartsWith("wvpk"u8) || head.StartsWith("DSD "u8)
+            || head.StartsWith("GIF8"u8) || head.StartsWith("BM"u8)
+            || head.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47])
+            || head.StartsWith((ReadOnlySpan<byte>)[0x30, 0x26, 0xB2, 0x75]) // ASF, WMA, WMV
+            || head.StartsWith((ReadOnlySpan<byte>)[0x1A, 0x45, 0xDF, 0xA3]) // Matroska, WebM
+            || head.StartsWith((ReadOnlySpan<byte>)[0x00, 0x00, 0x01, 0xBA]) // MPEG program stream
+            || head.StartsWith((ReadOnlySpan<byte>)[0x00, 0x00, 0x01, 0xB3]) // MPEG video
+            || head.StartsWith((ReadOnlySpan<byte>)[0x0B, 0x77]) // AC-3
+            || head.StartsWith((ReadOnlySpan<byte>)[0x7F, 0xFE, 0x80, 0x01]) // DTS
+            // MPEG audio, AAC and JPEG; FF FE is the byte order mark of a text.
+            || (head[0] == 0xFF && head[1] != 0xFE && (head[1] >= 0xE0 || head[1] == 0xD8))
+            // MP4, QuickTime, 3GP
+            || at4.SequenceEqual("ftyp"u8) || at4.SequenceEqual("moov"u8) || at4.SequenceEqual("mdat"u8)
+            || at4.SequenceEqual("wide"u8) || at4.SequenceEqual("free"u8) || at4.SequenceEqual("skip"u8)
+            // Transport streams, plain and with time codes.
+            || (head.Length > 188 && head[0] == 0x47 && head[188] == 0x47)
+            || (head.Length > 196 && head[4] == 0x47 && head[196] == 0x47);
+    }
+}
