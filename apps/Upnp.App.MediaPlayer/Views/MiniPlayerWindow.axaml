@@ -1,0 +1,12 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Upnp.App.MediaPlayer"
+        xmlns:views="using:Upnp.App.MediaPlayer.Views"
+        x:Class="Upnp.App.MediaPlayer.Views.MiniPlayerWindow"
+        x:DataType="vm:Screen"
+        Title="SharpUPnP Mini Player" Width="520" SizeToContent="Height" Topmost="True" CanResize="False">
+  <StackPanel>
+    <TextBlock Text="{Binding NowPlaying.Title}" Margin="12,8,12,0" TextTrimming="CharacterEllipsis" />
+    <views:TransportBar />
+  </StackPanel>
+</Window>

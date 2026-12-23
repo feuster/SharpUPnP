@@ -131,7 +131,7 @@ public sealed class ViewModelTests : IAsyncDisposable
         var renderer = new FakeRenderer();
         using var status = new NetworkStatusViewModel(renderer, a => a());
         Assert.Equal("Living room", status.Name);
-        var device = new FakeDevice { Locations = [new("http://192.0.2.1:5000/description.xml")] };
+        var device = new FakeDevice { Locations = [new("http://[fe80::1]:5001/d.xml"), new("http://192.0.2.1:5000/d.xml")] };
         renderer.Start(device);
         Assert.Equal("192.0.2.1:5000", status.Address);
         Assert.Equal("No controller connected", status.Controllers);

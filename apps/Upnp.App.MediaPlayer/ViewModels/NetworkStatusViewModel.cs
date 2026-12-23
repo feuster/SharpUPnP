@@ -44,6 +44,9 @@ public sealed class NetworkStatusViewModel : ObservableObject, IDisposable
         }
         if (_device is null) return;
         var locations = _device.Locations;
+        // IPv4 is what a person recognises; the others only when there is nothing else.
+        var usual = locations.Where(l => l.HostNameType == UriHostNameType.IPv4).ToList();
+        if (usual.Count > 0) locations = usual;
         Address = locations.Count == 0
             ? "Not on the network"
             : string.Join(", ", locations.Select(l => l.Authority));

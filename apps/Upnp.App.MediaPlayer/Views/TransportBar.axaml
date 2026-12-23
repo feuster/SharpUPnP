@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Upnp.App.MediaPlayer"
+             x:Class="Upnp.App.MediaPlayer.Views.TransportBar"
+             x:DataType="vm:Screen">
+  <StackPanel Spacing="6" Margin="12,8">
+    <Slider Name="Seek" Minimum="0" Maximum="{Binding Transport.Duration}" Value="{Binding Transport.Position}"
+            IsEnabled="{Binding Transport.HasMedia}" AutomationProperties.Name="Position" />
+    <DockPanel>
+      <StackPanel Orientation="Horizontal" Spacing="8" DockPanel.Dock="Right">
+        <ToggleButton Content="Mute" IsChecked="{Binding Transport.IsMuted, Mode=OneWay}"
+                      Command="{Binding Transport.MuteCommand}" />
+        <Slider Width="140" Minimum="0" Maximum="100" Value="{Binding Transport.Volume}"
+                VerticalAlignment="Center" AutomationProperties.Name="Volume" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Name="PlayPause" Command="{Binding Transport.PlayPauseCommand}" MinWidth="80"
+                HorizontalContentAlignment="Center" AutomationProperties.Name="Play or pause" />
+        <Button Content="Stop" Command="{Binding Transport.StopCommand}" />
+        <TextBlock Text="{Binding Transport.Time}" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding Transport.Message}" VerticalAlignment="Center" Foreground="OrangeRed" />
+      </StackPanel>
+    </DockPanel>
+  </StackPanel>
+</UserControl>

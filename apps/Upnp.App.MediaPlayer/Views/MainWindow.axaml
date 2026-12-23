@@ -1,0 +1,39 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Upnp.App.MediaPlayer"
+        xmlns:views="using:Upnp.App.MediaPlayer.Views"
+        xmlns:vlc="using:LibVLCSharp.Avalonia"
+        x:Class="Upnp.App.MediaPlayer.Views.MainWindow"
+        x:DataType="vm:Screen"
+        Title="SharpUPnP Media Player" Width="900" Height="600" MinWidth="560" MinHeight="360">
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Bottom" Margin="12,4">
+      <StackPanel Orientation="Horizontal" Spacing="8" DockPanel.Dock="Right">
+        <ToggleButton Name="LogButton" Content="Log" />
+        <Button Content="Mini player" Click="OnMiniPlayer" />
+        <Button Content="Settings" Click="OnSettings" />
+      </StackPanel>
+      <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+        <Run Text="{Binding Network.Name}" />
+        <Run Text="·" />
+        <Run Text="{Binding Network.Address}" />
+        <Run Text="·" />
+        <Run Text="{Binding Network.Controllers}" />
+      </TextBlock>
+    </DockPanel>
+    <views:TransportBar DockPanel.Dock="Bottom" />
+    <StackPanel DockPanel.Dock="Bottom" Margin="12,6">
+      <TextBlock Text="{Binding NowPlaying.Title}" FontSize="18" FontWeight="SemiBold"
+                 TextTrimming="CharacterEllipsis" />
+      <TextBlock Text="{Binding NowPlaying.Details}" TextTrimming="CharacterEllipsis" />
+      <SelectableTextBlock Text="{Binding NowPlaying.Address}" Opacity="0.7" />
+    </StackPanel>
+    <views:LogDrawer DockPanel.Dock="Right" Width="380" IsVisible="{Binding #LogButton.IsChecked}" />
+    <!-- The video surface is a window of its own: nothing can lie on top of it. -->
+    <Panel Background="Black">
+      <vlc:VideoView Name="Video" IsVisible="{Binding NowPlaying.ShowsVideo}" />
+      <Image Name="Cover" Margin="16" IsVisible="{Binding !NowPlaying.ShowsVideo}"
+             AutomationProperties.Name="Album art" />
+    </Panel>
+  </DockPanel>
+</Window>
