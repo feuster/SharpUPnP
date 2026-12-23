@@ -10,7 +10,7 @@ public class PublisherTests
     {
         public string ServiceId => ServiceType;
         public ServiceDescription Description { get; } = new([], []);
-        public ValueTask<SoapResponse> InvokeAsync(SoapRequest request, CancellationToken ct) => throw new NotSupportedException();
+        public ValueTask<SoapResponse> InvokeAsync(SoapRequest request, Uri baseUrl, CancellationToken ct) => throw new NotSupportedException();
         public IReadOnlyDictionary<string, string> GetEventedState() => new Dictionary<string, string>();
         public event EventHandler<StateChangedEventArgs>? StateChanged { add { } remove { } }
     }

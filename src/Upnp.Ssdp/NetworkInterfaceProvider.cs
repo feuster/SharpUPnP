@@ -68,7 +68,7 @@ public sealed class NetworkInterfaceProvider : INetworkInterfaceProvider, IDispo
                     var index = address.AddressFamily == AddressFamily.InterNetwork
                         ? properties.GetIPv4Properties().Index
                         : properties.GetIPv6Properties().Index;
-                    result.Add(new(address, unicast.PrefixLength, index, adapter.Name));
+                    result.Add(new(address, Prefix(address, unicast.PrefixLength), index, adapter.Name));
                 }
             }
         }
@@ -78,6 +78,10 @@ public sealed class NetworkInterfaceProvider : INetworkInterfaceProvider, IDispo
         }
         return result;
     }
+
+    // DHCPv6 hands out /128, which would contain no other device of the link.
+    internal static int Prefix(IPAddress address, int reported) =>
+        address.AddressFamily == AddressFamily.InterNetworkV6 && reported == 128 ? 64 : reported;
 
     internal static bool IsEligible(OperationalStatus status, NetworkInterfaceType type, bool multicast,
         IPAddress address) =>

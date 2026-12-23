@@ -38,3 +38,13 @@ public class InterfaceTests
     public void Subnet_membership(string local, int prefix, string remote, bool inside) => Assert.Equal(inside,
         new LocalEndpointInfo(IPAddress.Parse(local), prefix, 1, "eth0").Contains(IPAddress.Parse(remote)));
 }
+
+public class PrefixTests
+{
+    [Theory]
+    [InlineData("fda5::1", 128, 64)]
+    [InlineData("fe80::1", 64, 64)]
+    [InlineData("192.168.0.2", 32, 32)]
+    public void Single_host_ipv6_prefix_is_widened(string address, int reported, int expected) =>
+        Assert.Equal(expected, NetworkInterfaceProvider.Prefix(System.Net.IPAddress.Parse(address), reported));
+}
