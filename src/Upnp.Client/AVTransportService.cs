@@ -1,4 +1,5 @@
 using Upnp.Core;
+using static Upnp.Client.ServiceCalls;
 
 namespace Upnp.Client;
 
@@ -95,20 +96,20 @@ internal sealed class AVTransportService : IUpnpService, IDisposable
                 Uri? uri = null;
                 if (text.Length > 0 && !Uri.TryCreate(text, UriKind.Absolute, out uri))
                     throw new UpnpException(new(716), "Resource not found");
-                await RunAsync(_control.SetUriAsync(uri, metadata, default), ct).ConfigureAwait(false);
+                await AnswerAsync(_control.SetUriAsync(uri, metadata, default), _reply, ct).ConfigureAwait(false);
                 break;
             case "Play":
                 if (Argument(request, "Speed") != "1") throw new UpnpException(new(717), "Play speed not supported");
-                await RunAsync(_control.PlayAsync(default), ct).ConfigureAwait(false);
+                await AnswerAsync(_control.PlayAsync(default), _reply, ct).ConfigureAwait(false);
                 break;
             case "Pause":
-                await RunAsync(_control.PauseAsync(default), ct).ConfigureAwait(false);
+                await AnswerAsync(_control.PauseAsync(default), _reply, ct).ConfigureAwait(false);
                 break;
             case "Stop":
-                await RunAsync(_control.StopAsync(default), ct).ConfigureAwait(false);
+                await AnswerAsync(_control.StopAsync(default), _reply, ct).ConfigureAwait(false);
                 break;
             case "Seek":
-                await RunAsync(_control.SeekAsync(Target(request), default), ct).ConfigureAwait(false);
+                await AnswerAsync(_control.SeekAsync(Target(request), default), _reply, ct).ConfigureAwait(false);
                 break;
             case "Next" or "Previous":
                 throw new UpnpException(UpnpErrorCode.TransitionNotAvailable, "Transition not available");
@@ -159,17 +160,6 @@ internal sealed class AVTransportService : IUpnpService, IDisposable
 
     private void OnState(object? sender, RendererState state) => _lastChange.Poke();
 
-    // Loading can take longer than a controller waits for an answer. Later failures show in TransportStatus.
-    private async Task RunAsync(Task command, CancellationToken ct)
-    {
-        _ = command.ContinueWith(t => _ = t.Exception, CancellationToken.None,
-            TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
-        if (await Task.WhenAny(command, Task.Delay(_reply, ct)).ConfigureAwait(false) == command)
-            await command.ConfigureAwait(false);
-        else
-            ct.ThrowIfCancellationRequested();
-    }
-
     private static TimeSpan Target(SoapRequest request)
     {
         var target = Argument(request, "Target");
@@ -180,14 +170,6 @@ internal sealed class AVTransportService : IUpnpService, IDisposable
             "REL_TIME" or "TRACK_NR" => throw new UpnpException(new(711), "Illegal seek target"),
             _ => throw new UpnpException(new(710), "Seek mode not supported"),
         };
-    }
-
-    private static string Argument(SoapRequest request, string name)
-    {
-        foreach (var (key, value) in request.Arguments)
-            if (key == name)
-                return value;
-        throw new UpnpException(UpnpErrorCode.InvalidArgs, "Invalid Args");
     }
 
     private IReadOnlyList<LastChangeVariable> Variables()
@@ -234,16 +216,4 @@ internal sealed class AVTransportService : IUpnpService, IDisposable
 
     private static string Duration(RendererState state) => state.Uri is null ? "0:00:00"
         : state.Duration is { } duration ? UpnpDuration.Format(duration) : Unknown;
-
-    private static ActionDescription Action(string name, params ArgumentDescription[] arguments) =>
-        new(name, [In("InstanceID", "A_ARG_TYPE_InstanceID"), .. arguments]);
-
-    private static ArgumentDescription In(string name, string variable) => new(name, ArgumentDirection.In, variable);
-
-    private static ArgumentDescription Out(string name, string variable) => new(name, ArgumentDirection.Out, variable);
-
-    private static StateVariable Variable(string name, params string[] allowed) =>
-        new(name, "string", false, null, allowed, null);
-
-    private static StateVariable Number(string name, string type) => new(name, type, false, null, [], null);
 }

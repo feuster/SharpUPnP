@@ -4,6 +4,7 @@
     <InternalsVisibleTo Include="Upnp.Hosting.Tests" />
     <InternalsVisibleTo Include="Upnp.Server.Tests" />
     <InternalsVisibleTo Include="Upnp.Controller.Tests" />
+    <InternalsVisibleTo Include="Upnp.Client.Tests" />
   </ItemGroup>
 
   <ItemGroup>
