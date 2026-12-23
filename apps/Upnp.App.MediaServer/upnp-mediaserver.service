@@ -1,0 +1,17 @@
+[Unit]
+Description=SharpUPnP media server
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=notify
+ExecStart=/opt/sharpupnp/Upnp.App.MediaServer --MediaServer:Folders:0=/srv/media
+DynamicUser=yes
+StateDirectory=sharpupnp
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

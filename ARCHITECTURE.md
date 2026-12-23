@@ -1,7 +1,7 @@
 # SharpUPnP Architecture
 
 Modular UPnP AV / DLNA-compatible ecosystem in C# 14 on .NET 10, for Windows and Linux (x64 and ARM64).
-Status: specification; phase 0, `Upnp.Core`, `Upnp.Ssdp`, `Upnp.WebServer` and `Upnp.Hosting` are implemented. Delivery order is in [ROADMAP.md](ROADMAP.md).
+Status: specification; phase 0, `Upnp.Core`, `Upnp.Ssdp`, `Upnp.WebServer`, `Upnp.Hosting` and `Upnp.Server` are implemented. Delivery order is in [ROADMAP.md](ROADMAP.md).
 
 ## 1. Goals and constraints
 
@@ -164,9 +164,16 @@ public interface IContentLibrary {
     uint SystemUpdateId { get; } event EventHandler? Changed; }
 public sealed class MediaServerDevice : IUpnpDevice { ... }
 services.AddUpnpMediaServer<TLibrary>(o => o.FriendlyName = "...");
+public sealed class FolderLibrary : IRefreshingLibrary;       // scans and watches folders
 ```
 
-The library interface is the extension point; file scanning lives in the app.
+The library interface is the extension point. `FolderLibrary` is the ready one: it builds the tree (folders, artists,
+albums) from audio, video and images, watches for changes (`FileSystemWatcher` plus a periodic rescan, since Linux
+watch limits can be exhausted), never follows links, and keeps its index in memory. Object and resource IDs are
+opaque and stable across restarts; paths are never taken from a request. Metadata comes from
+[ATL](https://www.nuget.org/packages/z440.atl.core) (audio tags, duration, cover art) and
+[MetadataExtractor](https://www.nuget.org/packages/MetadataExtractor) (image size and date, MP4/MOV/AVI duration and
+resolution); other containers such as MKV get name, size and MIME type only.
 
 ### 3.6 Upnp.Client (MediaRenderer)
 
@@ -407,13 +414,9 @@ UDA section 4 is normative. Background: [draft-cohen-gena-client](https://datatr
 
 ### 6.1 Upnp.App.MediaServer
 
-Generic Host with `Microsoft.Extensions.Hosting.WindowsServices` and `.Systemd`. Configuration: media folders,
-friendly name, interfaces, port. Scans audio, video and images, watches for changes (`FileSystemWatcher` plus a
-periodic rescan, since Linux watch limits can be exhausted), and builds the container tree (folders, artists, albums).
-Metadata: [ATL](https://www.nuget.org/packages/z440.atl.core) for audio (tags, duration, cover art);
-[MetadataExtractor](https://www.nuget.org/packages/MetadataExtractor) for image dimensions and dates and for
-duration and resolution of MP4/MOV/AVI. Other containers (e.g. MKV) get file name, size and MIME type only.
-The index is in memory in 1.0. Object and resource IDs are opaque; paths are never taken from a request.
+Generic Host with `Microsoft.Extensions.Hosting.WindowsServices` and `.Systemd` around `Upnp.Server`. It only reads
+configuration (media folders, friendly name, port, state directory). See its
+[README](apps/Upnp.App.MediaServer/README.md).
 
 ### 6.2 Upnp.App.MediaPlayer (Avalonia)
 

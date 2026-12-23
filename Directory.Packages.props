@@ -16,6 +16,11 @@
     <PackageVersion Include="MetadataExtractor" Version="2.10.0" />
     <PackageVersion Include="z440.atl.core" Version="8.1.0" />
   </ItemGroup>
+  <ItemGroup Label="Applications">
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Systemd" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.16" />
+  </ItemGroup>
   <ItemGroup Label="Tests">
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
