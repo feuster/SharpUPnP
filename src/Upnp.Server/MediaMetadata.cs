@@ -10,30 +10,33 @@ namespace Upnp.Server;
 /// <summary>What a file says about itself. Everything is optional.</summary>
 internal sealed record MediaMetadata(string? Title = null, string? Artist = null, string? Album = null,
     string? Genre = null, int? Track = null, string? Date = null, TimeSpan? Duration = null,
-    string? Resolution = null, bool HasPicture = false)
+    string? Resolution = null, bool HasPicture = false, bool Failed = false)
 {
     // Tags can be huge, and a page of 500 objects has to stay readable.
     private const int MaxText = 256;
 
     /// <summary>Never throws: a broken or half-copied file just has no metadata.</summary>
-    public static MediaMetadata Read(string path, MediaKind kind)
+    public static MediaMetadata Read(string path, MediaKind kind, string mimeType)
     {
         try
         {
-            return kind == MediaKind.Audio ? Audio(path) : Visual(path);
+            // Opened by us: others may go on writing, renaming and deleting.
+            using var stream = Open(path);
+            return kind == MediaKind.Audio ? Audio(stream, mimeType) : Visual(stream);
         }
         catch (Exception)
         {
-            return new();
+            return new(Failed: true);
         }
     }
 
     /// <summary>The first embedded picture of an audio file, or null.</summary>
-    public static (byte[] Data, string MimeType)? Picture(string path)
+    public static (byte[] Data, string MimeType)? Picture(string path, string mimeType)
     {
         try
         {
-            var picture = new ATL.Track(path).EmbeddedPictures.FirstOrDefault();
+            using var stream = Open(path);
+            var picture = new ATL.Track(stream, mimeType).EmbeddedPictures.FirstOrDefault();
             return picture is null ? null : (picture.PictureData, picture.MimeType);
         }
         catch (Exception)
@@ -42,9 +45,12 @@ internal sealed record MediaMetadata(string? Title = null, string? Artist = null
         }
     }
 
-    private static MediaMetadata Audio(string path)
+    private static FileStream Open(string path) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+    private static MediaMetadata Audio(Stream stream, string mimeType)
     {
-        var track = new ATL.Track(path);
+        var track = new ATL.Track(stream, mimeType);
         return new(Text(track.Title), Text(track.Artist), Text(track.Album), Text(track.Genre),
             track.TrackNumber is > 0 and var number ? number : null,
             track.Year is > 0 and < 10000 and var year ? $"{year:0000}-01-01" : null,
@@ -52,9 +58,8 @@ internal sealed record MediaMetadata(string? Title = null, string? Artist = null
             HasPicture: track.EmbeddedPictures.Count > 0);
     }
 
-    private static MediaMetadata Visual(string path)
+    private static MediaMetadata Visual(Stream stream)
     {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         var directories = ImageMetadataReader.ReadMetadata(stream);
 
         // The largest pair wins: a video has a track per stream, a photo may carry a thumbnail.

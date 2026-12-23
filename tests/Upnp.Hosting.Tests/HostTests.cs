@@ -200,6 +200,36 @@ public class HostTests
         await (await host.StartAsync(new FakeDevice(), Ct)).DisposeAsync();
     }
 
+    private sealed class Warnings : Microsoft.Extensions.Logging.ILoggerFactory, Microsoft.Extensions.Logging.ILogger
+    {
+        public volatile string? Last;
+        public Microsoft.Extensions.Logging.ILogger CreateLogger(string categoryName) => this;
+        public void AddProvider(Microsoft.Extensions.Logging.ILoggerProvider provider) { }
+        public void Dispose() { }
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel,
+            Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel >= Microsoft.Extensions.Logging.LogLevel.Warning) Last = formatter(state, exception);
+        }
+    }
+
+    [Fact]
+    public async Task A_port_in_use_is_logged()
+    {
+        using var taken = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        taken.Start();
+        var port = ((IPEndPoint)taken.LocalEndpoint).Port;
+        var log = new Warnings();
+        _interfaces.Set(FakeInterfaces.Loopback(1));
+        var host = new UpnpDeviceHost(_interfaces, new() { Port = port }, log, list => new FakePublisher(list));
+        await using var running = await host.StartAsync(new FakeDevice(), Ct);
+        await WaitAsync(() => log.Last?.Contains($"{port}") == true);
+    }
+
     [Fact]
     public async Task Unchanged_set_is_still_forwarded()
     {

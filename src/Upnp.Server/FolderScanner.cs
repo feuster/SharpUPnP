@@ -7,7 +7,11 @@ using Upnp.WebServer;
 namespace Upnp.Server;
 
 /// <summary>A file that may be opened: it lies below a root and was found by a scan.</summary>
-internal sealed record SharedFile(string Root, string Path, string MimeType);
+internal sealed record SharedFile(string Root, string Path, string MimeType)
+{
+    /// <summary>The picture inside the file is meant, not the file.</summary>
+    public bool Embedded { get; init; }
+}
 
 /// <summary>The result of one scan. Never changed afterwards.</summary>
 internal sealed class Snapshot
@@ -52,7 +56,14 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger)
                 continue;
             }
             var name = directory.Name.TrimEnd(Path.DirectorySeparatorChar);
-            if (Folder(root, directory, folders.Id, name, 0, ct) is { } found) Add(folders.Id, found);
+            try
+            {
+                if (Folder(root, directory, folders.Id, name, 0, ct) is { } found) Add(folders.Id, found);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                logger.LogWarning(e, "{Path} cannot be read", root);
+            }
         }
 
         Group(artists, "artist", "object.container.person.musicArtist", i => i.Artist);
@@ -68,7 +79,7 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger)
             for (var i = 0; i < list.Count; i++) list[i] = _next.Objects[list[i].Id];
 
         _next.Fingerprint = Hash(string.Join('\n', _next.Files
-            .Select(f => $"{f.Key}|{f.Value.Size}|{f.Value.Written.Ticks}").Order(StringComparer.Ordinal)));
+            .Select(f => $"{f.Key}|{f.Value.Size}|{f.Value.Written.Ticks}|{f.Value.Metadata.Failed}").Order(StringComparer.Ordinal)));
         return _next;
     }
 
@@ -105,10 +116,19 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger)
         var cover = covers.FirstOrDefault(f => f.Name.StartsWith("cover", StringComparison.OrdinalIgnoreCase))
             ?? covers.FirstOrDefault();
         // A new or replaced cover is a change too.
-        if (cover is { Exists: true }) _next.Files[cover.FullName] = (cover.Length, cover.LastWriteTimeUtc, new());
+        try
+        {
+            if (cover is not null) _next.Files[cover.FullName] = (cover.Length, cover.LastWriteTimeUtc, new());
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "{Path} cannot be read", cover!.FullName);
+            cover = null;
+        }
 
         foreach (var entry in entries)
         {
+            ct.ThrowIfCancellationRequested();
             try
             {
                 // Links could lead anywhere, so none is followed.
@@ -127,7 +147,8 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger)
                     if (format.Kind == MediaKind.Audio) _songs.Add((item, format.Kind));
                 }
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            // Whatever one entry does, the others are still published.
+            catch (Exception e) when (e is not OperationCanceledException)
             {
                 logger.LogWarning(e, "{Path} cannot be read", entry.FullName);
             }
@@ -143,9 +164,9 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger)
     {
         var (size, written) = (file.Length, file.LastWriteTimeUtc);
         var metadata = _previous.Files.TryGetValue(file.FullName, out var known)
-            && known.Size == size && known.Written == written
+            && known.Size == size && known.Written == written && !known.Metadata.Failed
                 ? known.Metadata
-                : MediaMetadata.Read(file.FullName, kind);
+                : MediaMetadata.Read(file.FullName, kind, mime);
         _next.Files[file.FullName] = (size, written, metadata);
 
         var key = Hash($"file|{root}|{Relative(root, file.FullName)}");
@@ -153,7 +174,7 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger)
         _next.Media[resourceId] = new(root, file.FullName, mime);
 
         SharedFile? art = null;
-        if (metadata.HasPicture) art = new(root, file.FullName, "");
+        if (metadata.HasPicture) art = new(root, file.FullName, mime) { Embedded = true };
         else if (kind == MediaKind.Audio && cover is not null) art = new(root, cover.FullName, "image/jpeg");
         if (art is not null) _next.Art[key] = art;
 

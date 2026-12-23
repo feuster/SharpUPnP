@@ -161,6 +161,9 @@ internal sealed class HostedDevice : IAsyncDisposable
             {
                 // For example a new IPv6 address that is still tentative.
                 UpnpDiagnostics.Report(e);
+                _logging.CreateLogger<HostedDevice>().LogWarning(e,
+                    "The device cannot be served on {Address}, port {Port}; trying again", endpoint.Address,
+                    _options.Port);
                 await server.DisposeAsync().ConfigureAwait(false);
                 failed = true;
             }

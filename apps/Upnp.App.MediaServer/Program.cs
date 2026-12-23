@@ -38,5 +38,8 @@ builder.Services.AddUpnpMediaServer<FolderLibrary>(o =>
         : Environment.GetEnvironmentVariable("STATE_DIRECTORY");
 });
 
-await builder.Build().RunAsync();
-return 0;
+var app = builder.Build();
+var services = app.Services.GetServices<IHostedService>().OfType<BackgroundService>().ToList();
+await app.RunAsync();
+// The host only logs a failed service; a non-zero code lets systemd or Windows restart it.
+return services.Any(s => s.ExecuteTask?.IsFaulted == true) ? 1 : 0;

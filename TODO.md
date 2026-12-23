@@ -28,7 +28,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Phase 2: Upnp.Ssdp ([plan](docs/superpowers/plans/2026-12-23-phase-2-upnp-ssdp.md), 159 tests)
 - [x] Phase 3: Upnp.WebServer ([plan](docs/superpowers/plans/2026-12-23-phase-3-upnp-webserver.md), 238 tests)
 - [x] Phase 4: Upnp.Hosting ([plan](docs/superpowers/plans/2026-12-23-phase-4-upnp-hosting.md), 286 tests; Windows control point found and switched the test lamp)
-- [ ] Phase 5: Upnp.Server and MediaServer app ([plan](docs/superpowers/plans/2026-12-23-phase-5-upnp-server.md), final review)
+- [ ] Phase 5: Upnp.Server and MediaServer app ([plan](docs/superpowers/plans/2026-12-23-phase-5-upnp-server.md); VLC and BubbleUPnP check open)
 - [ ] Phase 6: Upnp.Controller and Controller app
 - [ ] Phase 7: Upnp.Client
 - [ ] Phase 8: MediaPlayer app
@@ -59,3 +59,16 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       served once; expiry follows the wall clock; `DeviceIdentity` also throws `UnauthorizedAccessException`
 - [ ] Hosting, to check: listener after sleep/resume with an unchanged address; link-local callbacks on real
       interfaces; a control point on a second machine
+
+## Phase 5 review, deferred
+
+- [ ] Read SystemUpdateID before the query, so an old page never carries a new ID
+- [ ] Albums with the same title by different artists merge; track order in mixed folders is not consistent
+- [ ] Watcher stays dead when its folder is deleted and recreated quickly (rescan still finds changes)
+- [ ] Contrived tags can push a 500-object reply over the 4 MiB reader limit
+- [ ] Link swapped in between the check and the open of a file (needs write access to a media folder)
+- [ ] Overlapping media folders list files twice
+- [ ] Unreadable tags are not logged; embedded art is parsed per request, without size limit
+- [ ] MediaServer app ignores an invalid Port setting
+- [ ] Scanner keeps the previous index in memory; names differing only in unpaired surrogates share an ID
+- [ ] Network interfaces of the media server cannot be chosen

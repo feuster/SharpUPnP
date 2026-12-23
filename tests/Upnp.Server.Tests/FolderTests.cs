@@ -261,6 +261,75 @@ public sealed class FolderTests : IDisposable
     }
 
     [Fact]
+    public async Task One_odd_timestamp_does_not_empty_the_library()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only NTFS stores a time .NET cannot show.");
+        _folder.File("good.wav", MediaFolder.Wav());
+        BreakTime(_folder.File("odd.wav", MediaFolder.Wav()));
+        _folder.File("x/cover.jpg", [1]);
+        _folder.File("x/song.wav", MediaFolder.Wav());
+        BreakTime(Path.Combine(_folder.Root, "x", "cover.jpg"));
+        var items = await All(await Scan(_folder.Library()));
+        Assert.Equal(["good", "song"], items.Select(i => i.Title).Order());
+    }
+
+    [Fact]
+    public async Task Stopping_does_not_wait_for_a_large_folder()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only NTFS stores a time .NET cannot show.");
+        // The first entry is logged, and the logger stops the scan; the folder has more entries.
+        BreakTime(_folder.File("a.wav", MediaFolder.Wav()));
+        _folder.File("b.wav", MediaFolder.Wav());
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var scanner = new FolderScanner([_folder.Root], new Stopper(stop));
+        Assert.ThrowsAny<OperationCanceledException>(() => scanner.Scan(new(), stop.Token));
+        await Task.CompletedTask;
+    }
+
+    private sealed class Stopper(CancellationTokenSource stop) : Microsoft.Extensions.Logging.ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel,
+            Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter) => stop.Cancel();
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32")]
+    private static extern bool SetFileTime(Microsoft.Win32.SafeHandles.SafeFileHandle file, IntPtr created,
+        IntPtr read, ref long written);
+
+    private static void BreakTime(string path)
+    {
+        using var file = System.IO.File.Open(path, FileMode.Open, FileAccess.ReadWrite);
+        var written = long.MaxValue - 1;
+        Assert.True(SetFileTime(file.SafeFileHandle, 0, 0, ref written));
+    }
+
+    [Fact]
+    public async Task A_file_being_written_keeps_its_tags()
+    {
+        _folder.Song("s.wav", "Real Title", "x", "y", 1);
+        var library = _folder.Library();
+        using (new FileStream(Path.Combine(_folder.Root, "s.wav"), FileMode.Open, FileAccess.Write,
+            FileShare.ReadWrite | FileShare.Delete))
+            await library.ScanAsync(Ct);
+        Assert.Equal("Real Title", (await All(library))[0].Title);
+    }
+
+    [Fact]
+    public async Task A_file_locked_during_a_scan_gets_its_tags_later()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Linux has no such locks.");
+        _folder.Song("s.wav", "Real Title", "x", "y", 1);
+        var library = _folder.Library();
+        using (new FileStream(Path.Combine(_folder.Root, "s.wav"), FileMode.Open, FileAccess.Read, FileShare.None))
+            await library.ScanAsync(Ct);
+        await library.ScanAsync(Ct);
+        Assert.Equal("Real Title", (await All(library))[0].Title);
+    }
+
+    [Fact]
     public async Task Missing_folder_is_not_fatal()
     {
         _folder.File("a.wav", MediaFolder.Wav());

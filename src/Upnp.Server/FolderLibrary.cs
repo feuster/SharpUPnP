@@ -116,10 +116,10 @@ public sealed class FolderLibrary : IRefreshingLibrary
     public ValueTask<MediaResource?> OpenArtAsync(string resourceId, CancellationToken ct)
     {
         if (!_current.Art.TryGetValue(resourceId, out var file)) return ValueTask.FromResult<MediaResource?>(null);
-        if (file.MimeType.Length > 0) return ValueTask.FromResult(Open(file, file.MimeType));
+        if (!file.Embedded) return ValueTask.FromResult(Open(file, file.MimeType));
 
         // Embedded pictures are read when asked for, not kept in memory.
-        var picture = IsInside(file) ? MediaMetadata.Picture(file.Path) : null;
+        var picture = IsInside(file) ? MediaMetadata.Picture(file.Path, file.MimeType) : null;
         return ValueTask.FromResult(picture is { } found
             ? new MediaResource(new MemoryStream(found.Data, writable: false), found.MimeType)
             : null);

@@ -149,7 +149,9 @@ internal sealed class ContentDirectory : IUpnpService
         var fields = new List<SortField>();
         foreach (var part in criteria.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            if (part[0] is not ('+' or '-') || !SortCapabilities.Split(',').Contains(part[1..]))
+            if (part[0] is not ('+' or '-') || !SortCapabilities.Split(',').Contains(part[1..])
+                // A repeated field costs memory for every object and adds nothing.
+                || fields.Any(f => f.Property == part[1..]))
                 throw new UpnpException(new(709), "Unsupported or invalid sort criteria");
             fields.Add(new(part[1..], part[0] == '-'));
         }

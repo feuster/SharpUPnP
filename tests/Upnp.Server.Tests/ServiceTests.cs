@@ -79,6 +79,7 @@ public class ServiceTests
         Assert.Equal([new SortField("upnp:artist", false), new SortField("dc:title", true)], _library.LastSort);
         Assert.Equal(709, await Error(() => Browse("m", sort: "+res@size")));
         Assert.Equal(709, await Error(() => Browse("m", sort: "dc:title")));
+        Assert.Equal(709, await Error(() => Browse("m", sort: "+dc:date,+dc:date")));
     }
 
     [Fact]
