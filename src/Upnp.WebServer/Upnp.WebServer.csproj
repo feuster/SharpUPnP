@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <PackageReference Include="Upnp.Core" />
+    <InternalsVisibleTo Include="Upnp.WebServer.Tests" />
   </ItemGroup>
 
   <ItemGroup>

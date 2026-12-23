@@ -11,5 +11,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/Upnp.Core.Tests/Upnp.Core.Tests.csproj" />
     <Project Path="tests/Upnp.Ssdp.Tests/Upnp.Ssdp.Tests.csproj" />
+    <Project Path="tests/Upnp.WebServer.Tests/Upnp.WebServer.Tests.csproj" />
   </Folder>
 </Solution>
