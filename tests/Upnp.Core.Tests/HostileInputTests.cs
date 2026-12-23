@@ -14,6 +14,8 @@ public class HostileInputTests
         ["soap request"] = () => SoapSerializer.ReadRequest(Samples.Utf8(Dtd)),
         ["soap response"] = () => SoapSerializer.ReadResponse(Samples.Utf8(Dtd)),
         ["didl"] = () => DidlLiteSerializer.Read(Dtd),
+        ["property set"] = () => GenaPropertySetSerializer.Read(Samples.Utf8(Dtd)),
+        ["last change"] = () => LastChangeSerializer.Read(Dtd),
     };
 
     public static TheoryData<string> ParserNames => [.. Parsers.Keys];

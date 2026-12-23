@@ -1,7 +1,7 @@
 # SharpUPnP Architecture
 
 Modular UPnP AV / DLNA-compatible ecosystem in C# 14 on .NET 10, for Windows and Linux (x64 and ARM64).
-Status: specification; only the phase 0 skeleton exists. Delivery order is in [ROADMAP.md](ROADMAP.md).
+Status: specification; phase 0 and `Upnp.Core` (phase 1) are implemented. Delivery order is in [ROADMAP.md](ROADMAP.md).
 
 ## 1. Goals and constraints
 
