@@ -32,6 +32,12 @@ internal sealed class StubDevice : IDisposable
 
     public ConcurrentQueue<(string Method, string Path, string Body, string? Action)> Requests { get; } = new();
 
+    /// <summary>The headers of every request, in the same order.</summary>
+    public ConcurrentQueue<System.Collections.Specialized.NameValueCollection> RequestHeaders { get; } = new();
+
+    /// <summary>Headers added to every answer.</summary>
+    public ConcurrentDictionary<string, string> ReplyHeaders { get; } = new();
+
     public static string Description(string control = "control", string type = Cds, string embedded = "") => $"""
         <?xml version="1.0"?>
         <root xmlns="urn:schemas-upnp-org:device-1-0"><specVersion><major>1</major><minor>1</minor></specVersion>
@@ -51,9 +57,11 @@ internal sealed class StubDevice : IDisposable
                 var context = await _listener.GetContextAsync().ConfigureAwait(false);
                 var path = context.Request.Url!.AbsolutePath.TrimStart('/');
                 var body = await new StreamReader(context.Request.InputStream).ReadToEndAsync().ConfigureAwait(false);
+                RequestHeaders.Enqueue(context.Request.Headers);
                 Requests.Enqueue((context.Request.HttpMethod, path, body, context.Request.Headers["SOAPACTION"]));
                 if (Reply(path, body) is not { } reply) continue;
                 context.Response.StatusCode = reply.Status;
+                foreach (var (name, value) in ReplyHeaders) context.Response.AddHeader(name, value);
                 if (reply.Status is >= 300 and < 400) context.Response.RedirectLocation = reply.Body;
                 var bytes = Encoding.UTF8.GetBytes(reply.Body);
                 context.Response.ContentLength64 = bytes.Length;

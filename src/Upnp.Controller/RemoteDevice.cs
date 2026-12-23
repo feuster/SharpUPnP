@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
 using Upnp.Core;
 
 namespace Upnp.Controller;
@@ -67,6 +68,13 @@ public sealed class RemoteService
     /// <summary>Eventing URL, null when the service has no events.</summary>
     public Uri? EventSubUrl { get; }
 
+    internal async Task<(HttpStatusCode Status, HttpResponseHeaders Headers)> SendEventRequestAsync(
+        HttpRequestMessage request, CancellationToken ct)
+    {
+        var reply = await _http.SendAsync(request, 1024, ct).ConfigureAwait(false);
+        return (reply.Status, reply.Headers);
+    }
+
     /// <summary>Calls an action and returns its out arguments by name.</summary>
     /// <exception cref="UpnpException">The device refused the action.</exception>
     /// <exception cref="HttpRequestException">The device cannot be reached or does not speak SOAP.</exception>
@@ -82,7 +90,7 @@ public sealed class RemoteService
         request.Content.Headers.ContentType = new("text/xml") { CharSet = "\"utf-8\"" };
         request.Headers.TryAddWithoutValidation("SOAPACTION", $"\"{ServiceType}#{action}\"");
 
-        var (status, body) = await _http.SendAsync(request, MaxReplyBytes, ct).ConfigureAwait(false);
+        var (status, body, _) = await _http.SendAsync(request, MaxReplyBytes, ct).ConfigureAwait(false);
         // A fault arrives with status 500; reading it throws.
         if (status is not (HttpStatusCode.OK or HttpStatusCode.InternalServerError))
             throw UpnpDiagnostics.Report(new HttpRequestException($"{action} answered {(int)status}.", null, status));

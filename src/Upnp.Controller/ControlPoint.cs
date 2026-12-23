@@ -26,7 +26,7 @@ public sealed class ControlPoint(ControlPointOptions? options = null) : IDisposa
     {
         if (!IsWeb(location)) throw Refused(location);
         using var request = new HttpRequestMessage(HttpMethod.Get, location);
-        var (status, body) = await _http.SendAsync(request, MaxDescriptionBytes, ct).ConfigureAwait(false);
+        var (status, body, _) = await _http.SendAsync(request, MaxDescriptionBytes, ct).ConfigureAwait(false);
         if (status != HttpStatusCode.OK)
             throw UpnpDiagnostics.Report(new HttpRequestException($"{location} answered {(int)status}.", null, status));
 

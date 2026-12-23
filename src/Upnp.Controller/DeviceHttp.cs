@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using Upnp.Core;
 
 namespace Upnp.Controller;
@@ -20,7 +21,7 @@ internal sealed class DeviceHttp : IDisposable
 
     /// <summary>Sends a request and reads at most <paramref name="maxBytes"/> of the answer.</summary>
     /// <exception cref="TimeoutException">No complete answer in time.</exception>
-    public async Task<(HttpStatusCode Status, byte[] Body)> SendAsync(HttpRequestMessage request, int maxBytes,
+    public async Task<(HttpStatusCode Status, byte[] Body, HttpResponseHeaders Headers)> SendAsync(HttpRequestMessage request, int maxBytes,
         CancellationToken ct)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -39,7 +40,7 @@ internal sealed class DeviceHttp : IDisposable
                     throw UpnpDiagnostics.Report(new UpnpParseException($"{request.RequestUri} answers too much."));
                 body.Write(buffer, 0, read);
             }
-            return (response.StatusCode, body.ToArray());
+            return (response.StatusCode, body.ToArray(), response.Headers);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
