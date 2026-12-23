@@ -184,6 +184,16 @@ public sealed class ControlTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_start_position_past_the_end_is_dropped()
+    {
+        _backend.Duration = TimeSpan.FromSeconds(10);
+        await _control.SetUriAsync(A, null, Ct);
+        await _control.SeekAsync(TimeSpan.FromSeconds(30), Ct);
+        await _control.PlayAsync(Ct);
+        Assert.Equal(["load /a.mp3", "play"], _backend.Calls);
+    }
+
+    [Fact]
     public async Task A_new_uri_while_paused_stays_paused()
     {
         await _control.SetUriAsync(A, null, Ct);

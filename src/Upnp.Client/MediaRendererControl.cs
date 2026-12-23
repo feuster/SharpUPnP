@@ -231,7 +231,7 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
         try
         {
             await CallAsync(t => _backend.LoadAsync(uri, item, t), load, fatal: true).ConfigureAwait(false);
-            if (_startAt is { } position)
+            if (_startAt is { } position && !(position > _backend.Duration))
                 await CallAsync(t => _backend.SeekAsync(position, t), load, fatal: true).ConfigureAwait(false);
             if (play) await CallAsync(_backend.PlayAsync, load, fatal: true).ConfigureAwait(false);
         }

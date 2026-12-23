@@ -5,4 +5,8 @@
     <PackageReference Include="Upnp.Hosting" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Upnp.Client.Tests" />
+  </ItemGroup>
+
 </Project>
