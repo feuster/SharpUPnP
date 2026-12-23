@@ -1,0 +1,20 @@
+using Xunit;
+
+namespace Upnp.Core.Tests;
+
+public class HostileInputTests
+{
+    private const string Dtd = """<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "aaaa">]><x>&a;</x>""";
+
+    // Every parse entry point must be listed here.
+    private static readonly Dictionary<string, Action> Parsers = new()
+    {
+        ["description"] = () => DeviceDescriptionSerializer.Read(Samples.Utf8(Dtd)),
+    };
+
+    public static TheoryData<string> ParserNames => [.. Parsers.Keys];
+
+    [Theory]
+    [MemberData(nameof(ParserNames))]
+    public void Dtd_is_rejected(string parser) => Assert.Throws<UpnpParseException>(Parsers[parser]);
+}
