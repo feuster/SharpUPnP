@@ -39,7 +39,8 @@ public sealed class EventTests : IDisposable
             var request = _device.Requests.Last();
             var renewal = _device.RequestHeaders.Last()["SID"] is not null;
             if (request.Method == "SUBSCRIBE" && !renewal) _device.ReplyHeaders["SID"] = $"uuid:{++_sids}";
-            return (request.Method == "SUBSCRIBE" && renewal ? _renewStatus : 200, "");
+            // Error pages can be long.
+            return (request.Method == "SUBSCRIBE" && renewal ? _renewStatus : 200, new string('x', 3000));
         };
         var service = (await _point.ConnectAsync(_device.Location, Ct)).Service(StubDevice.Cds)!;
         var events = new EventSubscriber(new Interfaces()).SubscribeAsync(service, _stop.Token)

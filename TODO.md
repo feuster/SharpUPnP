@@ -49,7 +49,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       host with many addresses evades the limit per source
 - [ ] Searches for a lower device or service version than announced are not answered (only `:1` so far)
 - [x] Phase 6: page `Browse` by `NumberReturned`, not by parsed object count (broken objects are skipped)
-- [ ] Phase 7 (done for the controller in phase 6): reject `file:`, UNC and foreign-host URLs from parsed documents (ARCHITECTURE 7.1)
+- [ ] Phase 7: reject `file:`, UNC and foreign-host URLs from parsed documents (ARCHITECTURE 7.1)
 - [ ] Core, minor: duration can lose 1 ms or be dropped with 10+ fraction digits; negative `res` size passes;
       garbage numbers read as 0; foreign elements can shadow `dc:title`; strict SCPD; `Channel` capitalisation
 - [ ] Hosting, minor: a hanging first callback uses up the 30 s for all of them; teardown has no try/finally; a
@@ -59,6 +59,14 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       served once; expiry follows the wall clock; `DeviceIdentity` also throws `UnauthorizedAccessException`
 - [ ] Hosting, to check: listener after sleep/resume with an unchanged address; link-local callbacks on real
       interfaces; a control point on a second machine
+
+## Phase 6 review, deferred
+
+- [ ] Controller: the watcher can be filled by 256 invented devices; LOCATION may point at another host of the subnet;
+      IPv6 link-local descriptions are refused; folder titles are not cleaned in the menu header; Ctrl+C at a menu;
+      events stop silently when the local address changes; volume assumes 0 to 100; up to 256 large events can queue
+- [ ] Controller: media URLs may name any web host (internet radio needs it)
+- [ ] DIGITRADIO 143 answers Pause with NO_MEDIA_PRESENT: check with a second control point; seek not tried on a device
 
 ## Phase 5 review, deferred
 

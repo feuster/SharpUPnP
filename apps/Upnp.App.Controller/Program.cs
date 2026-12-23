@@ -98,9 +98,10 @@ Task<IReadOnlyList<RemoteDevice>> FindAsync(string deviceType) => point.FindAsyn
 
 async Task PlayAsync(RemoteDevice renderer, DidlItem item)
 {
-    if (item.Resources.Count == 0) throw new InvalidOperationException("The item has nothing to play.");
+    var media = item.Resources.FirstOrDefault(r => r.ProtocolInfo.Protocol == "http-get"
+        && AVTransportClient.IsWeb(r.Uri)) ?? throw new InvalidOperationException("The item has nothing to play.");
     var transport = new AVTransportClient(Need(renderer, AvTransport));
-    await transport.SetUriAsync(item.Resources[0].Uri, item, ct);
+    await transport.SetUriAsync(media.Uri, item, ct);
     await transport.PlayAsync(ct);
     Console.WriteLine($"playing {Clean(item.Title)} on {Name(renderer)}");
 }
@@ -121,7 +122,17 @@ async Task InteractiveAsync()
     var server = Choose("Media server", servers, Name);
     var renderer = Choose("Renderer", renderers, Name);
     // The renderer fetches the media itself, so the server's links must be on its network.
-    var content = Content(await point.ConnectAsync(server.LocationNear(renderer), ct));
+    RemoteDevice near;
+    try
+    {
+        near = await point.ConnectAsync(server.LocationNear(renderer), ct);
+    }
+    catch (Exception e) when (IsExpected(e))
+    {
+        Console.Error.WriteLine($"error: {Clean(e.Message)}; using {server.Location}");
+        near = server;
+    }
+    var content = Content(near);
     var path = new Stack<(string Id, string Title)>([("0", "root")]);
     while (true)
     {

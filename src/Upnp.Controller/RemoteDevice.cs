@@ -84,7 +84,7 @@ public sealed class RemoteService
     internal async Task<(HttpStatusCode Status, HttpResponseHeaders Headers)> SendEventRequestAsync(
         HttpRequestMessage request, CancellationToken ct)
     {
-        var reply = await _http.SendAsync(request, 1024, ct).ConfigureAwait(false);
+        var reply = await _http.SendAsync(request, 0, ct).ConfigureAwait(false);
         return (reply.Status, reply.Headers);
     }
 

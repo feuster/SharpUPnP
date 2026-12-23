@@ -42,10 +42,14 @@ public sealed class ContentDirectoryClient(RemoteService service) : IContentDire
     public async Task<IReadOnlyList<DidlObject>> BrowseAllAsync(string containerId, CancellationToken ct)
     {
         var all = new List<DidlObject>();
-        for (var start = 0; start < MaxObjects;)
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var start = 0; start < MaxObjects && all.Count < MaxObjects;)
         {
             var page = await BrowseAsync(containerId, start, PageSize, ct).ConfigureAwait(false);
-            all.AddRange(page.Objects);
+            var before = all.Count;
+            all.AddRange(page.Objects.Where(o => seen.Add(o.Id)).Take(MaxObjects - before));
+            // Nothing new: the server does not page.
+            if (page.Objects.Count > 0 && all.Count == before) break;
             if (page.NumberReturned <= 0) break;
             start += Math.Min(page.NumberReturned, MaxObjects);
             if (page.TotalMatches > 0 && start >= page.TotalMatches) break;

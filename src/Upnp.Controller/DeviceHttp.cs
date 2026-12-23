@@ -19,10 +19,10 @@ internal sealed class DeviceHttp : IDisposable
         };
     }
 
-    /// <summary>Sends a request and reads at most <paramref name="maxBytes"/> of the answer.</summary>
+    /// <summary>Sends a request and reads at most <paramref name="maxBytes"/> of the answer; 0 reads nothing.</summary>
     /// <exception cref="TimeoutException">No complete answer in time.</exception>
-    public async Task<(HttpStatusCode Status, byte[] Body, HttpResponseHeaders Headers)> SendAsync(HttpRequestMessage request, int maxBytes,
-        CancellationToken ct)
+    public async Task<(HttpStatusCode Status, byte[] Body, HttpResponseHeaders Headers)> SendAsync(
+        HttpRequestMessage request, int maxBytes, CancellationToken ct)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(_timeout);
@@ -30,6 +30,7 @@ internal sealed class DeviceHttp : IDisposable
         {
             using var response = await _client
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
+            if (maxBytes == 0) return (response.StatusCode, [], response.Headers);
             await using var content = await response.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false);
             var body = new MemoryStream();
             var buffer = new byte[16 * 1024];
@@ -41,6 +42,11 @@ internal sealed class DeviceHttp : IDisposable
                 body.Write(buffer, 0, read);
             }
             return (response.StatusCode, body.ToArray(), response.Headers);
+        }
+        catch (IOException e)
+        {
+            // Cut off in the middle of the answer.
+            throw UpnpDiagnostics.Report(new HttpRequestException($"{request.RequestUri} broke off.", e));
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {

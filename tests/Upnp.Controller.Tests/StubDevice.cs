@@ -30,6 +30,9 @@ internal sealed class StubDevice : IDisposable
     /// <summary>Path, request body and SOAPACTION; returns status and reply body. Null never answers.</summary>
     public Func<string, string, (int Status, string Body)?> Reply { get; set; } = (_, _) => (404, "");
 
+    /// <summary>Break the connection in the middle of every answer.</summary>
+    public bool Truncate { get; set; }
+
     public ConcurrentQueue<(string Method, string Path, string Body, string? Action)> Requests { get; } = new();
 
     /// <summary>The headers of every request, in the same order.</summary>
@@ -64,11 +67,12 @@ internal sealed class StubDevice : IDisposable
                 foreach (var (name, value) in ReplyHeaders) context.Response.AddHeader(name, value);
                 if (reply.Status is >= 300 and < 400) context.Response.RedirectLocation = reply.Body;
                 var bytes = Encoding.UTF8.GetBytes(reply.Body);
-                context.Response.ContentLength64 = bytes.Length;
+                context.Response.ContentLength64 = bytes.Length + (Truncate ? 100 : 0);
                 try
                 {
                     await context.Response.OutputStream.WriteAsync(bytes).ConfigureAwait(false);
-                    context.Response.Close();
+                    if (Truncate) context.Response.Abort();
+                    else context.Response.Close();
                 }
                 catch (Exception e) when (e is HttpListenerException or IOException)
                 {

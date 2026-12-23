@@ -43,9 +43,22 @@ public interface IAVTransportClient
 public sealed class AVTransportClient(RemoteService service) : IAVTransportClient
 {
     /// <inheritdoc/>
-    public Task SetUriAsync(Uri uri, DidlItem? metadata, CancellationToken ct) =>
-        CallAsync("SetAVTransportURI", ct, ("CurrentURI", uri.AbsoluteUri),
+    public Task SetUriAsync(Uri uri, DidlItem? metadata, CancellationToken ct)
+    {
+        // A server could make a renderer open local files or shares.
+        if (!IsWeb(uri)) throw new InvalidOperationException("Only http and https can be given to a renderer.");
+        if (metadata is not null)
+            metadata = metadata with
+            {
+                Resources = [.. metadata.Resources.Where(r => IsWeb(r.Uri))],
+                AlbumArtUri = metadata.AlbumArtUri is { } art && IsWeb(art) ? art : null,
+            };
+        return CallAsync("SetAVTransportURI", ct, ("CurrentURI", uri.AbsoluteUri),
             ("CurrentURIMetaData", metadata is null ? "" : DidlLiteSerializer.Write([metadata])));
+    }
+
+    /// <summary>Whether a media URL may be handed to a renderer.</summary>
+    public static bool IsWeb(Uri uri) => uri.IsAbsoluteUri && uri.Scheme is "http" or "https";
 
     /// <inheritdoc/>
     public Task PlayAsync(CancellationToken ct) => CallAsync("Play", ct, ("Speed", "1"));

@@ -98,6 +98,16 @@ public sealed class ConnectTests : IDisposable
     }
 
     [Fact]
+    public async Task A_reply_cut_off_is_an_http_error()
+    {
+        Serve(StubDevice.Description(), 200, Response("Browse", ("Result", "")));
+        var service = (await _point.ConnectAsync(_device.Location, Ct)).Service(StubDevice.Cds)!;
+        _device.Truncate = true;
+        await Assert.ThrowsAsync<HttpRequestException>(() => service.InvokeAsync("Browse", [], Ct));
+        await Assert.ThrowsAsync<HttpRequestException>(() => _point.ConnectAsync(_device.Location, Ct));
+    }
+
+    [Fact]
     public async Task Silent_and_vanished_devices_throw()
     {
         Serve(StubDevice.Description());

@@ -15,6 +15,8 @@ public sealed record ControlPointOptions
 public sealed class ControlPoint(ControlPointOptions? options = null) : IDisposable
 {
     private const int MaxDescriptionBytes = 256 * 1024;
+    private const int MaxDevices = 64;
+    private const int MaxAddresses = 4;
     private readonly DeviceHttp _http = new((options ?? new()).Timeout);
 
     /// <summary>Reads the description of a device.</summary>
@@ -57,29 +59,42 @@ public sealed class ControlPoint(ControlPointOptions? options = null) : IDisposa
     public async Task<IReadOnlyList<RemoteDevice>> FindAsync(ISsdpDiscovery discovery, string deviceType,
         Action<Uri, Exception>? failed, CancellationToken ct)
     {
-        var answers = new List<SsdpMessage>();
+        // Anyone on the network can invent answers.
+        var devices = new Dictionary<UniqueDeviceName, Dictionary<Uri, int>>();
         await foreach (var answer in discovery.SearchAsync(deviceType, 2, ct).ConfigureAwait(false))
-            answers.Add(answer);
+        {
+            if (!devices.TryGetValue(answer.Usn.Udn, out var addresses))
+            {
+                if (devices.Count >= MaxDevices) continue;
+                devices[answer.Usn.Udn] = addresses = [];
+            }
+            if (addresses.Count < MaxAddresses) addresses.TryAdd(answer.Location, answer.Interface.InterfaceIndex);
+        }
 
         var found = new List<RemoteDevice>();
-        foreach (var device in answers.GroupBy(a => a.Usn.Udn))
-        {
-            foreach (var location in device.Select(a => a.Location).Distinct()
-                .OrderBy(l => l.HostNameType == UriHostNameType.IPv4 ? 0 : 1))
+        await Parallel.ForEachAsync(devices.Values,
+            new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = ct }, async (addresses, token) =>
             {
-                try
+                var failures = new HashSet<Uri>();
+                foreach (var location in addresses.Keys
+                    .OrderBy(l => l.HostNameType == UriHostNameType.IPv4 ? 0 : 1))
                 {
-                    var connected = await ConnectAsync(location, ct).ConfigureAwait(false);
-                    connected.Addresses = [.. device.Select(a => (a.Location, a.Interface.InterfaceIndex))];
-                    found.Add(connected);
-                    break;
+                    try
+                    {
+                        var device = await ConnectAsync(location, token).ConfigureAwait(false);
+                        device.Addresses = [.. addresses.Where(x => !failures.Contains(x.Key))
+                            .Select(x => (x.Key, x.Value))];
+                        lock (found) found.Add(device);
+                        return;
+                    }
+                    catch (Exception e) when (e is HttpRequestException or TimeoutException or UpnpParseException)
+                    {
+                        failures.Add(location);
+                        if (failed is not null)
+                            lock (found) failed(location, e);
+                    }
                 }
-                catch (Exception e) when (e is HttpRequestException or TimeoutException or UpnpParseException)
-                {
-                    failed?.Invoke(location, e);
-                }
-            }
-        }
+            }).ConfigureAwait(false);
         return [.. found.OrderBy(d => d.Description.Device.FriendlyName, StringComparer.OrdinalIgnoreCase)];
     }
 

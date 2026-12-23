@@ -125,6 +125,52 @@ public sealed class WatchTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_failed_address_is_never_chosen()
+    {
+        using var stub = new StubDevice { Reply = (_, _) => (200, StubDevice.Description()) };
+        var other = new LocalEndpointInfo(IPAddress.Parse("10.0.0.2"), 24, 2, "virtual");
+        SsdpMessage Answer(string udn, Uri location, LocalEndpointInfo via) => new(new(new(udn), null), "x",
+            location, null, null, null, new(IPAddress.Loopback, 1900), via);
+        using var point = new ControlPoint();
+
+        _discovery.Found.Add(Answer("uuid:server", new("http://127.0.0.1:1/d.xml"), Lan));
+        _discovery.Found.Add(Answer("uuid:server", stub.Location, other));
+        var server = Assert.Single(await point.FindAsync(_discovery, "x", null, Ct));
+        _discovery.Found.Clear();
+        _discovery.Found.Add(Answer("uuid:renderer", stub.Location, Lan));
+        var renderer = Assert.Single(await point.FindAsync(_discovery, "x", null, Ct));
+
+        Assert.Equal(stub.Location, server.LocationNear(renderer));
+    }
+
+    [Fact]
+    public async Task Search_floods_are_bounded()
+    {
+        for (var i = 0; i < 200; i++)
+            _discovery.Found.Add(new(new(new($"uuid:{i}"), null), "x", new($"http://127.0.0.1:1/{i}"), null, null,
+                null, new(IPAddress.Loopback, 1900), Lan));
+        using var point = new ControlPoint(new() { Timeout = TimeSpan.FromMilliseconds(200) });
+        var failed = 0;
+        Assert.Empty(await point.FindAsync(_discovery, "x", (_, _) => Interlocked.Increment(ref failed), Ct)
+            .WaitAsync(TimeSpan.FromSeconds(10), Ct));
+        Assert.Equal(64, failed);
+    }
+
+    [Fact]
+    public async Task Two_networks_do_not_flip_the_address()
+    {
+        var other = new LocalEndpointInfo(IPAddress.Parse("172.20.0.2"), 24, 2, "virtual");
+        Notify(SsdpNotificationKind.Alive, "uuid:a");
+        await Next();
+        _discovery.Notifications.Writer.TryWrite(new(SsdpNotificationKind.Alive,
+            new(new("uuid:a"), "upnp:rootdevice"), "upnp:rootdevice", new("http://172.20.0.9:1/d.xml"),
+            TimeSpan.FromMinutes(30), 1, new(IPAddress.Parse("172.20.0.9"), 1900), other));
+        Notify(SsdpNotificationKind.Alive, "uuid:a");
+        Notify(SsdpNotificationKind.Alive, "uuid:b");
+        Assert.Equal((DeviceEventKind.Found, "uuid:b"), await Next());
+    }
+
+    [Fact]
     public async Task Silent_device_expires()
     {
         Notify(SsdpNotificationKind.Alive, "uuid:a", maxAge: 0.3);

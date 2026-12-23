@@ -36,7 +36,7 @@ public sealed class ClientTests : IDisposable
         return (await _point.ConnectAsync(_device.Location, Ct)).Service(type)!;
     }
 
-    private static string Items(int count) => DidlLiteSerializer.Write(Enumerable.Range(0, count)
+    private static string Items(int count, int from = 0) => DidlLiteSerializer.Write(Enumerable.Range(from, count)
         .Select(i => new DidlContainer($"{i}", "0", $"c{i}", "object.container", null, false)));
 
     [Theory]
@@ -46,11 +46,46 @@ public sealed class ClientTests : IDisposable
     {
         var calls = 0;
         var client = new ContentDirectoryClient(await Service(StubDevice.Cds, _ => ++calls < 3
-            ? [("Result", Items(perPage)), ("NumberReturned", $"{perPage}"), ("TotalMatches", $"{total}")]
+            ? [("Result", Items(perPage, calls * perPage)), ("NumberReturned", $"{perPage}"), ("TotalMatches", $"{total}")]
             : [("Result", Items(0)), ("NumberReturned", "0"), ("TotalMatches", $"{total}")]));
         Assert.Equal(2 * perPage, (await client.BrowseAllAsync("0", Ct)).Count);
         Assert.Equal(3, calls);
         Assert.Equal($"{2 * perPage}", _sent["StartingIndex"]);
+    }
+
+    [Fact]
+    public async Task A_server_ignoring_the_start_index_is_asked_twice()
+    {
+        var calls = 0;
+        var client = new ContentDirectoryClient(await Service(StubDevice.Cds, _ =>
+        {
+            calls++;
+            return [("Result", Items(3)), ("NumberReturned", "3"), ("TotalMatches", "0")];
+        }));
+        Assert.Equal(3, (await client.BrowseAllAsync("0", Ct)).Count);
+        Assert.Equal(2, calls);
+    }
+
+    [Theory]
+    [InlineData("\\\\evil\\share\\a.mp3")]
+    [InlineData("file:///etc/passwd")]
+    [InlineData("javascript:alert(1)")]
+    public async Task Only_web_urls_are_given_to_a_renderer(string url)
+    {
+        var transport = new AVTransportClient(await Service("urn:schemas-upnp-org:service:AVTransport:1", _ => []));
+        var bad = new Uri(url, UriKind.RelativeOrAbsolute);
+        var good = new Uri("http://192.168.0.2/a.mp3");
+        var audio = new ProtocolInfo("http-get", "*", "audio/mpeg", "*");
+        var item = new DidlItem("1", "0", "t", "object.item.audioItem", [new(bad, audio), new(good, audio)])
+        {
+            AlbumArtUri = bad,
+        };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => transport.SetUriAsync(bad, item, Ct));
+        await transport.SetUriAsync(good, item, Ct);
+        var sent = (DidlItem)DidlLiteSerializer.Read(_sent["CurrentURIMetaData"]).Single();
+        Assert.Equal(good, Assert.Single(sent.Resources).Uri);
+        Assert.Null(sent.AlbumArtUri);
     }
 
     [Fact]

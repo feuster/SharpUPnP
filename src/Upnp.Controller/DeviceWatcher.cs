@@ -31,9 +31,10 @@ public sealed class DeviceWatcher(ISsdpDiscovery discovery)
     private static readonly TimeSpan DefaultMaxAge = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan LongestMaxAge = TimeSpan.FromDays(1);
 
-    private sealed record Seen(Uri Location, int? BootId, long Expires);
+    private sealed record Seen(Uri Location, int Interface, int? BootId, long Expires);
 
-    private sealed record Sighting(UniqueDeviceName Udn, Uri? Location, TimeSpan? MaxAge, int? BootId);
+    private sealed record Sighting(UniqueDeviceName Udn, Uri? Location, TimeSpan? MaxAge, int? BootId,
+        int Interface);
 
     /// <summary>Reports devices until cancelled.</summary>
     public async IAsyncEnumerable<DeviceEvent> WatchAsync([EnumeratorCancellation] CancellationToken ct)
@@ -88,16 +89,17 @@ public sealed class DeviceWatcher(ISsdpDiscovery discovery)
         var expires = Environment.TickCount64 + (long)(age < LongestMaxAge ? age : LongestMaxAge).TotalMilliseconds;
         if (known is null)
         {
-            devices[sighting.Udn] = new(location, sighting.BootId, expires);
+            devices[sighting.Udn] = new(location, sighting.Interface, sighting.BootId, expires);
             return new(DeviceEventKind.Found, sighting.Udn, location);
         }
 
         // One device is announced on several addresses; only a real move or restart is news.
         var restarted = sighting.BootId is { } boot && known.BootId is { } before && boot != before;
-        var moved = known.Location != location && (known.Location.Host == location.Host
-            || (IsIPv4(known.Location) && IsIPv4(location)));
-        devices[sighting.Udn] = new(restarted || moved ? location : known.Location,
-            sighting.BootId ?? known.BootId, expires);
+        var moved = known.Location != location && known.Interface == sighting.Interface
+            && (known.Location.Host == location.Host || (IsIPv4(known.Location) && IsIPv4(location)));
+        var changed = restarted || moved;
+        devices[sighting.Udn] = new(changed ? location : known.Location,
+            changed ? sighting.Interface : known.Interface, sighting.BootId ?? known.BootId, expires);
         return restarted || moved ? new(DeviceEventKind.Updated, sighting.Udn, location) : null;
     }
 
@@ -110,7 +112,8 @@ public sealed class DeviceWatcher(ISsdpDiscovery discovery)
             await foreach (var n in discovery.ListenAsync(ct).ConfigureAwait(false))
                 if (n.NotificationType == RootDevice)
                     await writer.WriteAsync(new(n.Usn.Udn,
-                        n.Kind == SsdpNotificationKind.ByeBye ? null : n.Location, n.MaxAge, n.BootId), ct)
+                        n.Kind == SsdpNotificationKind.ByeBye ? null : n.Location, n.MaxAge, n.BootId,
+                        n.Interface.InterfaceIndex), ct)
                         .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -128,7 +131,8 @@ public sealed class DeviceWatcher(ISsdpDiscovery discovery)
         try
         {
             await foreach (var m in discovery.SearchAsync(RootDevice, 2, ct).ConfigureAwait(false))
-                await writer.WriteAsync(new(m.Usn.Udn, m.Location, m.MaxAge, m.BootId), ct).ConfigureAwait(false);
+                await writer.WriteAsync(new(m.Usn.Udn, m.Location, m.MaxAge, m.BootId,
+                    m.Interface.InterfaceIndex), ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
