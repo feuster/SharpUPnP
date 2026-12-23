@@ -22,6 +22,18 @@ internal sealed class Subscriptions(DeviceDocuments documents, TimeProvider? tim
     private readonly Lock _lock = new();
     private bool _disposed;
 
+    /// <summary>Told when a subscription comes or goes; may be called under the lock.</summary>
+    public Action? Changed { get; init; }
+
+    public IReadOnlyList<IPAddress> Sources()
+    {
+        lock (_lock)
+        {
+            Purge();
+            return [.. _active.Values.Select(s => s.Source).Distinct()];
+        }
+    }
+
     public static uint Next(uint sequence) => sequence == uint.MaxValue ? 1 : sequence + 1;
 
     public SubscriptionResult? Subscribe(SubscribeRequest request)
@@ -41,6 +53,7 @@ internal sealed class Subscriptions(DeviceDocuments documents, TimeProvider? tim
                 Expires = _time.GetUtcNow() + Duration,
             };
             _active.Add(subscription.Sid, subscription);
+            Changed?.Invoke();
             return new(subscription.Sid, Duration, () => Start(subscription));
         }
     }
@@ -135,6 +148,7 @@ internal sealed class Subscriptions(DeviceDocuments documents, TimeProvider? tim
     {
         _active.Remove(subscription.Sid);
         subscription.Cancel();
+        Changed?.Invoke();
     }
 
     // Runs once the subscriber has its SID. Returns at once: the web server waits for it.

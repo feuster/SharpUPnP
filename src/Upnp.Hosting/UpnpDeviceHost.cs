@@ -25,13 +25,26 @@ public sealed class UpnpDeviceHostOptions
 }
 
 /// <summary>Puts devices on the network.</summary>
+public interface IHostedUpnpDevice : IAsyncDisposable
+{
+    /// <summary>The description's address on every interface served now.</summary>
+    IReadOnlyList<Uri> Locations { get; }
+
+    /// <summary>The addresses of those who are subscribed to events.</summary>
+    IReadOnlyList<System.Net.IPAddress> Subscribers { get; }
+
+    /// <summary>Raised on a pool thread when the locations or subscribers change.</summary>
+    event EventHandler? Changed;
+}
+
+/// <summary>Puts devices on the network.</summary>
 public interface IUpnpDeviceHost
 {
     /// <summary>Serves and announces the device until the result is disposed.</summary>
     /// <param name="device">The root device; its tree must not change while it is hosted.</param>
     /// <param name="ct">Cancels the start.</param>
     /// <exception cref="InvalidOperationException">The fixed port already serves a device.</exception>
-    Task<IAsyncDisposable> StartAsync(IUpnpDevice device, CancellationToken ct);
+    Task<IHostedUpnpDevice> StartAsync(IUpnpDevice device, CancellationToken ct);
 }
 
 /// <inheritdoc/>
@@ -59,7 +72,7 @@ public sealed class UpnpDeviceHost : IUpnpDeviceHost
         : this(interfaces, options, logging) => _publisher = publisher;
 
     /// <inheritdoc/>
-    public async Task<IAsyncDisposable> StartAsync(IUpnpDevice device, CancellationToken ct)
+    public async Task<IHostedUpnpDevice> StartAsync(IUpnpDevice device, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var fixedPort = _options.Port != 0;

@@ -55,7 +55,7 @@ public class HostTests
     private readonly HttpClient _client = new();
     private FakePublisher _publisher = null!;
 
-    private Task<IAsyncDisposable> StartAsync(params byte[] hosts)
+    private Task<IHostedUpnpDevice> StartAsync(params byte[] hosts)
     {
         _interfaces.Set([.. hosts.Select(FakeInterfaces.Loopback)]);
         var host = new UpnpDeviceHost(_interfaces, null, null, list => _publisher = new(list));

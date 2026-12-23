@@ -67,8 +67,7 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
     private readonly Task _worker;
     private readonly Lock _lock = new();
     private CancellationTokenSource _load = new();
-    private volatile RendererState _state = new(TransportState.NoMediaPresent, null, null, null, null, 100, false,
-        false);
+    private volatile RendererState _state;
     private volatile int _generation;
     private TimeSpan? _startAt;
     // Of the start that ran last: its cancellation, and whether it was to end paused.
@@ -80,7 +79,12 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
     {
         _backend = backend;
         _timeout = commandTimeout ?? TimeSpan.FromSeconds(30);
+        _state = new(TransportState.NoMediaPresent, null, null, null, null, Math.Clamp(backend.Volume, 0, 100),
+            backend.Mute, false);
         _backend.StateChanged += OnBackend;
+        _backend.VolumeChanged += OnVolume;
+        _backend.MetadataChanged += OnMetadata;
+        _backend.PositionChanged += OnPosition;
         _worker = Task.Run(WorkAsync);
     }
 
@@ -195,6 +199,9 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
     public async ValueTask DisposeAsync()
     {
         _backend.StateChanged -= OnBackend;
+        _backend.VolumeChanged -= OnVolume;
+        _backend.MetadataChanged -= OnMetadata;
+        _backend.PositionChanged -= OnPosition;
         CancelLoad();
         _commands.Writer.TryComplete();
         await _stopped.CancelAsync().ConfigureAwait(false);
@@ -336,6 +343,39 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
             return Task.CompletedTask;
         });
     }
+
+    // The values are read when the update runs, so that an older event cannot undo a newer change.
+    private void OnVolume(object? sender, VolumeChangedEventArgs e) => Post(() =>
+        Set(_state with { Volume = Math.Clamp(_backend.Volume, 0, 100), Mute = _backend.Mute }));
+
+    private void OnPosition(object? sender, PositionChangedEventArgs e)
+    {
+        if (_backend.Duration is { } duration && duration > TimeSpan.Zero && duration != _state.Duration)
+            Learn(null);
+    }
+
+    private void OnMetadata(object? sender, MetadataChangedEventArgs e) => Learn(e.Metadata);
+
+    // What the backend finds out about the media that is loading or playing. A controller's description stays.
+    private void Learn(DidlItem? item)
+    {
+        var generation = _generation;
+        Post(() =>
+        {
+            if (generation != _generation || _state.Uri is null) return;
+            Set(_state with
+            {
+                Metadata = _state.Metadata ?? item,
+                Duration = _backend.Duration is { } duration && duration > TimeSpan.Zero ? duration : _state.Duration,
+            });
+        });
+    }
+
+    private void Post(Action update) => _commands.Writer.TryWrite(() =>
+    {
+        update();
+        return Task.CompletedTask;
+    });
 
     // A command that overtakes cancels loads ahead of it and then runs in any case: the caller's token only
     // ends the waiting.

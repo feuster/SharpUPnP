@@ -9,7 +9,7 @@ using Upnp.WebServer;
 namespace Upnp.Hosting;
 
 /// <summary>One running device: a web server per address, the announcement and the subscriptions.</summary>
-internal sealed class HostedDevice : IAsyncDisposable
+internal sealed class HostedDevice : IHostedUpnpDevice
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
 
@@ -35,7 +35,7 @@ internal sealed class HostedDevice : IAsyncDisposable
     {
         _stopped = stopped;
         _documents = new(device);
-        _subscriptions = new(_documents, logger: logging.CreateLogger<Subscriptions>());
+        _subscriptions = new(_documents, logger: logging.CreateLogger<Subscriptions>()) { Changed = OnHosting };
         _interfaces = interfaces;
         _options = options;
         _logging = logging;
@@ -62,6 +62,28 @@ internal sealed class HostedDevice : IAsyncDisposable
     }
 
     public ValueTask DisposeAsync() => new(_disposal.Value);
+
+    public IReadOnlyList<Uri> Locations => [.. _announced.Current.Select(e => Location(e.Address))];
+
+    public IReadOnlyList<IPAddress> Subscribers => _subscriptions.Sources();
+
+    public event EventHandler? Changed;
+
+    // May be called under a lock: the handlers run elsewhere.
+    private void OnHosting() => ThreadPool.QueueUserWorkItem(_ =>
+    {
+        foreach (var handler in Delegate.EnumerateInvocationList(Changed))
+        {
+            try
+            {
+                handler(this, EventArgs.Empty);
+            }
+            catch (Exception e)
+            {
+                UpnpDiagnostics.Report(e);
+            }
+        }
+    });
 
     private async Task StopAsync()
     {
@@ -175,7 +197,11 @@ internal sealed class HostedDevice : IAsyncDisposable
         }
 
         var served = wanted.Where(w => _servers.ContainsKey(w.Key)).Select(w => w.Value).ToList();
-        if (forward || !served.SequenceEqual(_announced.Current)) _announced.Set(served);
+        if (forward || !served.SequenceEqual(_announced.Current))
+        {
+            _announced.Set(served);
+            OnHosting();
+        }
         return failed;
     }
 

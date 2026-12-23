@@ -17,6 +17,12 @@ public sealed class NullPlaybackBackend : IMediaPlaybackBackend
     public NullPlaybackBackend() => _end = new(_ => Ended());
 
     /// <inheritdoc/>
+    public int Volume => _volume;
+
+    /// <inheritdoc/>
+    public bool Mute => _mute;
+
+    /// <inheritdoc/>
     public TimeSpan Position
     {
         get

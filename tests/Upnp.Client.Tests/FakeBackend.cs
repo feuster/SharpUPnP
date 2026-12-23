@@ -18,12 +18,18 @@ internal sealed class FakeBackend : IMediaPlaybackBackend
     public bool Fail { get; set; }
     public TimeSpan Position { get; set; }
     public TimeSpan? Duration { get; set; }
+    public int Volume { get; set; } = 100;
+    public bool Mute { get; set; }
     public IReadOnlyList<ProtocolInfo> SupportedProtocols { get; } = [new("http-get", "*", "audio/mpeg", "*")];
 
     public event EventHandler<PlaybackStateChangedEventArgs>? StateChanged;
-    public event EventHandler<PositionChangedEventArgs>? PositionChanged { add { } remove { } }
-    public event EventHandler<MetadataChangedEventArgs>? MetadataChanged { add { } remove { } }
-    public event EventHandler<VolumeChangedEventArgs>? VolumeChanged { add { } remove { } }
+    public event EventHandler<PositionChangedEventArgs>? PositionChanged;
+    public event EventHandler<MetadataChangedEventArgs>? MetadataChanged;
+    public event EventHandler<VolumeChangedEventArgs>? VolumeChanged;
+
+    public void RaisePosition() => PositionChanged?.Invoke(this, new(Position));
+    public void RaiseMetadata(DidlItem item) => MetadataChanged?.Invoke(this, new(item));
+    public void RaiseVolume() => VolumeChanged?.Invoke(this, new(Volume, Mute));
 
     public void Raise(PlaybackState state) => StateChanged?.Invoke(this, new(state));
 

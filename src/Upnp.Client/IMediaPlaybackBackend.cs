@@ -64,6 +64,10 @@ public interface IMediaPlaybackBackend : IAsyncDisposable
     Task SetVolumeAsync(int percent, CancellationToken ct);
     /// <summary>Turns sound off or on.</summary>
     Task SetMuteAsync(bool mute, CancellationToken ct);
+    /// <summary>Volume 0 to 100.</summary>
+    int Volume { get; }
+    /// <summary>Whether sound is off.</summary>
+    bool Mute { get; }
     /// <summary>Time played.</summary>
     TimeSpan Position { get; }
     /// <summary>Length of the media, null when unknown.</summary>

@@ -46,6 +46,14 @@ public sealed class DeviceTests : IDisposable
         await app.StartAsync(Ct);
         for (var i = 0; i < 100 && network.Ad is null; i++) await Task.Delay(50, Ct);
 
+        var renderer = app.Services.GetRequiredService<IUpnpMediaRenderer>();
+        for (var i = 0; i < 100 && renderer.Device is null; i++) await Task.Delay(50, Ct);
+        Assert.Equal("Test renderer", renderer.FriendlyName);
+        Assert.Equal(network.Ad!.Location(IPAddress.Loopback), Assert.Single(renderer.Device!.Locations));
+        Assert.Empty(renderer.Device.Subscribers);
+        var changes = 0;
+        renderer.Device.Changed += (_, _) => Interlocked.Increment(ref changes);
+
         using var point = new ControlPoint();
         var device = await point.ConnectAsync(network.Ad!.Location(IPAddress.Loopback), Ct);
         Assert.Equal("Test renderer", device.Description.Device.FriendlyName);
@@ -108,7 +116,11 @@ public sealed class DeviceTests : IDisposable
         await transport.StopAsync(Ct);
         Assert.Equal("STOPPED", await transport.GetStateAsync(Ct));
 
+        Assert.Equal(IPAddress.Loopback, Assert.Single(renderer.Device.Subscribers));
         await events.DisposeAsync();
+        Assert.Empty(renderer.Device.Subscribers);
+        for (var i = 0; i < 100 && Volatile.Read(ref changes) < 2; i++) await Task.Delay(20, Ct);
+        Assert.True(changes >= 2);
         await app.StopAsync(Ct);
     }
 }

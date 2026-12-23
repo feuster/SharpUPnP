@@ -268,6 +268,26 @@ public sealed class ControlTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task What_the_backend_says_about_volume_and_media_reaches_the_state()
+    {
+        var backend = new FakeBackend { Volume = 40, Mute = true };
+        await using var control = new MediaRendererControl(backend);
+        Assert.Equal((40, true), (control.State.Volume, control.State.Mute));
+        (backend.Volume, backend.Mute) = (55, false);
+        backend.RaiseVolume();
+        await WaitAsync(() => control.State is { Volume: 55, Mute: false });
+
+        await control.SetUriAsync(A, null, Ct);
+        await control.PlayAsync(Ct);
+        Assert.Null(control.State.Duration);
+        backend.Duration = TimeSpan.FromSeconds(70);
+        backend.RaisePosition();
+        await WaitAsync(() => control.State.Duration == TimeSpan.FromSeconds(70));
+        backend.RaiseMetadata(new("1", "0", "From the file", "object.item.audioItem", []));
+        await WaitAsync(() => control.State.Metadata?.Title == "From the file");
+    }
+
+    [Fact]
     public async Task A_new_uri_while_paused_stays_paused()
     {
         await _control.SetUriAsync(A, null, Ct);

@@ -17,6 +17,19 @@ public sealed class UpnpMediaRendererOptions
     public string? StateDirectory { get; set; }
 }
 
+/// <summary>The announced renderer, for a status display.</summary>
+public interface IUpnpMediaRenderer
+{
+    /// <summary>Name shown by controllers.</summary>
+    string FriendlyName { get; }
+
+    /// <summary>The device on the network; null before it has started.</summary>
+    IHostedUpnpDevice? Device { get; }
+
+    /// <summary>Raised when <see cref="Device"/> is there.</summary>
+    event EventHandler? Started;
+}
+
 /// <summary>Registration for dependency injection.</summary>
 public static class ServiceCollectionExtensions
 {
@@ -36,21 +49,31 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<TBackend>();
         services.TryAddSingleton<IMediaRendererControl>(provider =>
             new MediaRendererControl(provider.GetRequiredService<TBackend>()));
-        services.AddSingleton<IHostedService>(provider => new MediaRendererService(
+        services.TryAddSingleton(provider => new MediaRendererService(
             provider.GetRequiredService<IUpnpDeviceHost>(), provider.GetRequiredService<IMediaRendererControl>(),
             provider.GetRequiredService<TBackend>(), options));
+        services.TryAddSingleton<IUpnpMediaRenderer>(provider => provider.GetRequiredService<MediaRendererService>());
+        services.AddHostedService(provider => provider.GetRequiredService<MediaRendererService>());
         return services;
     }
 
     private sealed class MediaRendererService(IUpnpDeviceHost host, IMediaRendererControl control,
-        IMediaPlaybackBackend backend, UpnpMediaRendererOptions options) : BackgroundService
+        IMediaPlaybackBackend backend, UpnpMediaRendererOptions options) : BackgroundService, IUpnpMediaRenderer
     {
+        public string FriendlyName => options.FriendlyName;
+
+        public IHostedUpnpDevice? Device { get; private set; }
+
+        public event EventHandler? Started;
+
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             var udn = DeviceIdentity.LoadOrCreate("mediarenderer", options.StateDirectory);
             using var device = new MediaRendererDevice(control, backend.SupportedProtocols, udn,
                 options.FriendlyName);
             await using var running = await host.StartAsync(device, stoppingToken).ConfigureAwait(false);
+            Device = running;
+            Started?.Invoke(this, EventArgs.Empty);
             await Task.Delay(Timeout.Infinite, stoppingToken).ConfigureAwait(false);
         }
     }
