@@ -3,6 +3,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Upnp.Hosting.Tests" />
     <InternalsVisibleTo Include="Upnp.Server.Tests" />
+    <InternalsVisibleTo Include="Upnp.Controller.Tests" />
   </ItemGroup>
 
   <ItemGroup>
