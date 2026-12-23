@@ -8,6 +8,8 @@ namespace Upnp.Core;
 /// <summary>The only place that turns untrusted XML into a document, plus tolerant lookups by local name.</summary>
 internal static class XmlGuard
 {
+    private const int MaxDepth = 64;
+
     public static XDocument Load(ReadOnlyMemory<byte> xml, int maxBytes)
     {
         if (xml.Length > maxBytes) throw new UpnpParseException($"XML exceeds {maxBytes} bytes.");
@@ -25,6 +27,12 @@ internal static class XmlGuard
         var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
         try
         {
+            // Checked while reading: deep nesting overflows the stack later and costs quadratic time in XDocument.
+            using (var scan = open(settings))
+                while (scan.Read())
+                    if (scan.Depth > MaxDepth)
+                        throw new UpnpParseException($"XML nested deeper than {MaxDepth} elements.");
+
             using var reader = open(settings);
             return XDocument.Load(reader);
         }
@@ -71,6 +79,11 @@ internal static class XmlGuard
         }
         return result.ToString();
     }
+
+    /// <summary>Text content; markup a device forgot to escape is returned as XML instead of being lost.</summary>
+    public static string ValueOf(XElement element) => element.HasElements
+        ? string.Concat(element.Nodes().Select(n => n.ToString(SaveOptions.DisableFormatting)))
+        : element.Value;
 
     public static XElement? Child(this XElement parent, string name) =>
         parent.Elements().FirstOrDefault(e => e.Name.LocalName == name);

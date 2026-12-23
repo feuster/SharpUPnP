@@ -20,7 +20,7 @@ public static class GenaPropertySetSerializer
     {
         var result = new Dictionary<string, string>();
         foreach (var variable in Load(xml, MaxBytes).Root("propertyset").Children("property").Elements())
-            result[variable.Name.LocalName] = variable.Value;
+            result[variable.Name.LocalName] = ValueOf(variable);
         return result;
     }
 }

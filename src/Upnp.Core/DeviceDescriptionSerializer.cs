@@ -33,9 +33,12 @@ public static class DeviceDescriptionSerializer
             .Select(i => new IconDescription(i.Element.Text("mimetype") ?? "", ToInt(i.Element.Text("width")),
                 ToInt(i.Element.Text("height")), ToInt(i.Element.Text("depth")), i.Url!))
             .ToList();
+        // A broken vendor service must not hide the rest of the device.
         var services = List("serviceList", "service")
-            .Select(s => new ServiceReference(s.Required("serviceType"), s.Required("serviceId"),
-                RequiredUri(s, "SCPDURL"), RequiredUri(s, "controlURL"), ToUri(s.Text("eventSubURL"))))
+            .Select(s => (Type: s.Text("serviceType"), Id: s.Text("serviceId"), Scpd: ToUri(s.Text("SCPDURL")),
+                Control: ToUri(s.Text("controlURL")), Events: ToUri(s.Text("eventSubURL"))))
+            .Where(s => s is { Type: not null, Id: not null, Scpd: not null, Control: not null })
+            .Select(s => new ServiceReference(s.Type!, s.Id!, s.Scpd!, s.Control!, s.Events))
             .ToList();
         var embedded = List("deviceList", "device").Select(d => ReadDevice(d, depth + 1)).ToList();
 
@@ -50,9 +53,6 @@ public static class DeviceDescriptionSerializer
             PresentationUrl = ToUri(e.Text("presentationURL")),
         };
     }
-
-    private static Uri RequiredUri(XElement parent, string name) =>
-        ToUri(parent.Required(name)) ?? throw new UpnpParseException($"Invalid URL in <{name}>.");
 
     /// <summary>Writes a description document as UTF-8.</summary>
     public static byte[] Write(DeviceDescription description) => ToUtf8(new XDocument(
@@ -85,7 +85,7 @@ public static class DeviceDescriptionSerializer
             Optional(Ns + "SCPDURL", s.ScpdUrl.OriginalString),
             Optional(Ns + "controlURL", s.ControlUrl.OriginalString),
             // UDA requires the element even without events.
-            new XElement(Ns + "eventSubURL", s.EventSubUrl?.OriginalString ?? "")))),
+            new XElement(Ns + "eventSubURL", Clean(s.EventSubUrl?.OriginalString ?? ""))))),
         d.EmbeddedDevices.Count == 0 ? null : new XElement(Ns + "deviceList", d.EmbeddedDevices.Select(WriteDevice)),
         Optional(Ns + "presentationURL", d.PresentationUrl?.OriginalString));
 }

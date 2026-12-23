@@ -59,7 +59,7 @@ public static class SoapSerializer
         ?? throw new UpnpParseException("SOAP message has no body content.");
 
     private static List<KeyValuePair<string, string>> Arguments(XElement action) =>
-        action.Elements().Select(e => KeyValuePair.Create(e.Name.LocalName, e.Value)).ToList();
+        action.Elements().Select(e => KeyValuePair.Create(e.Name.LocalName, ValueOf(e))).ToList();
 
     private static XElement Action(string serviceType, string name,
         IReadOnlyList<KeyValuePair<string, string>> arguments)

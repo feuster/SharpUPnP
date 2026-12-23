@@ -21,7 +21,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 ## Next
 
 - [x] Commit the current state
-- [x] Phase 1: Upnp.Core ([plan](docs/superpowers/plans/2026-12-23-phase-1-upnp-core.md); 63 tests on Windows and Ubuntu)
+- [x] Phase 1: Upnp.Core ([plan](docs/superpowers/plans/2026-12-23-phase-1-upnp-core.md); 78 tests on Windows and Ubuntu)
 
 ## Later
 
@@ -40,3 +40,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] ARM64 playback: needs test hardware
 - [ ] Real Linux desktop: playback, audio, `VideoView.Content` overlay
 - [ ] Discovery between two machines (phase 2)
+- [ ] Phase 4: answer SOAP with the host's own service type, never the one from the request
+- [ ] Phase 3/6: reject `file:`, UNC and foreign-host URLs from parsed documents (ARCHITECTURE 7.1)
+- [ ] Core, minor: duration can lose 1 ms or be dropped with 10+ fraction digits; negative `res` size passes;
+      garbage numbers read as 0; foreign elements can shadow `dc:title`; strict SCPD; `Channel` capitalisation

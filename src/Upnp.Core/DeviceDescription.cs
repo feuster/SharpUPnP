@@ -9,7 +9,15 @@ public sealed record DeviceDescription(DeviceInfo Device, Uri? UrlBase = null, i
     /// <summary>Makes a URL from this description absolute.</summary>
     /// <param name="location">Where the description was fetched from.</param>
     /// <param name="url">A URL found in the description.</param>
-    public Uri Resolve(Uri location, Uri url) => new(UrlBase ?? location, url);
+    /// <exception cref="UpnpParseException">The URL cannot be resolved.</exception>
+    public Uri Resolve(Uri location, Uri url)
+    {
+        // A URLBase without http scheme cannot serve as a base.
+        var baseUrl = UrlBase is { IsAbsoluteUri: true, Scheme: "http" or "https" } ? UrlBase : location;
+        return Uri.TryCreate(baseUrl, url, out var result)
+            ? result
+            : throw new UpnpParseException($"Invalid URL '{url.OriginalString}'.");
+    }
 }
 
 /// <summary>One device of a description, including its embedded devices.</summary>
