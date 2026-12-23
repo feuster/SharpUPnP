@@ -82,7 +82,8 @@ internal static class XmlGuard
 
     /// <summary>Text content; markup a device forgot to escape is returned as XML instead of being lost.</summary>
     public static string ValueOf(XElement element) => element.HasElements
-        ? string.Concat(element.Nodes().Select(n => n.ToString(SaveOptions.DisableFormatting)))
+        // From a copy without ancestors: each node would otherwise collect all their namespaces again.
+        ? string.Concat(new XElement("v", element.Nodes()).Nodes().Select(n => n.ToString(SaveOptions.DisableFormatting)))
         : element.Value;
 
     public static XElement? Child(this XElement parent, string name) =>

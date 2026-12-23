@@ -26,7 +26,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 ## Later
 
 - [x] Phase 2: Upnp.Ssdp ([plan](docs/superpowers/plans/2026-12-23-phase-2-upnp-ssdp.md), 159 tests)
-- [x] Phase 3: Upnp.WebServer ([plan](docs/superpowers/plans/2026-12-23-phase-3-upnp-webserver.md), 233 tests)
+- [x] Phase 3: Upnp.WebServer ([plan](docs/superpowers/plans/2026-12-23-phase-3-upnp-webserver.md), 238 tests)
 - [ ] Phase 4: Upnp.Hosting
 - [ ] Phase 5: Upnp.Server and MediaServer app
 - [ ] Phase 6: Upnp.Controller and Controller app
@@ -43,6 +43,12 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] SSDP minor: a second network change during `ssdp:update` can leave `BOOTID` behind; a unique local /128
       address accepts nothing; unicast search to a second address of one subnet is dropped; reply limit can be
       reset by 256 spoofed sources; 100 ms pause after receive errors; socket errors are not logged, only recorded
+- [ ] Web server, minor: unlimited callback URLs per subscription (phase 4 should try only the first few); a
+      resource stream is not disposed if reading its length throws; a non-ASCII `Server` option gives 500 on every
+      request; a failed bind needs a new instance; transfers and handlers can outlive `DisposeAsync` briefly; an IPv6
+      host with many addresses evades the limit per source
+- [ ] Phase 4: take the zone of a link-local callback from `SubscribeRequest.RemoteAddress`; `BaseAddresses` is set
+      just after the server starts accepting; check the service name in control and event URLs
 - [ ] Searches for a lower device or service version than announced are not answered (only `:1` so far)
 - [ ] Phase 6: page `Browse` by `NumberReturned`, not by parsed object count (broken objects are skipped)
 - [ ] Phase 4: answer SOAP with the host's own service type, never the one from the request

@@ -120,7 +120,7 @@ public class ServerTests
     }
 
     [Fact]
-    public async Task Source_outside_the_subnets_is_403()
+    public async Task Source_outside_the_subnets_is_dropped()
     {
         await using var server = await Web.Start(new(IPAddress.Loopback, 32));
         using var route = server.Map(Routes);
@@ -136,9 +136,74 @@ public class ServerTests
         };
         using var client = new HttpClient(handler) { BaseAddress = server.BaseAddresses[0] };
 
-        var response = await client.GetAsync("/dev/description.xml", Web.Ct);
+        // Dropped when it connects, so it cannot take up one of the connections.
+        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetAsync("/dev/description.xml", Web.Ct));
+    }
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    [Fact]
+    public async Task One_source_cannot_use_up_the_connections()
+    {
+        await using var server = await Web.Start();
+        using var route = server.Map(Routes);
+        var port = server.BaseAddresses[0].Port;
+        var idle = new List<TcpClient>();
+        try
+        {
+            for (var i = 0; i < 32; i++)
+            {
+                idle.Add(new TcpClient());
+                await idle[^1].ConnectAsync(IPAddress.Loopback, port, Web.Ct);
+            }
+            await Task.Delay(200, Web.Ct);
+            using var client = Web.Client(server);
+
+            await Assert.ThrowsAsync<HttpRequestException>(() => client.GetAsync("/dev/description.xml", Web.Ct));
+
+            foreach (var tcp in idle) tcp.Dispose();
+            await Task.Delay(200, Web.Ct);
+            using var again = Web.Client(server);
+            Assert.Equal(HttpStatusCode.OK, (await again.GetAsync("/dev/description.xml", Web.Ct)).StatusCode);
+        }
+        finally
+        {
+            foreach (var tcp in idle) tcp.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task Start_after_dispose_is_refused()
+    {
+        var server = new UpnpWebServer(new(Web.Server));
+        await server.DisposeAsync();
+
+        await Assert.ThrowsAsync<ObjectDisposedException>(() =>
+            server.StartAsync([new(IPAddress.Loopback, 8)], Web.Ct));
+    }
+
+    [Fact]
+    public async Task Dispose_during_start_leaves_nothing_listening()
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            var server = new UpnpWebServer(new(Web.Server));
+            var start = Task.Run(() => server.StartAsync([new(IPAddress.Loopback, 8)], Web.Ct), Web.Ct);
+            if (i % 2 == 0) await Task.Yield();
+            await server.DisposeAsync();
+            try
+            {
+                await start;
+            }
+            catch (ObjectDisposedException)
+            {
+                continue;
+            }
+            foreach (var address in server.BaseAddresses)
+            {
+                using var tcp = new TcpClient();
+                await Assert.ThrowsAnyAsync<SocketException>(async () =>
+                    await tcp.ConnectAsync(IPAddress.Loopback, address.Port, Web.Ct));
+            }
+        }
     }
 
     [Theory]

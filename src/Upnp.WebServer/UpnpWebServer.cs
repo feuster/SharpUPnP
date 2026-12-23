@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -43,13 +44,17 @@ public sealed class UpnpWebServer : IUpnpWebServer
 {
     private const int MaxConnections = 200;
     private const int MaxBodyBytes = 256 * 1024;
+    private const int MaxConnectionsPerSource = 32;
 
     private readonly UpnpWebServerOptions _options;
     private readonly ILogger _logger;
     private readonly ConcurrentDictionary<string, UpnpRoutes> _routes = new(StringComparer.Ordinal);
     private IReadOnlyList<LocalSubnet> _subnets = [];
+    private readonly Dictionary<IPAddress, int> _sources = [];
+    private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private WebApplication? _app;
-    private int _started;
+    private bool _started;
+    private volatile bool _disposed;
 
     /// <summary>Creates a server that is not yet listening.</summary>
     public UpnpWebServer(UpnpWebServerOptions options, ILogger<UpnpWebServer>? logger = null)
@@ -68,9 +73,22 @@ public sealed class UpnpWebServer : IUpnpWebServer
             || !addresses.All(a => IPAddress.IsLoopback(a.Address) || LocalSubnet.IsLocalNetwork(a.Address)))
             throw new ArgumentException("Only private, link-local or loopback addresses are served.",
                 nameof(addresses));
-        if (Interlocked.Exchange(ref _started, 1) != 0)
-            throw new InvalidOperationException("The server was already started.");
+        await _lifecycle.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_started) throw new InvalidOperationException("The server was already started.");
+            _started = true;
+            await ListenAsync(addresses, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
+    }
 
+    private async Task ListenAsync(IReadOnlyList<LocalSubnet> addresses, CancellationToken ct)
+    {
         _subnets = [.. addresses];
         var listening = new List<ListenOptions>();
 
@@ -87,11 +105,12 @@ public sealed class UpnpWebServer : IUpnpWebServer
                 {
                     listen.Protocols = HttpProtocols.Http1;
                     listening.Add(listen);
+                    listen.Use(next => connection => AdmitAsync(connection, next));
                 });
             }
         });
         builder.Services.AddSingleton<IHostLifetime, NoLifetime>();
-        builder.Services.Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(2));
+        builder.Services.Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(1));
 
         _app = builder.Build();
         _app.Use((HttpContext context, RequestDelegate _) => HandleAsync(context));
@@ -124,18 +143,61 @@ public sealed class UpnpWebServer : IUpnpWebServer
     /// <inheritdoc/>
     public async ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref _app, null) is not { } app) return;
-        // Open transfers are cut after the shutdown timeout.
-        await app.StopAsync().ConfigureAwait(false);
-        await app.DisposeAsync().ConfigureAwait(false);
+        _disposed = true;
+        // Waits for a running start: Kestrel crashes the process when it is disposed while starting.
+        await _lifecycle.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (_app is not { } app) return;
+            _app = null;
+            try
+            {
+                // Open transfers are cut after the shutdown timeout.
+                await app.StopAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                await app.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
+    }
+
+    // Runs when a connection opens, so a refused one costs nothing afterwards. A paused player keeps its
+    // connection for as long as it likes, hence the limit per source.
+    private async Task AdmitAsync(ConnectionContext connection, ConnectionDelegate next)
+    {
+        if (connection.RemoteEndPoint is not IPEndPoint { Address: var source }
+            || !_subnets.Any(s => s.Contains(source)))
+            return;
+
+        lock (_sources)
+        {
+            var open = _sources.GetValueOrDefault(source);
+            if (open >= MaxConnectionsPerSource) return;
+            _sources[source] = open + 1;
+        }
+        try
+        {
+            await next(connection).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (_sources)
+            {
+                if (--_sources[source] == 0) _sources.Remove(source);
+            }
+        }
     }
 
     private async Task HandleAsync(HttpContext context)
     {
         context.Response.Headers.Server = _options.Server;
         var connection = context.Connection;
-        if (connection is not { RemoteIpAddress: { } remote, LocalIpAddress: { } local }
-            || !_subnets.Any(s => s.Contains(remote))
+        if (connection.LocalIpAddress is not { } local
             || !RequestGuard.IsOwnHost(context.Request.Headers.Host.ToString(), local, connection.LocalPort))
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;

@@ -99,6 +99,15 @@ public class SoapTests
     }
 
     [Fact]
+    public async Task Missing_soapaction_is_refused_before_the_body_is_read()
+    {
+        var (response, body) = await Send(new Actions(), Call("<nonsense"u8.ToArray(), soapAction: null));
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Contains(">401<", body);
+    }
+
+    [Fact]
     public async Task Unquoted_soapaction_is_accepted()
     {
         var (response, _) = await Send(new Actions(), Call(soapAction: $"{Type}#GetId"));

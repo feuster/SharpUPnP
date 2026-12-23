@@ -160,7 +160,7 @@ public class MediaTests
         var watch = Stopwatch.StartNew();
         await server.DisposeAsync();
 
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(3.5), watch.Elapsed.ToString());
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1.8), watch.Elapsed.ToString());
     }
 
     private sealed class Rate : IHttpMinResponseDataRateFeature

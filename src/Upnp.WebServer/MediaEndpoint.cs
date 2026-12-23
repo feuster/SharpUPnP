@@ -13,7 +13,8 @@ public sealed record MediaResource(Stream Content, string MimeType, DateTimeOffs
 public interface IMediaResourceProvider
 {
     /// <summary>Opens a resource, or returns null when there is none with this id.</summary>
-    /// <param name="resourceId">The rest of the URL, as received: look it up, never use it as a path.</param>
+    /// <param name="resourceId">The rest of the URL, percent-decoded except for %2F, so it can contain slashes,
+    /// backslashes and dots. Look it up, never use it as a path; hand out ids that need no encoding.</param>
     /// <param name="ct">The client left.</param>
     ValueTask<MediaResource?> GetAsync(string resourceId, CancellationToken ct);
 }

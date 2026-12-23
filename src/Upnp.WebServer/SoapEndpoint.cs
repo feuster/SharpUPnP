@@ -23,6 +23,14 @@ internal static class SoapEndpoint
         ILogger logger)
     {
         if (!RequestGuard.Allow(context, HttpMethods.Post)) return;
+        // A browser cannot send this header to another origin without asking first, so without it nothing is read.
+        var soapAction = context.Request.Headers["SOAPACTION"].ToString().Trim().Trim('"');
+        if (soapAction.Length == 0)
+        {
+            context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            await ReplyAsync(context, SoapSerializer.WriteFault(InvalidAction)).ConfigureAwait(false);
+            return;
+        }
         var body = await RequestGuard.ReadBodyAsync(context, MaxBytes).ConfigureAwait(false);
 
         SoapRequest request;
@@ -39,10 +47,7 @@ internal static class SoapEndpoint
         byte[] reply;
         try
         {
-            // A browser cannot send this header to another origin without asking first, so it must be there.
-            var soapAction = context.Request.Headers["SOAPACTION"].ToString().Trim().Trim('"');
-            if (soapAction != $"{request.ServiceType}#{request.ActionName}")
-                throw new UpnpException(UpnpErrorCode.InvalidAction, "Invalid Action");
+            if (soapAction != $"{request.ServiceType}#{request.ActionName}") throw InvalidAction;
 
             var result = await handler.HandleAsync(service, request, context.RequestAborted).ConfigureAwait(false);
             reply = SoapSerializer.WriteResponse(result);
@@ -60,6 +65,13 @@ internal static class SoapEndpoint
             reply = SoapSerializer.WriteFault(new(UpnpErrorCode.ActionFailed, "Action Failed"));
         }
 
+        await ReplyAsync(context, reply).ConfigureAwait(false);
+    }
+
+    private static UpnpException InvalidAction => new(UpnpErrorCode.InvalidAction, "Invalid Action");
+
+    private static async Task ReplyAsync(HttpContext context, byte[] reply)
+    {
         context.Response.ContentType = "text/xml; charset=\"utf-8\"";
         context.Response.ContentLength = reply.Length;
         context.Response.Headers["EXT"] = "";
