@@ -92,6 +92,21 @@ public class DidlTests
         Assert.Equal("A & <B>", DidlLiteSerializer.Read(result)[0].Title);
     }
 
+    [Theory]
+    [InlineData("<item parentID='0'><title>t</title><class>c</class></item>")]
+    [InlineData("<item id='2'><title>t</title><class>c</class></item>")]
+    [InlineData("<item id='2' parentID='0'><class>c</class></item>")]
+    [InlineData("<container id='2' parentID='0'><title>t</title></container>")]
+    public void Broken_object_is_skipped_and_the_rest_is_kept(string broken)
+    {
+        const string good = "<item id='1' parentID='0'><title>a</title><class>c</class></item>";
+        const string other = "<item id='3' parentID='0'><title>b</title><class>c</class></item>";
+
+        var objects = DidlLiteSerializer.Read($"<DIDL-Lite>{good}{broken}{other}</DIDL-Lite>");
+
+        Assert.Equal(["1", "3"], objects.Select(o => o.Id));
+    }
+
     [Fact]
     public void Bad_res_is_skipped()
     {

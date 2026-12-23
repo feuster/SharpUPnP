@@ -12,13 +12,28 @@ public static class DidlLiteSerializer
     private static readonly XNamespace Dc = "http://purl.org/dc/elements/1.1/";
     private static readonly XNamespace Upnp = "urn:schemas-upnp-org:metadata-1-0/upnp/";
 
-    /// <summary>Parses a DIDL-Lite document.</summary>
+    /// <summary>Parses a DIDL-Lite document. Objects that lack a required field are left out, so the result
+    /// can be shorter than the NumberReturned of a Browse response.</summary>
     /// <exception cref="UpnpParseException">The document is not usable.</exception>
     public static IReadOnlyList<DidlObject> Read(string xml) =>
         Load(xml, MaxChars).Root("DIDL-Lite").Elements()
             .Where(e => e.Name.LocalName is "item" or "container")
-            .Select(ReadObject)
+            .Select(TryReadObject)
+            .OfType<DidlObject>()
             .ToList();
+
+    /// <summary>One broken object must not make a whole folder unreadable.</summary>
+    private static DidlObject? TryReadObject(XElement e)
+    {
+        try
+        {
+            return ReadObject(e);
+        }
+        catch (UpnpParseException)
+        {
+            return null;
+        }
+    }
 
     private static DidlObject ReadObject(XElement e)
     {

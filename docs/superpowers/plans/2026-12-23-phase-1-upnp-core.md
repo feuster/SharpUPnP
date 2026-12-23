@@ -179,7 +179,7 @@ public static class DidlLiteSerializer
 { static string Write(IEnumerable<DidlObject> objects); static IReadOnlyList<DidlObject> Read(string xml); }
 ```
 
-Required on read: `id`, `parentID`, `dc:title`, `upnp:class`. A `res` with an unreadable URI or `protocolInfo` is skipped, the object is kept. Written objects carry `restricted="1"`.
+Required on read: `id`, `parentID`, `dc:title`, `upnp:class`; an object without them is skipped. A `res` with an unreadable URI or `protocolInfo` is skipped, the object is kept. Written objects carry `restricted="1"`.
 
 - [ ] **Step 1:** Failing tests:
   - `Reads_sample_browse_result` (through `SoapSerializer.ReadResponse`, then `Result`).
