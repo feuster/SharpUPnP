@@ -151,7 +151,8 @@ internal sealed class HostedDevice : IAsyncDisposable
             {
                 server.Map(new(_documents.BasePath, _documents,
                     new ActionDispatcher(_documents, () => new Uri(server.BaseAddresses[0], _documents.BasePath + "/")),
-                    _subscriptions));
+                    _subscriptions, null, (_documents.Root as IUpnpMediaSource)?.Media,
+                    (_documents.Root as IUpnpMediaSource)?.Art));
                 await server.StartAsync([new(endpoint.Address, endpoint.PrefixLength)], ct).ConfigureAwait(false);
                 _locations[address] = new Uri(server.BaseAddresses[0], $"{_documents.BasePath}/description.xml");
                 _servers[address] = (server, endpoint);

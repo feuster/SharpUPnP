@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Upnp.Core;
 using Upnp.Ssdp;
+using Upnp.WebServer;
 using Xunit;
 
 namespace Upnp.Hosting.Tests;
@@ -267,5 +268,39 @@ public class HostTests
         services.AddUpnpDeviceHost(o => o.Port = 0);
         await using var provider = services.BuildServiceProvider();
         Assert.IsType<UpnpDeviceHost>(provider.GetRequiredService<IUpnpDeviceHost>());
+    }
+}
+
+public class MediaHostTests
+{
+    private sealed class Source : IUpnpMediaSource, IMediaResourceProvider
+    {
+        public UniqueDeviceName Udn => new("uuid:media");
+        public string DeviceType => "urn:schemas-upnp-org:device:MediaServer:1";
+        public string FriendlyName => "m";
+        public string Manufacturer => "m";
+        public string ModelName => "m";
+        public IReadOnlyList<IUpnpService> Services => [];
+        public IReadOnlyList<IUpnpDevice> EmbeddedDevices => [];
+        public IMediaResourceProvider? Media => this;
+        public IMediaResourceProvider? Art => this;
+
+        public ValueTask<MediaResource?> GetAsync(string resourceId, CancellationToken ct) =>
+            ValueTask.FromResult<MediaResource?>(new(new MemoryStream(Encoding.ASCII.GetBytes(resourceId)), "audio/mpeg"));
+    }
+
+    [Fact]
+    public async Task Host_serves_media_and_art_of_the_device()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var interfaces = new FakeInterfaces();
+        interfaces.Set(FakeInterfaces.Loopback(1));
+        FakePublisher publisher = null!;
+        var host = new UpnpDeviceHost(interfaces, null, null, list => publisher = new(list));
+        await using var running = await host.StartAsync(new Source(), ct);
+        using var client = new HttpClient();
+
+        Assert.Equal("one", await client.GetStringAsync(new Uri(publisher.Location(1), "media/one"), ct));
+        Assert.Equal("two", await client.GetStringAsync(new Uri(publisher.Location(1), "art/two"), ct));
     }
 }
