@@ -35,6 +35,13 @@ internal sealed class FakeLibrary : IContentLibrary
         return ValueTask.FromResult(new BrowseResult([.. all.Skip(start).Take(count)], all.Count));
     }
 
+    public ValueTask<BrowseResult> SearchAsync(string containerId, SearchCriteria criteria, int start, int count,
+        IReadOnlyList<SortField> sort, CancellationToken ct)
+    {
+        List<DidlObject> found = [.. Songs.Where(criteria.Matches)];
+        return ValueTask.FromResult(new BrowseResult([.. found.Skip(start).Take(count)], found.Count));
+    }
+
     public ValueTask<MediaResource?> OpenMediaAsync(string resourceId, CancellationToken ct) =>
         ValueTask.FromResult(resourceId == "r0"
             ? new MediaResource(new MemoryStream(Encoding.ASCII.GetBytes("0123456789")), "audio/mpeg")

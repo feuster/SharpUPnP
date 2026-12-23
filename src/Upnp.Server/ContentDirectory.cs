@@ -42,6 +42,14 @@ internal sealed class ContentDirectory : IUpnpService
                 Out("Result", "A_ARG_TYPE_Result"), Out("NumberReturned", "A_ARG_TYPE_Count"),
                 Out("TotalMatches", "A_ARG_TYPE_Count"), Out("UpdateID", "A_ARG_TYPE_UpdateID"),
             ]),
+            new("Search",
+            [
+                In("ContainerID", "A_ARG_TYPE_ObjectID"), In("SearchCriteria", "A_ARG_TYPE_SearchCriteria"),
+                In("Filter", "A_ARG_TYPE_Filter"), In("StartingIndex", "A_ARG_TYPE_Index"),
+                In("RequestedCount", "A_ARG_TYPE_Count"), In("SortCriteria", "A_ARG_TYPE_SortCriteria"),
+                Out("Result", "A_ARG_TYPE_Result"), Out("NumberReturned", "A_ARG_TYPE_Count"),
+                Out("TotalMatches", "A_ARG_TYPE_Count"), Out("UpdateID", "A_ARG_TYPE_UpdateID"),
+            ]),
         ],
         [
             Variable("SearchCapabilities", "string"), Variable("SortCapabilities", "string"),
@@ -51,6 +59,7 @@ internal sealed class ContentDirectory : IUpnpService
             Variable("A_ARG_TYPE_Filter", "string"), Variable("A_ARG_TYPE_SortCriteria", "string"),
             Variable("A_ARG_TYPE_Index", "ui4"), Variable("A_ARG_TYPE_Count", "ui4"),
             Variable("A_ARG_TYPE_UpdateID", "ui4"),
+            Variable("A_ARG_TYPE_SearchCriteria", "string"),
         ]);
 
     public IReadOnlyDictionary<string, string> GetEventedState() =>
@@ -62,8 +71,9 @@ internal sealed class ContentDirectory : IUpnpService
         IReadOnlyList<KeyValuePair<string, string>> result = request.ActionName switch
         {
             "Browse" => await BrowseAsync(arguments, baseUrl, ct).ConfigureAwait(false),
+            "Search" => await SearchAsync(arguments, baseUrl, ct).ConfigureAwait(false),
             "GetSortCapabilities" => [new("SortCaps", SortCapabilities)],
-            "GetSearchCapabilities" => [new("SearchCaps", "")],
+            "GetSearchCapabilities" => [new("SearchCaps", SearchCriteria.Capabilities)],
             "GetSystemUpdateID" => [new("Id", Number(_library.SystemUpdateId))],
             _ => throw new UpnpException(UpnpErrorCode.InvalidAction, "Invalid Action"),
         };
@@ -80,10 +90,7 @@ internal sealed class ContentDirectory : IUpnpService
             "BrowseDirectChildren" => false,
             _ => throw InvalidArgs(),
         };
-        var start = Index(arguments["StartingIndex"]);
-        var count = Index(arguments["RequestedCount"]);
-        count = count == 0 ? MaxPage : Math.Min(count, MaxPage);
-        var sort = Sort(arguments["SortCriteria"]);
+        var (start, count, sort) = Paging(arguments);
 
         var target = await _library.GetAsync(id, ct).ConfigureAwait(false)
             ?? throw new UpnpException(UpnpErrorCode.NoSuchObject, "No such object");
@@ -94,6 +101,25 @@ internal sealed class ContentDirectory : IUpnpService
         else throw new UpnpException(new(710), "No such container");
 
         return Reply(page, arguments["Filter"], baseUrl);
+    }
+
+    private async Task<IReadOnlyList<KeyValuePair<string, string>>> SearchAsync(
+        Dictionary<string, string> arguments, Uri baseUrl, CancellationToken ct)
+    {
+        var id = arguments["ContainerID"];
+        var criteria = SearchCriteria.Parse(arguments["SearchCriteria"]);
+        var (start, count, sort) = Paging(arguments);
+        if (await _library.GetAsync(id, ct).ConfigureAwait(false) is not DidlContainer)
+            throw new UpnpException(new(710), "No such container");
+        var page = await _library.SearchAsync(id, criteria, start, count, sort, ct).ConfigureAwait(false);
+        return Reply(page, arguments["Filter"], baseUrl);
+    }
+
+    private static (int Start, int Count, List<SortField> Sort) Paging(Dictionary<string, string> arguments)
+    {
+        var count = Index(arguments["RequestedCount"]);
+        return (Index(arguments["StartingIndex"]), count == 0 ? MaxPage : Math.Min(count, MaxPage),
+            Sort(arguments["SortCriteria"]));
     }
 
     private IReadOnlyList<KeyValuePair<string, string>> Reply(BrowseResult page, string filter, Uri baseUrl)

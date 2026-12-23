@@ -117,6 +117,22 @@ public class ServiceTests
     }
 
     [Fact]
+    public async Task Search_returns_matches_below_the_container()
+    {
+        Task<Dictionary<string, string>> Search(string id, string criteria) =>
+            Call(0, "Search", ("ContainerID", id), ("SearchCriteria", criteria), ("Filter", "*"),
+                ("StartingIndex", "0"), ("RequestedCount", "0"), ("SortCriteria", ""));
+
+        var found = await Search("m", "dc:title = \"a\"");
+        Assert.Equal(("1", "1"), (found["NumberReturned"], found["TotalMatches"]));
+        var item = Assert.IsType<DidlItem>(Assert.Single(DidlLiteSerializer.Read(found["Result"])));
+        Assert.StartsWith("http://192.168.0.5:1234/dev/media/", item.Resources[0].Uri.AbsoluteUri);
+        Assert.Equal(710, await Error(() => Search("s0", "*")));
+        Assert.Equal(710, await Error(() => Search("nope", "*")));
+        Assert.Contains("upnp:class", (await Call(0, "GetSearchCapabilities"))["SearchCaps"]);
+    }
+
+    [Fact]
     public async Task Connection_manager_answers()
     {
         var protocols = await Call(1, "GetProtocolInfo");

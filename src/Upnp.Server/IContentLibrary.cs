@@ -30,6 +30,10 @@ public interface IContentLibrary
     ValueTask<BrowseResult> GetChildrenAsync(string containerId, int start, int count, IReadOnlyList<SortField> sort,
         CancellationToken ct);
 
+    /// <summary>The objects anywhere below a container that match.</summary>
+    ValueTask<BrowseResult> SearchAsync(string containerId, SearchCriteria criteria, int start, int count,
+        IReadOnlyList<SortField> sort, CancellationToken ct);
+
     /// <summary>Opens the content behind "media/{id}", or returns null.</summary>
     ValueTask<MediaResource?> OpenMediaAsync(string resourceId, CancellationToken ct);
 
