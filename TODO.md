@@ -26,7 +26,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 ## Later
 
 - [x] Phase 2: Upnp.Ssdp ([plan](docs/superpowers/plans/2026-12-23-phase-2-upnp-ssdp.md), 159 tests)
-- [ ] Phase 3: Upnp.WebServer
+- [ ] Phase 3: Upnp.WebServer ([plan](docs/superpowers/plans/2026-12-23-phase-3-upnp-webserver.md), awaiting approval)
 - [ ] Phase 4: Upnp.Hosting
 - [ ] Phase 5: Upnp.Server and MediaServer app
 - [ ] Phase 6: Upnp.Controller and Controller app
@@ -46,6 +46,6 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] Searches for a lower device or service version than announced are not answered (only `:1` so far)
 - [ ] Phase 6: page `Browse` by `NumberReturned`, not by parsed object count (broken objects are skipped)
 - [ ] Phase 4: answer SOAP with the host's own service type, never the one from the request
-- [ ] Phase 3/6: reject `file:`, UNC and foreign-host URLs from parsed documents (ARCHITECTURE 7.1)
+- [ ] Phase 6/7: reject `file:`, UNC and foreign-host URLs from parsed documents (ARCHITECTURE 7.1)
 - [ ] Core, minor: duration can lose 1 ms or be dropped with 10+ fraction digits; negative `res` size passes;
       garbage numbers read as 0; foreign elements can shadow `dc:title`; strict SCPD; `Channel` capitalisation
