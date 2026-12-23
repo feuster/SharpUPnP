@@ -10,6 +10,7 @@ public class HostileInputTests
     private static readonly Dictionary<string, Action> Parsers = new()
     {
         ["description"] = () => DeviceDescriptionSerializer.Read(Samples.Utf8(Dtd)),
+        ["scpd"] = () => ScpdSerializer.Read(Samples.Utf8(Dtd)),
     };
 
     public static TheoryData<string> ParserNames => [.. Parsers.Keys];
