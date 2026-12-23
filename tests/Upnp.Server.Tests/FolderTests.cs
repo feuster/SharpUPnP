@@ -1,0 +1,272 @@
+using System.Diagnostics;
+using Upnp.Core;
+using Xunit;
+
+namespace Upnp.Server.Tests;
+
+/// <summary>A temporary media folder with generated files.</summary>
+internal sealed class MediaFolder : IDisposable
+{
+    private readonly string _temp = Directory.CreateTempSubdirectory("media").FullName;
+
+    public MediaFolder() => Directory.CreateDirectory(Root);
+
+    public string Root => Path.Combine(_temp, "root");
+    public string Outside => Path.Combine(_temp, "outside");
+
+    public string File(string relative, byte[] content)
+    {
+        var path = Path.Combine(Root, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        System.IO.File.WriteAllBytes(path, content);
+        return path;
+    }
+
+    /// <summary>One second of silence.</summary>
+    public static byte[] Wav()
+    {
+        var bytes = new MemoryStream();
+        using var writer = new BinaryWriter(bytes);
+        writer.Write("RIFF"u8);
+        writer.Write(36 + 8000);
+        writer.Write("WAVEfmt "u8);
+        writer.Write(16);
+        writer.Write((short)1);
+        writer.Write((short)1);
+        writer.Write(8000);
+        writer.Write(8000);
+        writer.Write((short)1);
+        writer.Write((short)8);
+        writer.Write("data"u8);
+        writer.Write(8000);
+        writer.Write(new byte[8000]);
+        return bytes.ToArray();
+    }
+
+    public static byte[] Png() => Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+
+    public void Song(string relative, string title, string artist, string album, int number)
+    {
+        var track = new ATL.Track(File(relative, Wav()))
+        {
+            Title = title, Artist = artist, Album = album, TrackNumber = number,
+        };
+        Assert.True(track.Save());
+    }
+
+    public FolderLibrary Library() => new(new() { Folders = { Root } });
+
+    public void Dispose()
+    {
+        // A junction has to go first, on its own.
+        foreach (var link in new DirectoryInfo(Root).GetDirectories().Where(d => d.LinkTarget is not null))
+            link.Delete();
+        Directory.Delete(_temp, true);
+    }
+}
+
+public sealed class FolderTests : IDisposable
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private readonly MediaFolder _folder = new();
+
+    public void Dispose() => _folder.Dispose();
+
+    private static async Task<FolderLibrary> Scan(FolderLibrary library)
+    {
+        await library.ScanAsync(Ct);
+        return library;
+    }
+
+    private static async Task<IReadOnlyList<DidlObject>> Children(FolderLibrary library, params string[] path)
+    {
+        var id = "0";
+        foreach (var title in path)
+            id = (await library.GetChildrenAsync(id, 0, 500, [], Ct)).Objects.Single(o => o.Title == title).Id;
+        return (await library.GetChildrenAsync(id, 0, 500, [], Ct)).Objects;
+    }
+
+    private static async Task<List<DidlItem>> All(FolderLibrary library, string criteria = "*") =>
+        [.. (await library.SearchAsync("0", SearchCriteria.Parse(criteria), 0, 500, [], Ct)).Objects.OfType<DidlItem>()];
+
+    private static async Task<byte[]?> Read(Upnp.WebServer.MediaResource? resource)
+    {
+        if (resource is null) return null;
+        await using var content = resource.Content;
+        var copy = new MemoryStream();
+        await content.CopyToAsync(copy, Ct);
+        return copy.ToArray();
+    }
+
+    private static string Id(Uri uri) => uri.OriginalString[(uri.OriginalString.IndexOf('/') + 1)..];
+
+    [Fact]
+    public async Task Folders_artists_and_albums()
+    {
+        _folder.Song("music/b.wav", "Second", "Band", "Record", 2);
+        _folder.Song("music/a.wav", "First", "Band", "Record", 1);
+        _folder.File("pictures/p.png", MediaFolder.Png());
+        _folder.File("notes.txt", [1]);
+        Directory.CreateDirectory(Path.Combine(_folder.Root, "empty"));
+        var library = await Scan(_folder.Library());
+
+        Assert.Equal(["Folders", "Artists", "Albums"], (await Children(library)).Select(o => o.Title));
+        Assert.Equal(["music", "pictures"], (await Children(library, "Folders", "root")).Select(o => o.Title));
+        Assert.Equal(["First", "Second"], (await Children(library, "Artists", "Band")).Select(o => o.Title));
+        Assert.Equal(["First", "Second"], (await Children(library, "Albums", "Record")).Select(o => o.Title));
+
+        var song = Assert.IsType<DidlItem>((await Children(library, "Folders", "root", "music"))[0]);
+        Assert.Equal(("First", "Band", "Record", 1), (song.Title, song.Artist, song.Album, song.OriginalTrackNumber));
+        var resource = Assert.Single(song.Resources);
+        Assert.Equal("audio/wav", resource.ProtocolInfo.ContentFormat);
+        Assert.Contains("DLNA.ORG_OP=01", resource.ProtocolInfo.AdditionalInfo);
+        Assert.Equal(1, resource.Duration!.Value.TotalSeconds, 1);
+        Assert.StartsWith("media/", resource.Uri.OriginalString);
+        Assert.Equal(resource.Size, (await Read(await library.OpenMediaAsync(Id(resource.Uri), Ct)))!.Length);
+
+        var picture = Assert.IsType<DidlItem>(Assert.Single(await Children(library, "Folders", "root", "pictures")));
+        Assert.Equal(("p", "1x1"), (picture.Title, picture.Resources[0].Resolution));
+
+        // Each file is found once, whatever view lists it, and every object can be asked for by id.
+        Assert.Equal(3, (await All(library)).Count);
+        foreach (var item in await Children(library, "Artists", "Band"))
+            Assert.Equal(item.ParentId, (await library.GetAsync(item.Id, Ct))!.ParentId);
+    }
+
+    [Fact]
+    public async Task Sort_and_page()
+    {
+        _folder.Song("a.wav", "A", "x", "y", 2);
+        _folder.Song("b.wav", "B", "x", "y", 1);
+        var library = await Scan(_folder.Library());
+        var page = await library.SearchAsync("0", SearchCriteria.Parse("upnp:class derivedfrom \"object.item\""),
+            0, 1, [new("dc:title", true)], Ct);
+        Assert.Equal(("B", 2), (Assert.Single(page.Objects).Title, page.TotalMatches));
+    }
+
+    [Fact]
+    public async Task Ids_are_the_same_after_a_restart()
+    {
+        _folder.Song("m/a.wav", "A", "x", "y", 1);
+        var first = await All(await Scan(_folder.Library()));
+        var second = await All(await Scan(_folder.Library()));
+        Assert.Equal((first[0].Id, first[0].Resources[0].Uri), (second[0].Id, second[0].Resources[0].Uri));
+    }
+
+    [Fact]
+    public async Task Broken_file_keeps_name_size_and_type()
+    {
+        _folder.File("broken.mp3", [1, 2, 3]);
+        _folder.File("broken.mp4", [1, 2, 3]);
+        _folder.File("empty.jpg", []);
+        var items = await All(await Scan(_folder.Library()));
+        Assert.Equal(["broken", "broken", "empty"], items.Select(i => i.Title).Order());
+        Assert.All(items, i => Assert.NotNull(i.Resources[0].Size));
+    }
+
+    [Fact]
+    public async Task Link_leading_outside_is_skipped_also_when_made_after_the_scan()
+    {
+        Directory.CreateDirectory(_folder.Outside);
+        System.IO.File.WriteAllBytes(Path.Combine(_folder.Outside, "secret.wav"), MediaFolder.Wav());
+        Link(Path.Combine(_folder.Root, "link"), _folder.Outside);
+        _folder.File("later/secret.wav", MediaFolder.Wav());
+        var library = await Scan(_folder.Library());
+
+        var item = Assert.Single(await All(library));
+        var later = Path.Combine(_folder.Root, "later");
+        Directory.Delete(later, true);
+        Link(later, _folder.Outside);
+        Assert.Null(await library.OpenMediaAsync(Id(item.Resources[0].Uri), Ct));
+    }
+
+    private static void Link(string path, string target)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(path, target);
+            return;
+        }
+        // A junction needs no special rights.
+        using var mklink = Process.Start(new ProcessStartInfo("cmd", $"/c mklink /J \"{path}\" \"{target}\"")
+        {
+            RedirectStandardOutput = true,
+        })!;
+        mklink.WaitForExit();
+        Assert.Equal(0, mklink.ExitCode);
+    }
+
+    [Fact]
+    public async Task Deleted_and_unknown_files_open_as_null()
+    {
+        var path = _folder.File("a.wav", MediaFolder.Wav());
+        var library = await Scan(_folder.Library());
+        var uri = (await All(library))[0].Resources[0].Uri;
+        System.IO.File.Delete(path);
+        Assert.Null(await library.OpenMediaAsync(Id(uri), Ct));
+        Assert.Null(await library.OpenMediaAsync("../a.wav", Ct));
+        Assert.Null(await library.OpenArtAsync("nope", Ct));
+    }
+
+    [Fact]
+    public async Task Open_file_can_still_be_deleted()
+    {
+        var path = _folder.File("a.wav", MediaFolder.Wav());
+        var library = await Scan(_folder.Library());
+        var resource = await library.OpenMediaAsync(Id((await All(library))[0].Resources[0].Uri), Ct);
+        await using var content = resource!.Content;
+        System.IO.File.Delete(path);
+    }
+
+    [Fact]
+    public async Task Cover_art_is_found_embedded_or_beside_the_file()
+    {
+        _folder.File("a/x.wav", MediaFolder.Wav());
+        _folder.File("a/Folder.jpg", [1, 2, 3]);
+        _folder.Song("b/y.wav", "Y", "x", "y", 1);
+        var track = new ATL.Track(Path.Combine(_folder.Root, "b", "y.wav"));
+        track.EmbeddedPictures.Add(ATL.PictureInfo.fromBinaryData(MediaFolder.Png()));
+        Assert.True(track.Save());
+        var library = await Scan(_folder.Library());
+
+        var audio = (await All(library, "upnp:class derivedfrom \"object.item.audioItem\"")).OrderBy(i => i.Title).ToList();
+        Assert.Equal([1, 2, 3], await Read(await library.OpenArtAsync(Id(audio[0].AlbumArtUri!), Ct)));
+        Assert.Equal(MediaFolder.Png(), await Read(await library.OpenArtAsync(Id(audio[1].AlbumArtUri!), Ct)));
+    }
+
+    [Fact]
+    public async Task Missing_folder_is_not_fatal()
+    {
+        _folder.File("a.wav", MediaFolder.Wav());
+        var library = await Scan(new(new() { Folders = { Path.Combine(_folder.Root, "nope"), _folder.Root } }));
+        Assert.Single(await All(library));
+    }
+
+    [Fact]
+    public async Task Special_characters_survive_didl()
+    {
+        _folder.File("Ümlaut & 'quote' 𝄞.wav", MediaFolder.Wav());
+        _folder.Song("b.wav", "<a> \u0001 \"q\"", "x", "y", 1);
+        var items = await All(await Scan(_folder.Library()));
+        var read = DidlLiteSerializer.Read(DidlLiteSerializer.Write(items));
+        Assert.Contains("Ümlaut & 'quote' 𝄞", read.Select(o => o.Title));
+        Assert.Equal(2, read.Count);
+    }
+
+    [Fact]
+    public async Task Update_id_moves_only_with_the_content()
+    {
+        _folder.File("a.wav", MediaFolder.Wav());
+        var library = await Scan(_folder.Library());
+        var changes = 0;
+        library.Changed += (_, _) => changes++;
+        var id = library.SystemUpdateId;
+
+        await library.ScanAsync(Ct);
+        Assert.Equal((id, 0), (library.SystemUpdateId, changes));
+        _folder.File("b.wav", MediaFolder.Wav());
+        await library.ScanAsync(Ct);
+        Assert.Equal((id + 1, 1), (library.SystemUpdateId, changes));
+    }
+}

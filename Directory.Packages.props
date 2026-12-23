@@ -13,6 +13,8 @@
   </ItemGroup>
   <ItemGroup Label="Libraries">
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
+    <PackageVersion Include="MetadataExtractor" Version="2.10.0" />
+    <PackageVersion Include="z440.atl.core" Version="8.1.0" />
   </ItemGroup>
   <ItemGroup Label="Tests">
     <PackageVersion Include="xunit.v3" Version="4.0.4" />

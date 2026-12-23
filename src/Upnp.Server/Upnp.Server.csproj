@@ -7,6 +7,8 @@
   <ItemGroup>
     <PackageReference Include="Upnp.Core" />
     <PackageReference Include="Upnp.Hosting" />
+    <PackageReference Include="MetadataExtractor" />
+    <PackageReference Include="z440.atl.core" />
   </ItemGroup>
 
 </Project>

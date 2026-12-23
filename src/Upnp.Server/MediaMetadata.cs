@@ -1,0 +1,86 @@
+using System.Globalization;
+using MetadataExtractor;
+using MetadataExtractor.Formats.Exif;
+using MetadataExtractor.Formats.QuickTime;
+using Directory = MetadataExtractor.Directory;
+
+namespace Upnp.Server;
+
+/// <summary>What a file says about itself. Everything is optional.</summary>
+internal sealed record MediaMetadata(string? Title = null, string? Artist = null, string? Album = null,
+    string? Genre = null, int? Track = null, string? Date = null, TimeSpan? Duration = null,
+    string? Resolution = null, bool HasPicture = false)
+{
+    // Tags can be huge, and a page of 500 objects has to stay readable.
+    private const int MaxText = 256;
+
+    /// <summary>Never throws: a broken or half-copied file just has no metadata.</summary>
+    public static MediaMetadata Read(string path, MediaKind kind)
+    {
+        try
+        {
+            return kind == MediaKind.Audio ? Audio(path) : Visual(path);
+        }
+        catch (Exception)
+        {
+            return new();
+        }
+    }
+
+    /// <summary>The first embedded picture of an audio file, or null.</summary>
+    public static (byte[] Data, string MimeType)? Picture(string path)
+    {
+        try
+        {
+            var picture = new ATL.Track(path).EmbeddedPictures.FirstOrDefault();
+            return picture is null ? null : (picture.PictureData, picture.MimeType);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private static MediaMetadata Audio(string path)
+    {
+        var track = new ATL.Track(path);
+        return new(Text(track.Title), Text(track.Artist), Text(track.Album), Text(track.Genre),
+            track.TrackNumber is > 0 and var number ? number : null,
+            track.Year is > 0 and < 10000 and var year ? $"{year:0000}-01-01" : null,
+            track.DurationMs > 0 ? TimeSpan.FromMilliseconds(track.DurationMs) : null,
+            HasPicture: track.EmbeddedPictures.Count > 0);
+    }
+
+    private static MediaMetadata Visual(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var directories = ImageMetadataReader.ReadMetadata(stream);
+
+        // The largest pair wins: a video has a track per stream, a photo may carry a thumbnail.
+        var (width, height) = directories
+            .Select(d => (Width: Number(d, "Image Width") ?? Number(d, "Width"),
+                Height: Number(d, "Image Height") ?? Number(d, "Height")))
+            .Where(s => s is { Width: > 0, Height: > 0 })
+            .OrderByDescending(s => (long)s.Width!.Value * s.Height!.Value)
+            .FirstOrDefault();
+        var duration = directories.OfType<QuickTimeMovieHeaderDirectory>().FirstOrDefault()?
+            .GetObject(QuickTimeMovieHeaderDirectory.TagDuration) as TimeSpan?;
+        var taken = directories.OfType<ExifSubIfdDirectory>().FirstOrDefault()?
+            .GetDescription(ExifDirectoryBase.TagDateTimeOriginal);
+        var date = DateTime.TryParseExact(taken, "yyyy:MM:dd HH:mm:ss", CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out var parsed)
+            ? parsed.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            : null;
+
+        return new(Date: date, Duration: duration > TimeSpan.Zero ? duration : null,
+            Resolution: width > 0 ? $"{width}x{height}" : null);
+    }
+
+    private static int? Number(Directory directory, string name) =>
+        directory.Tags.FirstOrDefault(t => t.Name == name) is { } tag && directory.TryGetInt32(tag.Type, out var value)
+            ? value
+            : null;
+
+    private static string? Text(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Length > MaxText ? value[..MaxText] : value;
+}
