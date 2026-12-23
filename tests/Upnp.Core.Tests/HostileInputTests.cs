@@ -11,6 +11,8 @@ public class HostileInputTests
     {
         ["description"] = () => DeviceDescriptionSerializer.Read(Samples.Utf8(Dtd)),
         ["scpd"] = () => ScpdSerializer.Read(Samples.Utf8(Dtd)),
+        ["soap request"] = () => SoapSerializer.ReadRequest(Samples.Utf8(Dtd)),
+        ["soap response"] = () => SoapSerializer.ReadResponse(Samples.Utf8(Dtd)),
     };
 
     public static TheoryData<string> ParserNames => [.. Parsers.Keys];

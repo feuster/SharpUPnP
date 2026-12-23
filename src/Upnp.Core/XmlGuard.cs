@@ -37,7 +37,11 @@ internal static class XmlGuard
     public static byte[] ToUtf8(XDocument doc)
     {
         var stream = new MemoryStream();
-        using (var writer = XmlWriter.Create(stream, new XmlWriterSettings { Encoding = new UTF8Encoding(false) }))
+        using (var writer = XmlWriter.Create(stream, new XmlWriterSettings
+        {
+            Encoding = new UTF8Encoding(false),
+            NewLineHandling = NewLineHandling.Entitize, // keep line breaks in values as they are
+        }))
             doc.Save(writer);
         return stream.ToArray();
     }

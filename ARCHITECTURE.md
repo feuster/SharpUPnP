@@ -75,7 +75,8 @@ public sealed record DidlItem(..., IReadOnlyList<DidlResource> Resources) : Didl
 public sealed record DidlResource(Uri Uri, ProtocolInfo ProtocolInfo, long? Size, TimeSpan? Duration);
 
 public interface IUpnpDevice { UniqueDeviceName Udn { get; } string DeviceType { get; }
-    string FriendlyName { get; } IReadOnlyList<IUpnpService> Services { get; }
+    string FriendlyName { get; } string Manufacturer { get; } string ModelName { get; }
+    IReadOnlyList<IUpnpService> Services { get; }
     IReadOnlyList<IUpnpDevice> EmbeddedDevices { get; } }
 public interface IUpnpService { string ServiceType { get; } string ServiceId { get; }
     ServiceDescription Description { get; }
