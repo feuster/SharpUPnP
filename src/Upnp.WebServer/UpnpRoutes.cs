@@ -6,8 +6,11 @@ namespace Upnp.WebServer;
 /// <param name="BasePath">Path prefix, "" for the root. Surrounding slashes are ignored.</param>
 /// <param name="Descriptions">Serves description.xml and scpd/.</param>
 /// <param name="Actions">Serves control/.</param>
+/// <param name="Subscriptions">Serves event/.</param>
+/// <param name="Notifications">Serves callback/.</param>
 public sealed record UpnpRoutes(string BasePath, IDescriptionProvider? Descriptions = null,
-    ISoapActionHandler? Actions = null);
+    ISoapActionHandler? Actions = null, IEventSubscriptionHandler? Subscriptions = null,
+    IEventNotificationSink? Notifications = null);
 
 /// <summary>Supplies device and service descriptions.</summary>
 public interface IDescriptionProvider

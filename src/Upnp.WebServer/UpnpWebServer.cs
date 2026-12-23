@@ -191,6 +191,11 @@ public sealed class UpnpWebServer : IUpnpWebServer
         if (rest.StartsWith("control/", StringComparison.Ordinal) && routes.Actions is { } actions)
             return SoapEndpoint.HandleAsync(context, actions, rest["control/".Length..], _logger);
 
+        if (rest.StartsWith("event/", StringComparison.Ordinal) && routes.Subscriptions is { } subscriptions)
+            return GenaEndpoint.SubscriptionAsync(context, subscriptions, rest["event/".Length..], local);
+        if (rest.StartsWith("callback/", StringComparison.Ordinal) && routes.Notifications is { } sink)
+            return GenaEndpoint.NotifyAsync(context, sink, rest["callback/".Length..]);
+
         context.Response.StatusCode = StatusCodes.Status404NotFound;
         return Task.CompletedTask;
     }
