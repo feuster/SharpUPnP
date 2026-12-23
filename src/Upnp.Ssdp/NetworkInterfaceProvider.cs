@@ -23,12 +23,25 @@ public sealed class NetworkInterfaceProvider : INetworkInterfaceProvider, IDispo
     /// <summary>Starts watching for address changes.</summary>
     public NetworkInterfaceProvider()
     {
-        _debounce = new Timer(_ => Changed?.Invoke(this, EventArgs.Empty));
+        _debounce = new Timer(_ => RaiseChanged());
         NetworkChange.NetworkAddressChanged += OnAddressChanged;
     }
 
     /// <inheritdoc/>
     public event EventHandler? Changed;
+
+    // On a timer thread an exception from a subscriber would end the process.
+    private void RaiseChanged()
+    {
+        try
+        {
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception e)
+        {
+            UpnpDiagnostics.Report(e);
+        }
+    }
 
     // Changes arrive in bursts; wait until they stop for a second.
     private void OnAddressChanged(object? sender, EventArgs e) => _debounce.Change(1000, Timeout.Infinite);

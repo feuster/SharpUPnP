@@ -97,10 +97,21 @@ public sealed class SsdpPublisher : ISsdpPublisher
             IReadOnlyList<LocalEndpointInfo>? previous = null;
             try
             {
-                while (!_stop.IsCancellationRequested)
+                var stopped = false;
+                while (!stopped)
                 {
                     using var changed = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
-                    void OnChanged(object? sender, EventArgs e) => changed.Cancel();
+                    void OnChanged(object? sender, EventArgs e)
+                    {
+                        // The event may still be running its handlers when this one is already gone.
+                        try
+                        {
+                            changed.Cancel();
+                        }
+                        catch (ObjectDisposedException)
+                        {
+                        }
+                    }
                     _owner._interfaces.Changed += OnChanged;
                     try
                     {
@@ -108,7 +119,9 @@ public sealed class SsdpPublisher : ISsdpPublisher
                         using var channel = _owner._channels.Open(endpoints, listen: true);
                         await RoundAsync(channel, endpoints, previous, changed.Token).ConfigureAwait(false);
                         previous = endpoints;
-                        if (_stop.IsCancellationRequested) await ByeByeAsync(channel, endpoints).ConfigureAwait(false);
+                        // Read once: a stop that arrives later gets its own round, and with it the byebye.
+                        stopped = _stop.IsCancellationRequested;
+                        if (stopped) await ByeByeAsync(channel, endpoints).ConfigureAwait(false);
                     }
                     finally
                     {

@@ -62,22 +62,32 @@ public sealed class SsdpDiscovery : ISsdpDiscovery
         end.CancelAfter(TimeSpan.FromSeconds(mx + 1));
         var sending = SendSearchAsync(channel, requests, end.Token);
         var seen = new HashSet<(UniqueServiceName, Uri)>();
-        await using var packets = channel.ReceiveAsync(end.Token).GetAsyncEnumerator(end.Token);
-        while (true)
+        try
         {
-            try
+            await using var packets = channel.ReceiveAsync(end.Token).GetAsyncEnumerator(end.Token);
+            while (true)
             {
-                if (!await packets.MoveNextAsync().ConfigureAwait(false)) break;
-            }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-            {
-                break;
-            }
+                try
+                {
+                    if (!await packets.MoveNextAsync().ConfigureAwait(false)) break;
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    break;
+                }
 
-            if (ToMessage(packets.Current) is { } message && seen.Add((message.Usn, message.Location)))
-                yield return message;
+                if (ToMessage(packets.Current) is { } message && seen.Add((message.Usn, message.Location)))
+                    yield return message;
+            }
+            // All answers are in; let the second round go out before the channel closes.
+            await sending.ConfigureAwait(false);
         }
-        await sending.ConfigureAwait(false);
+        finally
+        {
+            // Also when the caller stops early: nothing may use the channel after this.
+            await end.CancelAsync().ConfigureAwait(false);
+            await sending.ConfigureAwait(false);
+        }
     }
 
     private static async Task SendSearchAsync(ISsdpChannel channel,

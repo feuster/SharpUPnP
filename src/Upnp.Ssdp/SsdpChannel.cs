@@ -156,7 +156,8 @@ internal sealed class UdpChannel : ISsdpChannel
         var loops = _receivers.Select(r => ReceiveLoopAsync(r.Socket, r.Owner, packets.Writer, stop.Token)).ToList();
         try
         {
-            if (loops.Count == 0) yield break;
+            // Without a socket nothing arrives, but the caller still waits for a change or its own cancellation.
+            if (loops.Count == 0) await Task.Delay(Timeout.Infinite, ct).ConfigureAwait(false);
             await foreach (var packet in packets.Reader.ReadAllAsync(ct).ConfigureAwait(false))
                 yield return packet;
         }

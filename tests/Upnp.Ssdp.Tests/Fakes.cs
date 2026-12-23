@@ -13,11 +13,26 @@ internal sealed class FakeInterfaces(params LocalEndpointInfo[] endpoints) : INe
 
     public List<LocalEndpointInfo> Endpoints { get; } = [.. endpoints];
 
-    public event EventHandler? Changed;
+    /// <summary>Runs once, when a handler unsubscribes.</summary>
+    public Action? OnUnsubscribe { get; set; }
+
+    private EventHandler? _changed;
+
+    public event EventHandler? Changed
+    {
+        add => _changed += value;
+        remove
+        {
+            _changed -= value;
+            var hook = OnUnsubscribe;
+            OnUnsubscribe = null;
+            hook?.Invoke();
+        }
+    }
 
     public IReadOnlyList<LocalEndpointInfo> GetEligibleInterfaces() => [.. Endpoints];
 
-    public void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
+    public void RaiseChanged() => _changed?.Invoke(this, EventArgs.Empty);
 }
 
 internal sealed record Sent(SsdpDatagram Datagram, IPEndPoint Destination, LocalEndpointInfo Via);
@@ -30,6 +45,8 @@ internal sealed class FakeNetwork : ISsdpChannelFactory
 
     public IReadOnlyList<Sent> Sent { get { lock (_sent) return [.. _sent]; } }
 
+    public int SendsAfterDispose;
+
     /// <summary>Makes receiving end once the queued packets are read.</summary>
     public void Complete() => _incoming.Writer.TryComplete();
 
@@ -41,6 +58,8 @@ internal sealed class FakeNetwork : ISsdpChannelFactory
 
     private sealed class Channel_(FakeNetwork network) : ISsdpChannel
     {
+        private volatile bool _disposed;
+
         public async IAsyncEnumerable<SsdpPacket> ReceiveAsync([EnumeratorCancellation] CancellationToken ct)
         {
             await foreach (var packet in network._incoming.Reader.ReadAllAsync(ct))
@@ -50,12 +69,17 @@ internal sealed class FakeNetwork : ISsdpChannelFactory
         public ValueTask SendAsync(ReadOnlyMemory<byte> data, IPEndPoint destination, LocalEndpointInfo via,
             CancellationToken ct)
         {
+            if (_disposed)
+            {
+                Interlocked.Increment(ref network.SendsAfterDispose);
+                throw new ObjectDisposedException(nameof(ISsdpChannel));
+            }
             ct.ThrowIfCancellationRequested();
             if (!SsdpDatagram.TryParse(data.Span, out var datagram)) throw new SocketException();
             lock (network._sent) network._sent.Add(new(datagram, destination, via));
             return ValueTask.CompletedTask;
         }
 
-        public void Dispose() { }
+        public void Dispose() => _disposed = true;
     }
 }

@@ -11,7 +11,17 @@ internal static class Listening
         while (!ct.IsCancellationRequested)
         {
             using var changed = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            void OnChanged(object? sender, EventArgs e) => changed.Cancel();
+            void OnChanged(object? sender, EventArgs e)
+            {
+                // The event may still be running its handlers when this one is already gone.
+                try
+                {
+                    changed.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+            }
             interfaces.Changed += OnChanged;
             try
             {
