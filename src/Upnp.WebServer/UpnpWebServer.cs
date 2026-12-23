@@ -196,6 +196,11 @@ public sealed class UpnpWebServer : IUpnpWebServer
         if (rest.StartsWith("callback/", StringComparison.Ordinal) && routes.Notifications is { } sink)
             return GenaEndpoint.NotifyAsync(context, sink, rest["callback/".Length..]);
 
+        if (rest.StartsWith("media/", StringComparison.Ordinal) && routes.Media is { } media)
+            return MediaEndpoint.HandleAsync(context, media, rest["media/".Length..]);
+        if (rest.StartsWith("art/", StringComparison.Ordinal) && routes.Art is { } art)
+            return MediaEndpoint.HandleAsync(context, art, rest["art/".Length..]);
+
         context.Response.StatusCode = StatusCodes.Status404NotFound;
         return Task.CompletedTask;
     }

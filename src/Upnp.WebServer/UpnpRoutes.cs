@@ -8,9 +8,12 @@ namespace Upnp.WebServer;
 /// <param name="Actions">Serves control/.</param>
 /// <param name="Subscriptions">Serves event/.</param>
 /// <param name="Notifications">Serves callback/.</param>
+/// <param name="Media">Serves media/.</param>
+/// <param name="Art">Serves art/.</param>
 public sealed record UpnpRoutes(string BasePath, IDescriptionProvider? Descriptions = null,
     ISoapActionHandler? Actions = null, IEventSubscriptionHandler? Subscriptions = null,
-    IEventNotificationSink? Notifications = null);
+    IEventNotificationSink? Notifications = null, IMediaResourceProvider? Media = null,
+    IMediaResourceProvider? Art = null);
 
 /// <summary>Supplies device and service descriptions.</summary>
 public interface IDescriptionProvider
