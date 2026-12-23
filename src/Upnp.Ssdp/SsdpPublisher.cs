@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Upnp.Core;
@@ -213,7 +214,7 @@ public sealed class SsdpPublisher : ISsdpPublisher
                 headers["CACHE-CONTROL"] = $"max-age={MaxAgeSeconds}";
                 headers["DATE"] = DateTimeOffset.UtcNow.ToString("r", CultureInfo.InvariantCulture);
                 headers["EXT"] = "";
-                headers["LOCATION"] = _ad.Location(search.Interface.Address).AbsoluteUri;
+                headers["LOCATION"] = LocationFor(search.Interface);
                 headers["SERVER"] = _ad.Server;
                 headers["ST"] = match.Type;
                 await channel.SendAsync(new SsdpDatagram(SsdpKind.Response, headers).ToBytes(), search.Source,
@@ -229,6 +230,10 @@ public sealed class SsdpPublisher : ISsdpPublisher
             }
         }
 
+        // A zone index means nothing to the receiver, so it is not sent.
+        private string LocationFor(LocalEndpointInfo endpoint) =>
+            _ad.Location(new IPAddress(endpoint.Address.GetAddressBytes())).AbsoluteUri;
+
         private Dictionary<string, string> Common(UniqueServiceName usn) => new()
         {
             ["USN"] = usn.ToString(),
@@ -241,13 +246,14 @@ public sealed class SsdpPublisher : ISsdpPublisher
         {
             foreach (var endpoint in endpoints)
             {
+                var (destination, host) = SsdpGroup.For(endpoint);
                 foreach (var (type, usn) in _entries)
                 {
                     var headers = Common(usn);
-                    headers["HOST"] = "239.255.255.250:1900";
+                    headers["HOST"] = host;
                     headers["NT"] = type;
                     headers["NTS"] = nts;
-                    if (nts != "ssdp:byebye") headers["LOCATION"] = _ad.Location(endpoint.Address).AbsoluteUri;
+                    if (nts != "ssdp:byebye") headers["LOCATION"] = LocationFor(endpoint);
                     if (nts == "ssdp:alive")
                     {
                         headers["CACHE-CONTROL"] = $"max-age={MaxAgeSeconds}";
@@ -257,7 +263,7 @@ public sealed class SsdpPublisher : ISsdpPublisher
                         headers["NEXTBOOTID.UPNP.ORG"] = next.ToString(CultureInfo.InvariantCulture);
 
                     await channel.SendAsync(new SsdpDatagram(SsdpKind.Notify, headers).ToBytes(),
-                        new(SsdpGroup.V4, SsdpGroup.Port), endpoint, ct).ConfigureAwait(false);
+                        destination, endpoint, ct).ConfigureAwait(false);
                 }
             }
         }

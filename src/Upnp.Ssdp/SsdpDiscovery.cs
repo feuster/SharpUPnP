@@ -45,17 +45,22 @@ public sealed class SsdpDiscovery : ISsdpDiscovery
         mx = Math.Clamp(mx, 1, 5);
         var endpoints = _interfaces.GetEligibleInterfaces();
         using var channel = _channels.Open(endpoints, listen: false);
-        var request = new SsdpDatagram(SsdpKind.Search, new Dictionary<string, string>
+        var requests = endpoints.Select(endpoint =>
         {
-            ["HOST"] = "239.255.255.250:1900",
-            ["MAN"] = "\"ssdp:discover\"",
-            ["MX"] = mx.ToString(CultureInfo.InvariantCulture),
-            ["ST"] = searchTarget,
-        }).ToBytes();
+            var (destination, host) = SsdpGroup.For(endpoint);
+            var data = new SsdpDatagram(SsdpKind.Search, new Dictionary<string, string>
+            {
+                ["HOST"] = host,
+                ["MAN"] = "\"ssdp:discover\"",
+                ["MX"] = mx.ToString(CultureInfo.InvariantCulture),
+                ["ST"] = searchTarget,
+            }).ToBytes();
+            return (Data: data, Destination: destination, Via: endpoint);
+        }).ToList();
 
         using var end = CancellationTokenSource.CreateLinkedTokenSource(ct);
         end.CancelAfter(TimeSpan.FromSeconds(mx + 1));
-        var sending = SendSearchAsync(channel, endpoints, request, end.Token);
+        var sending = SendSearchAsync(channel, requests, end.Token);
         var seen = new HashSet<(UniqueServiceName, Uri)>();
         await using var packets = channel.ReceiveAsync(end.Token).GetAsyncEnumerator(end.Token);
         while (true)
@@ -75,17 +80,16 @@ public sealed class SsdpDiscovery : ISsdpDiscovery
         await sending.ConfigureAwait(false);
     }
 
-    private static async Task SendSearchAsync(ISsdpChannel channel, IReadOnlyList<LocalEndpointInfo> endpoints,
-        byte[] request, CancellationToken ct)
+    private static async Task SendSearchAsync(ISsdpChannel channel,
+        IReadOnlyList<(byte[] Data, IPEndPoint Destination, LocalEndpointInfo Via)> requests, CancellationToken ct)
     {
         try
         {
             for (var round = 0; round < 2; round++)
             {
                 if (round > 0) await Task.Delay(200, ct).ConfigureAwait(false);
-                foreach (var endpoint in endpoints)
-                    await channel.SendAsync(request, new(SsdpGroup.V4, SsdpGroup.Port), endpoint, ct)
-                        .ConfigureAwait(false);
+                foreach (var (data, destination, via) in requests)
+                    await channel.SendAsync(data, destination, via, ct).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)
@@ -156,8 +160,13 @@ public sealed class SsdpDiscovery : ISsdpDiscovery
         Uri.TryCreate(headers.GetValueOrDefault("LOCATION"), UriKind.Absolute, out var uri)
         && uri.Scheme == Uri.UriSchemeHttp
         && IPAddress.TryParse(uri.DnsSafeHost, out var address) && endpoint.Contains(address)
-            ? uri
+            ? address.IsIPv6LinkLocal ? Scoped(uri, address, endpoint.InterfaceIndex) : uri
             : null;
+
+    // A link-local address is only reachable together with the interface it was seen on.
+    private static Uri Scoped(Uri uri, IPAddress address, int interfaceIndex) => new(string.Create(
+        CultureInfo.InvariantCulture,
+        $"http://[{new IPAddress(address.GetAddressBytes())}%{interfaceIndex}]:{uri.Port}{uri.PathAndQuery}"));
 
     private static TimeSpan? MaxAge(IReadOnlyDictionary<string, string> headers)
     {

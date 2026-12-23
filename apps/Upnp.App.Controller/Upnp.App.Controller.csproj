@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <PackageReference Include="Upnp.Core" />
+    <PackageReference Include="Upnp.Ssdp" />
     <PackageReference Include="Upnp.Controller" />
   </ItemGroup>
 

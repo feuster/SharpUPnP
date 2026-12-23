@@ -1,7 +1,7 @@
 # SharpUPnP Architecture
 
 Modular UPnP AV / DLNA-compatible ecosystem in C# 14 on .NET 10, for Windows and Linux (x64 and ARM64).
-Status: specification; phase 0 and `Upnp.Core` (phase 1) are implemented. Delivery order is in [ROADMAP.md](ROADMAP.md).
+Status: specification; phase 0, `Upnp.Core` and `Upnp.Ssdp` are implemented. Delivery order is in [ROADMAP.md](ROADMAP.md).
 
 ## 1. Goals and constraints
 
@@ -302,7 +302,10 @@ Devices advertise **UPnP/1.1** and `:1` device and service types for the widest 
 
 Background: [draft-cai-ssdp-v1-03](https://datatracker.ietf.org/doc/html/draft-cai-ssdp-v1-03) (expired; UDA is normative).
 
-- IPv4 `239.255.255.250:1900`; IPv6 `[FF02::C]` link-local and `[FF05::C]` site-local, port 1900.
+- IPv4 `239.255.255.250:1900`; IPv6 port 1900, listening on `FF02::C`, `FF05::C` and `FF0E::C`; sending to
+  `FF02::C` from link-local and `FF05::C` from unique local addresses. Global addresses are not served.
+- Malformed datagrams are only logged at debug level, so LAN noise does not hide errors in `UpnpDiagnostics`.
+- Known limit: a unicast `M-SEARCH` to the shared port 1900 may be delivered to another process on the host.
 - Advertisements: 3 for the root device, 2 per embedded device, 1 per service type in each device.
 - `NOTIFY` `ssdp:alive` (`CACHE-CONTROL: max-age=1800`, re-sent at a random interval below half of max-age),
   `ssdp:byebye` on shutdown, `ssdp:update` when a network change alters the set of interfaces.

@@ -25,7 +25,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 
 ## Later
 
-- [ ] Phase 2: Upnp.Ssdp ([plan](docs/superpowers/plans/2026-12-23-phase-2-upnp-ssdp.md), awaiting approval)
+- [ ] Phase 2: Upnp.Ssdp ([plan](docs/superpowers/plans/2026-12-23-phase-2-upnp-ssdp.md), 153 tests; phase check between two machines open)
 - [ ] Phase 3: Upnp.WebServer
 - [ ] Phase 4: Upnp.Hosting
 - [ ] Phase 5: Upnp.Server and MediaServer app
@@ -39,7 +39,10 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] DLNA header values: verify against real devices
 - [ ] ARM64 playback: needs test hardware
 - [ ] Real Linux desktop: playback, audio, `VideoView.Content` overlay
-- [ ] Discovery between two machines (phase 2)
+- [ ] Discovery between two machines (phase 2): `dotnet run --project apps/Upnp.App.Controller -- announce 60`
+      on one, `-- discover` on the other, both directions
+- [ ] Publishing from Windows onto the LAN not tried yet (phase 2)
+- [ ] Searches for a lower device or service version than announced are not answered (only `:1` so far)
 - [ ] Phase 6: page `Browse` by `NumberReturned`, not by parsed object count (broken objects are skipped)
 - [ ] Phase 4: answer SOAP with the host's own service type, never the one from the request
 - [ ] Phase 3/6: reject `file:`, UNC and foreign-host URLs from parsed documents (ARCHITECTURE 7.1)

@@ -29,6 +29,19 @@ internal static class SsdpGroup
 {
     public const int Port = 1900;
     public static readonly IPAddress V4 = IPAddress.Parse("239.255.255.250");
+
+    /// <summary>Link-local, site-local and global scope; all must be listened on.</summary>
+    public static readonly IPAddress[] V6 = [IPAddress.Parse("ff02::c"), IPAddress.Parse("ff05::c"), IPAddress.Parse("ff0e::c")];
+
+    /// <summary>Where to multicast from an endpoint, and the HOST header that goes with it.</summary>
+    public static (IPEndPoint Destination, string Host) For(LocalEndpointInfo endpoint)
+    {
+        if (endpoint.Address.AddressFamily == AddressFamily.InterNetwork)
+            return (new(V4, Port), "239.255.255.250:1900");
+        if (!endpoint.Address.IsIPv6LinkLocal)
+            return (new(V6[1], Port), "[FF05::C]:1900");
+        return (new(new IPAddress(V6[0].GetAddressBytes(), endpoint.InterfaceIndex), Port), "[FF02::C]:1900");
+    }
 }
 
 internal sealed class UdpChannelFactory(int ttl) : ISsdpChannelFactory
@@ -48,7 +61,7 @@ internal sealed class UdpChannel : ISsdpChannel
 
     public UdpChannel(IReadOnlyList<LocalEndpointInfo> endpoints, bool listen, int ttl)
     {
-        _endpoints = endpoints.Where(e => e.Address.AddressFamily == AddressFamily.InterNetwork).ToList();
+        _endpoints = endpoints;
         foreach (var endpoint in _endpoints)
         {
             var socket = TryOpen(() => Sender(endpoint, ttl));
@@ -57,8 +70,11 @@ internal sealed class UdpChannel : ISsdpChannel
             if (!listen) _receivers.Add((socket, endpoint));
         }
 
-        if (listen && _endpoints.Count > 0 && TryOpen(() => Listener()) is { } shared)
-            _receivers.Add((shared, null));
+        if (!listen) return;
+        foreach (var family in _endpoints.Select(e => e.Address.AddressFamily).Distinct())
+        {
+            if (TryOpen(() => Listener(family)) is { } shared) _receivers.Add((shared, null));
+        }
     }
 
     private static Socket? TryOpen(Func<Socket> open)
@@ -76,13 +92,16 @@ internal sealed class UdpChannel : ISsdpChannel
 
     private static Socket Sender(LocalEndpointInfo endpoint, int ttl)
     {
-        var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        var v4 = endpoint.Address.AddressFamily == AddressFamily.InterNetwork;
+        var level = v4 ? SocketOptionLevel.IP : SocketOptionLevel.IPv6;
+        var socket = new Socket(endpoint.Address.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
         try
         {
             socket.Bind(new IPEndPoint(endpoint.Address, 0));
-            socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastInterface,
-                IPAddress.HostToNetworkOrder(endpoint.InterfaceIndex));
-            socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.MulticastTimeToLive, ttl);
+            // IPv4 wants the interface index in network byte order, IPv6 does not.
+            socket.SetSocketOption(level, SocketOptionName.MulticastInterface,
+                v4 ? IPAddress.HostToNetworkOrder(endpoint.InterfaceIndex) : endpoint.InterfaceIndex);
+            socket.SetSocketOption(level, SocketOptionName.MulticastTimeToLive, ttl);
             socket.MulticastLoopback = true;
             return socket;
         }
@@ -93,24 +112,31 @@ internal sealed class UdpChannel : ISsdpChannel
         }
     }
 
-    private Socket Listener()
+    private Socket Listener(AddressFamily family)
     {
-        var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        var v4 = family == AddressFamily.InterNetwork;
+        var level = v4 ? SocketOptionLevel.IP : SocketOptionLevel.IPv6;
+        var socket = new Socket(family, SocketType.Dgram, ProtocolType.Udp);
         try
         {
+            if (!v4) socket.DualMode = false;
             socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-            socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.PacketInformation, true);
-            socket.Bind(new IPEndPoint(IPAddress.Any, SsdpGroup.Port));
-            foreach (var index in _endpoints.Select(e => e.InterfaceIndex).Distinct())
+            socket.SetSocketOption(level, SocketOptionName.PacketInformation, true);
+            socket.Bind(new IPEndPoint(v4 ? IPAddress.Any : IPAddress.IPv6Any, SsdpGroup.Port));
+            foreach (var index in _endpoints.Where(e => e.Address.AddressFamily == family)
+                         .Select(e => e.InterfaceIndex).Distinct())
             {
-                try
+                foreach (var group in v4 ? [SsdpGroup.V4] : SsdpGroup.V6)
                 {
-                    socket.SetSocketOption(SocketOptionLevel.IP, SocketOptionName.AddMembership,
-                        new MulticastOption(SsdpGroup.V4, index));
-                }
-                catch (SocketException e)
-                {
-                    UpnpDiagnostics.Report(e);
+                    try
+                    {
+                        socket.SetSocketOption(level, SocketOptionName.AddMembership,
+                            v4 ? new MulticastOption(group, index) : new IPv6MulticastOption(group, index));
+                    }
+                    catch (SocketException e)
+                    {
+                        UpnpDiagnostics.Report(e);
+                    }
                 }
             }
             return socket;
@@ -146,7 +172,7 @@ internal sealed class UdpChannel : ISsdpChannel
     {
         // Larger than any datagram we accept, so oversized ones are recognised by the parser.
         var buffer = new byte[16 * 1024];
-        var any = new IPEndPoint(IPAddress.Any, 0);
+        var any = new IPEndPoint(socket.AddressFamily == AddressFamily.InterNetwork ? IPAddress.Any : IPAddress.IPv6Any, 0);
         while (!ct.IsCancellationRequested)
         {
             try
@@ -158,10 +184,11 @@ internal sealed class UdpChannel : ISsdpChannel
                     var source = (IPEndPoint)result.RemoteEndPoint;
                     var info = result.PacketInformation;
                     // Linux also delivers groups other sockets joined, so check where it was meant to go.
-                    var endpoint = _endpoints.Where(e => e.InterfaceIndex == info.Interface)
+                    var endpoint = _endpoints.Where(e => e.InterfaceIndex == info.Interface
+                            && e.Address.AddressFamily == socket.AddressFamily)
                         .OrderByDescending(e => e.Contains(source.Address)).FirstOrDefault();
-                    var multicast = info.Address.Equals(SsdpGroup.V4);
-                    if (endpoint is not null && (multicast || info.Address.Equals(endpoint.Address)))
+                    var multicast = SsdpGroup.V6.Any(g => SameAddress(g, info.Address)) || info.Address.Equals(SsdpGroup.V4);
+                    if (endpoint is not null && (multicast || SameAddress(info.Address, endpoint.Address)))
                         writer.TryWrite(new(buffer[..result.ReceivedBytes], source, endpoint, multicast));
                 }
                 else
@@ -182,6 +209,10 @@ internal sealed class UdpChannel : ISsdpChannel
             }
         }
     }
+
+    // IPAddress.Equals also compares the scope ID, which the two sides set differently.
+    private static bool SameAddress(IPAddress a, IPAddress b) =>
+        a.AddressFamily == b.AddressFamily && a.GetAddressBytes().AsSpan().SequenceEqual(b.GetAddressBytes());
 
     public async ValueTask SendAsync(ReadOnlyMemory<byte> data, IPEndPoint destination, LocalEndpointInfo via,
         CancellationToken ct)
