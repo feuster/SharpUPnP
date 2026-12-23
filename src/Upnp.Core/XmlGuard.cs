@@ -46,6 +46,19 @@ internal static class XmlGuard
         return stream.ToArray();
     }
 
+    /// <summary>An element as text without XML declaration, for documents that travel inside another one.</summary>
+    public static string ToText(XElement element)
+    {
+        var text = new StringBuilder();
+        using (var writer = XmlWriter.Create(text, new XmlWriterSettings
+        {
+            OmitXmlDeclaration = true,
+            NewLineHandling = NewLineHandling.Entitize,
+        }))
+            element.Save(writer);
+        return text.ToString();
+    }
+
     /// <summary>Drops characters that XML 1.0 cannot carry.</summary>
     public static string Clean(string value)
     {
