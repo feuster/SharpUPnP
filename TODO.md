@@ -1,0 +1,42 @@
+# TODO
+
+Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
+
+## Done
+
+- [x] Architecture specification (ARCHITECTURE.md)
+- [x] Roadmap (ROADMAP.md)
+- [x] Agents, skills and project rules recorded in CLAUDE.md
+- [x] `git init` (nothing committed yet)
+
+## Phase 0 (results in [docs/spikes.md](docs/spikes.md))
+
+- [x] SDK pin, NuGet config, central versions, build scripts, LICENSE, git files
+- [x] Seven library skeletons, `Upnp.Core.Tests`, dummy controller app, both solutions
+- [x] Clean-copy build on Windows and Ubuntu
+- [x] Spike A: video on Windows x64 and Ubuntu (WSLg)
+- [x] Spike B: multicast on Windows and Ubuntu
+- [ ] CI workflow written, never run (needs a GitHub remote)
+
+## Next
+
+- [x] Commit the current state
+- [ ] Phase 1: Upnp.Core
+
+## Later
+
+- [ ] Phase 2: Upnp.Ssdp
+- [ ] Phase 3: Upnp.WebServer
+- [ ] Phase 4: Upnp.Hosting
+- [ ] Phase 5: Upnp.Server and MediaServer app
+- [ ] Phase 6: Upnp.Controller and Controller app
+- [ ] Phase 7: Upnp.Client
+- [ ] Phase 8: MediaPlayer app
+- [ ] Phase 9: hardening and release 1.0
+
+## Open points
+
+- [ ] DLNA header values: verify against real devices
+- [ ] ARM64 playback: needs test hardware
+- [ ] Real Linux desktop: playback, audio, `VideoView.Content` overlay
+- [ ] Discovery between two machines (phase 2)

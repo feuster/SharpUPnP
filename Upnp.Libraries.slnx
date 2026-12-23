@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Upnp.Client/Upnp.Client.csproj" />
+    <Project Path="src/Upnp.Controller/Upnp.Controller.csproj" />
+    <Project Path="src/Upnp.Core/Upnp.Core.csproj" />
+    <Project Path="src/Upnp.Hosting/Upnp.Hosting.csproj" />
+    <Project Path="src/Upnp.Server/Upnp.Server.csproj" />
+    <Project Path="src/Upnp.Ssdp/Upnp.Ssdp.csproj" />
+    <Project Path="src/Upnp.WebServer/Upnp.WebServer.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Upnp.Core.Tests/Upnp.Core.Tests.csproj" />
+  </Folder>
+</Solution>

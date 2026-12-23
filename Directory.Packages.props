@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup Label="Local packages">
+    <PackageVersion Include="Upnp.Core" Version="$(UpnpVersion)" />
+    <PackageVersion Include="Upnp.Ssdp" Version="$(UpnpVersion)" />
+    <PackageVersion Include="Upnp.WebServer" Version="$(UpnpVersion)" />
+    <PackageVersion Include="Upnp.Hosting" Version="$(UpnpVersion)" />
+    <PackageVersion Include="Upnp.Server" Version="$(UpnpVersion)" />
+    <PackageVersion Include="Upnp.Client" Version="$(UpnpVersion)" />
+    <PackageVersion Include="Upnp.Controller" Version="$(UpnpVersion)" />
+  </ItemGroup>
+  <ItemGroup Label="Tests">
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+</Project>

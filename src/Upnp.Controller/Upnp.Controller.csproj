@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Upnp.Core" />
+    <PackageReference Include="Upnp.Ssdp" />
+    <PackageReference Include="Upnp.WebServer" />
+  </ItemGroup>
+
+</Project>

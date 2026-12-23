@@ -1,0 +1,30 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Pack libraries (Linux)
+        if: runner.os == 'Linux'
+        run: bash build-packages.sh
+      - name: Pack libraries (Windows)
+        if: runner.os == 'Windows'
+        run: ./build-packages.ps1
+        shell: pwsh
+      - run: dotnet test --solution Upnp.Libraries.slnx
+      - run: dotnet build Upnp.Apps.slnx

@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/apps/">
+    <Project Path="apps/Upnp.App.Controller/Upnp.App.Controller.csproj" />
+  </Folder>
+</Solution>

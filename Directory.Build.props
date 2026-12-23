@@ -1,0 +1,22 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <UpnpVersion>0.1.0</UpnpVersion>
+    <Version>$(UpnpVersion)</Version>
+    <Authors>SharpUPnP Contributors</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <DebugType>embedded</DebugType>
+    <EmbedAllSources>true</EmbedAllSources>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <!-- Libraries are Upnp.*; apps (Upnp.App.*) and test projects (*.Tests) are not packed. -->
+  <PropertyGroup Condition="$(MSBuildProjectName.StartsWith('Upnp.')) and !$(MSBuildProjectName.StartsWith('Upnp.App.')) and !$(MSBuildProjectName.EndsWith('.Tests'))">
+    <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>
