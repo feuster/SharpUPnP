@@ -34,6 +34,7 @@ internal sealed class Subscription(string sid, int serviceKey, IUpnpService serv
     public int ServiceKey => serviceKey;
     public IUpnpService Service => service;
     public IPAddress Source => source;
+    public IPAddress Local => local;
     public DateTimeOffset Expires { get; set; }
 
     /// <summary>The number is taken here, so a dropped event shows as a gap. Not thread-safe.</summary>
@@ -45,7 +46,7 @@ internal sealed class Subscription(string sid, int serviceKey, IUpnpService serv
 
     public void Cancel() => _cancelled.Cancel();
 
-    public async Task RunAsync(Func<IReadOnlyList<KeyValuePair<string, string>>> state)
+    public async Task RunAsync(Func<IReadOnlyList<KeyValuePair<string, string>>> state, Func<bool> alive)
     {
         if (Interlocked.Exchange(ref _started, 1) != 0) return;
         var ct = _cancelled.Token;
@@ -65,7 +66,11 @@ internal sealed class Subscription(string sid, int serviceKey, IUpnpService serv
             ct.ThrowIfCancellationRequested();
             await SendAsync(client, 0, initial, ct).ConfigureAwait(false);
             await foreach (var (sequence, body) in _queue.Reader.ReadAllAsync(ct).ConfigureAwait(false))
+            {
+                // Nothing else may call in for a long time, so expiry is checked here too.
+                if (!alive()) break;
                 await SendAsync(client, sequence, body, ct).ConfigureAwait(false);
+            }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

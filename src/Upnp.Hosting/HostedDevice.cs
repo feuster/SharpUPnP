@@ -26,12 +26,14 @@ internal sealed class HostedDevice : IAsyncDisposable
         Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
     private readonly CancellationTokenSource _stop = new();
     private readonly Lazy<Task> _disposal;
+    private readonly Action? _stopped;
     private IAsyncDisposable? _publication;
     private Task _run = Task.CompletedTask;
 
     public HostedDevice(IUpnpDevice device, INetworkInterfaceProvider interfaces, UpnpDeviceHostOptions options,
-        ILoggerFactory logging)
+        ILoggerFactory logging, Action? stopped = null)
     {
+        _stopped = stopped;
         _documents = new(device);
         _subscriptions = new(_documents, logger: logging.CreateLogger<Subscriptions>());
         _interfaces = interfaces;
@@ -72,6 +74,7 @@ internal sealed class HostedDevice : IAsyncDisposable
         _servers.Clear();
         await _subscriptions.DisposeAsync().ConfigureAwait(false);
         foreach (var (service, handler) in _handlers) service.StateChanged -= handler;
+        _stopped?.Invoke();
     }
 
     private void OnChanged(object? sender, EventArgs e) => _changes.Writer.TryWrite(true);
@@ -134,6 +137,7 @@ internal sealed class HostedDevice : IAsyncDisposable
         {
             if (wanted.TryGetValue(address, out var same) && same == endpoint) continue;
             _servers.Remove(address);
+            if (!wanted.ContainsKey(address)) _subscriptions.Drop(address);
             await server.DisposeAsync().ConfigureAwait(false);
         }
 
@@ -146,7 +150,7 @@ internal sealed class HostedDevice : IAsyncDisposable
             try
             {
                 server.Map(new(_documents.BasePath, _documents,
-                    new ActionDispatcher(_documents, () => new Uri(server.BaseAddresses[0], _documents.BasePath)),
+                    new ActionDispatcher(_documents, () => new Uri(server.BaseAddresses[0], _documents.BasePath + "/")),
                     _subscriptions));
                 await server.StartAsync([new(endpoint.Address, endpoint.PrefixLength)], ct).ConfigureAwait(false);
                 _locations[address] = new Uri(server.BaseAddresses[0], $"{_documents.BasePath}/description.xml");

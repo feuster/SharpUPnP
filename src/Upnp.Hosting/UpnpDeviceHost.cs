@@ -12,7 +12,8 @@ public sealed class UpnpDeviceHostOptions
     /// <summary>SERVER header, "OS/version UPnP/1.1 product/version".</summary>
     public string Server { get; set; } = DefaultServer();
 
-    /// <summary>HTTP port on every address; 0 picks a free one for each.</summary>
+    /// <summary>HTTP port on every address; 0 picks a free one for each. A fixed port serves one device at a
+    /// time.</summary>
     public int Port { get; set; }
 
     /// <summary>TTL of SSDP multicast datagrams.</summary>
@@ -29,6 +30,7 @@ public interface IUpnpDeviceHost
     /// <summary>Serves and announces the device until the result is disposed.</summary>
     /// <param name="device">The root device; its tree must not change while it is hosted.</param>
     /// <param name="ct">Cancels the start.</param>
+    /// <exception cref="InvalidOperationException">The fixed port already serves a device.</exception>
     Task<IAsyncDisposable> StartAsync(IUpnpDevice device, CancellationToken ct);
 }
 
@@ -38,6 +40,7 @@ public sealed class UpnpDeviceHost : IUpnpDeviceHost
     private readonly INetworkInterfaceProvider _interfaces;
     private readonly UpnpDeviceHostOptions _options;
     private readonly ILoggerFactory _logging;
+    private int _portTaken;
     private readonly Func<INetworkInterfaceProvider, ISsdpPublisher> _publisher;
 
     /// <summary>Hosts devices on the addresses of a provider.</summary>
@@ -59,14 +62,20 @@ public sealed class UpnpDeviceHost : IUpnpDeviceHost
     public async Task<IAsyncDisposable> StartAsync(IUpnpDevice device, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        var hosted = new HostedDevice(device, _interfaces, _options, _logging);
+        var fixedPort = _options.Port != 0;
+        if (fixedPort && Interlocked.Exchange(ref _portTaken, 1) != 0)
+            throw new InvalidOperationException($"Port {_options.Port} already serves a device; use port 0.");
+        HostedDevice? hosted = null;
         try
         {
+            hosted = new HostedDevice(device, _interfaces, _options, _logging,
+                fixedPort ? () => Volatile.Write(ref _portTaken, 0) : null);
             await hosted.StartAsync(_publisher, ct).ConfigureAwait(false);
         }
         catch
         {
-            await hosted.DisposeAsync().ConfigureAwait(false);
+            if (hosted is not null) await hosted.DisposeAsync().ConfigureAwait(false);
+            else if (fixedPort) Volatile.Write(ref _portTaken, 0);
             throw;
         }
         return hosted;

@@ -170,6 +170,18 @@ public sealed class EventTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Nothing_queued_is_sent_after_expiry()
+    {
+        _listener.Hold["a"] = new();
+        Subscribe();
+        await _listener.NextAsync();
+        Change("1");
+        _clock.Now += TimeSpan.FromSeconds(1801);
+        _listener.Hold["a"].SetResult();
+        await _listener.AssertSilentAsync();
+    }
+
+    [Fact]
     public async Task Slow_subscriber_does_not_block_others()
     {
         _listener.Hold["slow"] = new();

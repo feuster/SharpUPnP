@@ -65,6 +65,18 @@ internal sealed class Subscriptions(DeviceDocuments documents, TimeProvider? tim
         }
     }
 
+    /// <summary>Ends the subscriptions made on an address that is gone: their events could never leave.</summary>
+    public void Drop(IPAddress local)
+    {
+        var gone = local.GetAddressBytes();
+        lock (_lock)
+        {
+            foreach (var subscription in _active.Values
+                .Where(s => s.Local.GetAddressBytes().AsSpan().SequenceEqual(gone)).ToList())
+                Remove(subscription);
+        }
+    }
+
     /// <summary>Queues an event for every subscriber of a service. Never waits for one.</summary>
     public void Publish(int serviceKey, IReadOnlyDictionary<string, string> changes)
     {
@@ -104,6 +116,15 @@ internal sealed class Subscriptions(DeviceDocuments documents, TimeProvider? tim
                 : null;
     }
 
+    private bool Alive(Subscription subscription)
+    {
+        lock (_lock)
+        {
+            Purge();
+            return _active.ContainsKey(subscription.Sid);
+        }
+    }
+
     private void Purge()
     {
         var now = _time.GetUtcNow();
@@ -123,7 +144,7 @@ internal sealed class Subscriptions(DeviceDocuments documents, TimeProvider? tim
         {
             if (!_active.ContainsKey(subscription.Sid)) return;
             var sender = Task.Run(() => subscription.RunAsync(() => Evented(subscription.Service,
-                subscription.Service.GetEventedState())));
+                subscription.Service.GetEventedState()), () => Alive(subscription)));
             _senders.Add(sender);
             sender.ContinueWith(done =>
             {

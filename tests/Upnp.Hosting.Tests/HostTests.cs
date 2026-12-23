@@ -119,7 +119,7 @@ public class HostTests
 
         Assert.Contains("SetTargetResponse", await CallAsync(location, description, "1"));
         Assert.Equal("1", (await listener.NextAsync()).Properties["Status"]);
-        Assert.Equal(new Uri(location, ".").AbsoluteUri, seenBase!.AbsoluteUri + "/");
+        Assert.Equal(new Uri(location, "."), seenBase);
     }
 
     [Fact]
@@ -161,6 +161,42 @@ public class HostTests
         release.SetResult();
         Assert.Contains("SetTargetResponse", await call);
         Assert.Equal(removed, _publisher.Location(2)); // still answers for a late datagram
+    }
+
+    [Fact]
+    public async Task Subscriptions_of_a_removed_address_end()
+    {
+        await using var listener = await Listener.StartAsync();
+        await using var running = await StartAsync(1, 2);
+        var description = await DescriptionAsync(_publisher.Location(2));
+        var events = description.Device.Services[0].EventSubUrl!;
+
+        using var subscribe = new HttpRequestMessage(new("SUBSCRIBE"),
+            description.Resolve(_publisher.Location(2), events));
+        subscribe.Headers.TryAddWithoutValidation("CALLBACK", $"<{listener.Url()}>");
+        subscribe.Headers.TryAddWithoutValidation("NT", "upnp:event");
+        using var subscribed = await _client.SendAsync(subscribe, Ct);
+        await listener.NextAsync();
+
+        _interfaces.Set(FakeInterfaces.Loopback(1));
+        await WaitAsync(() => _publisher.Changes > 0);
+
+        using var renew = new HttpRequestMessage(new("SUBSCRIBE"),
+            description.Resolve(_publisher.Location(1), events));
+        renew.Headers.TryAddWithoutValidation("SID", subscribed.Headers.GetValues("SID").Single());
+        using var renewed = await _client.SendAsync(renew, Ct);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, renewed.StatusCode);
+    }
+
+    [Fact]
+    public async Task Second_device_on_a_fixed_port_is_refused()
+    {
+        _interfaces.Set();
+        var host = new UpnpDeviceHost(_interfaces, new() { Port = 49555 }, null, list => new FakePublisher(list));
+        var first = await host.StartAsync(new FakeDevice(), Ct);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => host.StartAsync(new FakeDevice(), Ct));
+        await first.DisposeAsync();
+        await (await host.StartAsync(new FakeDevice(), Ct)).DisposeAsync();
     }
 
     [Fact]
