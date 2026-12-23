@@ -4,7 +4,7 @@ using Upnp.WebServer;
 namespace Upnp.Hosting;
 
 /// <summary>Checks a call against the service description and runs it. One per served address.</summary>
-internal sealed class ActionDispatcher(DeviceDocuments documents, Uri baseUrl) : ISoapActionHandler
+internal sealed class ActionDispatcher(DeviceDocuments documents, Func<Uri> baseUrl) : ISoapActionHandler
 {
     public async ValueTask<SoapResponse> HandleAsync(string service, SoapRequest request, CancellationToken ct)
     {
@@ -18,7 +18,7 @@ internal sealed class ActionDispatcher(DeviceDocuments documents, Uri baseUrl) :
         var arguments = Ordered(action, ArgumentDirection.In, request.Arguments,
             UpnpErrorCode.InvalidArgs, "Invalid Args");
         var response = await target
-            .InvokeAsync(new(target.ServiceType, action.Name, arguments), baseUrl, ct).ConfigureAwait(false);
+            .InvokeAsync(new(target.ServiceType, action.Name, arguments), baseUrl(), ct).ConfigureAwait(false);
         return new(target.ServiceType, action.Name,
             Ordered(action, ArgumentDirection.Out, response.Arguments, UpnpErrorCode.ActionFailed, "Action Failed"));
     }

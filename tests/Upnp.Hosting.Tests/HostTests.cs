@@ -1,0 +1,235 @@
+using System.Net;
+using System.Text;
+using Microsoft.Extensions.DependencyInjection;
+using Upnp.Core;
+using Upnp.Ssdp;
+using Xunit;
+
+namespace Upnp.Hosting.Tests;
+
+internal sealed class FakeInterfaces : INetworkInterfaceProvider
+{
+    public IReadOnlyList<LocalEndpointInfo> Current { get; private set; } = [];
+    public event EventHandler? Changed;
+
+    public static LocalEndpointInfo Loopback(byte host) => new(new IPAddress([127, 0, 0, host]), 8, 1, "lo");
+
+    public void Set(params LocalEndpointInfo[] endpoints)
+    {
+        Current = endpoints;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public IReadOnlyList<LocalEndpointInfo> GetEligibleInterfaces() => Current;
+}
+
+/// <summary>Stands in for SSDP: remembers what it was told to announce.</summary>
+internal sealed class FakePublisher(INetworkInterfaceProvider interfaces) : ISsdpPublisher, IAsyncDisposable
+{
+    public SsdpAdvertisement Ad { get; private set; } = null!;
+    public INetworkInterfaceProvider Interfaces => interfaces;
+    public int Changes;
+    public Func<Task>? ByeBye { get; set; }
+
+    public Task<IAsyncDisposable> PublishAsync(SsdpAdvertisement advertisement, CancellationToken ct)
+    {
+        Ad = advertisement;
+        interfaces.Changed += (_, _) => Interlocked.Increment(ref Changes);
+        return Task.FromResult<IAsyncDisposable>(this);
+    }
+
+    public Uri Location(byte host) => Ad.Location(new IPAddress([127, 0, 0, host]));
+
+    public async ValueTask DisposeAsync()
+    {
+        if (ByeBye is { } check) await check();
+    }
+}
+
+public class HostTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private readonly FakeInterfaces _interfaces = new();
+    private readonly FakeService _service = new();
+    private readonly HttpClient _client = new();
+    private FakePublisher _publisher = null!;
+
+    private Task<IAsyncDisposable> StartAsync(params byte[] hosts)
+    {
+        _interfaces.Set([.. hosts.Select(FakeInterfaces.Loopback)]);
+        var host = new UpnpDeviceHost(_interfaces, null, null, list => _publisher = new(list));
+        return host.StartAsync(new FakeDevice { Services = [_service] }, Ct);
+    }
+
+    private async Task<DeviceDescription> DescriptionAsync(Uri location) =>
+        DeviceDescriptionSerializer.Read(await _client.GetByteArrayAsync(location, Ct));
+
+    private static async Task WaitAsync(Func<bool> condition)
+    {
+        for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(50, Ct);
+        Assert.True(condition());
+    }
+
+    private async Task<string> CallAsync(Uri location, DeviceDescription description, string value)
+    {
+        var service = description.Device.Services[0];
+        using var request = new HttpRequestMessage(HttpMethod.Post,
+            description.Resolve(location, service.ControlUrl))
+        {
+            Content = new ByteArrayContent(SoapSerializer.WriteRequest(
+                new(service.ServiceType, "SetTarget", [new("newTargetValue", value)]))),
+        };
+        request.Headers.TryAddWithoutValidation("SOAPACTION", $"\"{service.ServiceType}#SetTarget\"");
+        using var response = await _client.SendAsync(request, Ct);
+        return Encoding.UTF8.GetString(await response.Content.ReadAsByteArrayAsync(Ct));
+    }
+
+    [Fact]
+    public async Task Announced_location_serves_the_description()
+    {
+        await using var running = await StartAsync(1);
+        var description = await DescriptionAsync(_publisher.Location(1));
+        Assert.Equal("Lamp", description.Device.FriendlyName);
+        Assert.Equal(description.ConfigId, _publisher.Ad.ConfigId);
+        Assert.Contains("UPnP/1.1 SharpUPnP/", _publisher.Ad.Server);
+    }
+
+    [Fact]
+    public async Task Action_and_events_work_end_to_end()
+    {
+        await using var listener = await Listener.StartAsync();
+        Uri? seenBase = null;
+        _service.Invoke = (request, baseUrl, _) =>
+        {
+            seenBase = baseUrl;
+            _service.Change("Status", request.Arguments[0].Value);
+            return ValueTask.FromResult(new SoapResponse(request.ServiceType, request.ActionName, []));
+        };
+        await using var running = await StartAsync(1);
+        var location = _publisher.Location(1);
+        var description = await DescriptionAsync(location);
+
+        using var subscribe = new HttpRequestMessage(new("SUBSCRIBE"),
+            description.Resolve(location, description.Device.Services[0].EventSubUrl!));
+        subscribe.Headers.TryAddWithoutValidation("CALLBACK", $"<{listener.Url()}>");
+        subscribe.Headers.TryAddWithoutValidation("NT", "upnp:event");
+        using var subscribed = await _client.SendAsync(subscribe, Ct);
+        Assert.Equal(HttpStatusCode.OK, subscribed.StatusCode);
+        Assert.Equal("0", (await listener.NextAsync()).Properties["Status"]);
+
+        Assert.Contains("SetTargetResponse", await CallAsync(location, description, "1"));
+        Assert.Equal("1", (await listener.NextAsync()).Properties["Status"]);
+        Assert.Equal(new Uri(location, ".").AbsoluteUri, seenBase!.AbsoluteUri + "/");
+    }
+
+    [Fact]
+    public async Task New_address_is_announced_after_its_server_listens()
+    {
+        await using var running = await StartAsync(1);
+        string? fetched = null;
+        _publisher.Interfaces.Changed += (_, _) =>
+        {
+            if (_publisher.Interfaces.GetEligibleInterfaces().Count == 2)
+                fetched = _client.GetStringAsync(_publisher.Location(2), Ct).GetAwaiter().GetResult();
+        };
+        _interfaces.Set(FakeInterfaces.Loopback(1), FakeInterfaces.Loopback(2));
+        await WaitAsync(() => fetched is not null);
+        Assert.Contains("Lamp", fetched);
+    }
+
+    [Fact]
+    public async Task Removed_address_stops_listening_and_a_running_call_on_another_survives()
+    {
+        var release = new TaskCompletionSource();
+        var entered = new TaskCompletionSource();
+        _service.Invoke = async (request, _, _) =>
+        {
+            entered.SetResult();
+            await release.Task;
+            return new(request.ServiceType, request.ActionName, []);
+        };
+        await using var running = await StartAsync(1, 2);
+        var removed = _publisher.Location(2);
+        var location = _publisher.Location(1);
+        var call = CallAsync(location, await DescriptionAsync(location), "1");
+        await entered.Task.WaitAsync(Ct);
+
+        _interfaces.Set(FakeInterfaces.Loopback(1));
+        await WaitAsync(() => _publisher.Changes > 0);
+        using var fresh = new HttpClient();
+        await Assert.ThrowsAsync<HttpRequestException>(() => fresh.GetStringAsync(removed, Ct));
+        release.SetResult();
+        Assert.Contains("SetTargetResponse", await call);
+        Assert.Equal(removed, _publisher.Location(2)); // still answers for a late datagram
+    }
+
+    [Fact]
+    public async Task Unchanged_set_is_still_forwarded()
+    {
+        await using var running = await StartAsync(1);
+        _interfaces.Set(FakeInterfaces.Loopback(1));
+        await WaitAsync(() => _publisher.Changes > 0);
+    }
+
+    [Fact]
+    public async Task No_network_at_start_is_not_an_error()
+    {
+        await using var running = await StartAsync();
+        Assert.Empty(_publisher.Interfaces.GetEligibleInterfaces());
+        _interfaces.Set(FakeInterfaces.Loopback(1));
+        await WaitAsync(() => _publisher.Interfaces.GetEligibleInterfaces().Count == 1);
+        Assert.Contains("Lamp", await _client.GetStringAsync(_publisher.Location(1), Ct));
+    }
+
+    [Fact]
+    public async Task Address_that_cannot_be_served_is_not_announced()
+    {
+        // The web server refuses public addresses, as a bind would refuse a tentative one.
+        _interfaces.Set(new LocalEndpointInfo(IPAddress.Parse("8.8.8.8"), 24, 1, "x"), FakeInterfaces.Loopback(1));
+        var host = new UpnpDeviceHost(_interfaces, null, null, list => _publisher = new(list));
+        await using var running = await host.StartAsync(new FakeDevice(), Ct);
+        Assert.Equal(FakeInterfaces.Loopback(1), Assert.Single(_publisher.Interfaces.GetEligibleInterfaces()));
+        Assert.NotNull(_publisher.Ad.Location(IPAddress.Parse("8.8.8.8")));
+    }
+
+    [Fact]
+    public async Task Dispose_sends_byebye_before_closing_and_detaches()
+    {
+        var running = await StartAsync(1);
+        var location = _publisher.Location(1);
+        string? duringByeBye = null;
+        _publisher.ByeBye = async () => duringByeBye = await _client.GetStringAsync(location, Ct);
+        Assert.True(_service.HasListener);
+
+        await running.DisposeAsync();
+        await running.DisposeAsync();
+
+        Assert.Contains("Lamp", duringByeBye);
+        Assert.False(_service.HasListener);
+        using var fresh = new HttpClient();
+        await Assert.ThrowsAsync<HttpRequestException>(() => fresh.GetStringAsync(location, Ct));
+    }
+
+    [Fact]
+    public async Task Dispose_during_a_change_ends_cleanly()
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            var running = await StartAsync(1);
+            _interfaces.Set(FakeInterfaces.Loopback(2), FakeInterfaces.Loopback(3));
+            _service.Change("Status", "1");
+            await running.DisposeAsync();
+            using var fresh = new HttpClient();
+            await Assert.ThrowsAsync<HttpRequestException>(() => fresh.GetStringAsync(_publisher.Location(1), Ct));
+        }
+    }
+
+    [Fact]
+    public async Task Registration_resolves_the_host()
+    {
+        var services = new ServiceCollection();
+        services.AddUpnpDeviceHost(o => o.Port = 0);
+        await using var provider = services.BuildServiceProvider();
+        Assert.IsType<UpnpDeviceHost>(provider.GetRequiredService<IUpnpDeviceHost>());
+    }
+}

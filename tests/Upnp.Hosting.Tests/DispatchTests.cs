@@ -21,7 +21,7 @@ public class DispatchTests
 
     private ValueTask<SoapResponse> Call(string action, string type = Type, string service = "0",
         params (string Name, string Value)[] arguments) =>
-        new ActionDispatcher(new(new FakeDevice { Services = [_service] }), BaseUrl).HandleAsync(service,
+        new ActionDispatcher(new(new FakeDevice { Services = [_service] }), () => BaseUrl).HandleAsync(service,
             new(type, action, [.. arguments.Select(a => new KeyValuePair<string, string>(a.Name, a.Value))]),
             TestContext.Current.CancellationToken);
 

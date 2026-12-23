@@ -1,17 +1,20 @@
 using System.Globalization;
+using System.Net;
 using System.Security.Cryptography;
 using Upnp.Core;
+using Upnp.WebServer;
 
 namespace Upnp.Hosting;
 
 /// <summary>The descriptions of one device tree, built once.</summary>
-internal sealed class DeviceDocuments
+internal sealed class DeviceDocuments : IDescriptionProvider
 {
     private readonly Dictionary<string, byte[]> _documents = new(StringComparer.Ordinal);
     private readonly List<IUpnpService> _services = [];
 
     public DeviceDocuments(IUpnpDevice device)
     {
+        Root = device;
         var udn = device.Udn.Value;
         if (udn.StartsWith("uuid:", StringComparison.Ordinal)) udn = udn["uuid:".Length..];
         BasePath = "/" + string.Concat(udn.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-'));
@@ -29,6 +32,8 @@ internal sealed class DeviceDocuments
         _documents["description.xml"] = DeviceDescriptionSerializer.Write(new(root, null, ConfigId));
     }
 
+    public IUpnpDevice Root { get; }
+
     public string BasePath { get; }
 
     public int ConfigId { get; }
@@ -42,6 +47,9 @@ internal sealed class DeviceDocuments
         xml = document;
         return found;
     }
+
+    bool IDescriptionProvider.TryGet(string path, IPAddress localAddress, out ReadOnlyMemory<byte> xml) =>
+        TryGet(path, out xml);
 
     /// <summary>The service of a URL segment, or null.</summary>
     public IUpnpService? Find(string key, out int index) =>

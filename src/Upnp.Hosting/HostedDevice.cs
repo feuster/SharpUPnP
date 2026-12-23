@@ -1,0 +1,211 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Threading.Channels;
+using Microsoft.Extensions.Logging;
+using Upnp.Core;
+using Upnp.Ssdp;
+using Upnp.WebServer;
+
+namespace Upnp.Hosting;
+
+/// <summary>One running device: a web server per address, the announcement and the subscriptions.</summary>
+internal sealed class HostedDevice : IAsyncDisposable
+{
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
+
+    private readonly DeviceDocuments _documents;
+    private readonly Subscriptions _subscriptions;
+    private readonly INetworkInterfaceProvider _interfaces;
+    private readonly UpnpDeviceHostOptions _options;
+    private readonly ILoggerFactory _logging;
+    private readonly Announced _announced = new();
+    private readonly Dictionary<IPAddress, (UpnpWebServer Server, LocalEndpointInfo Endpoint)> _servers = [];
+    private readonly ConcurrentDictionary<IPAddress, Uri> _locations = new();
+    private readonly List<(IUpnpService Service, EventHandler<StateChangedEventArgs> Handler)> _handlers = [];
+    private readonly Channel<bool> _changes =
+        Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
+    private readonly CancellationTokenSource _stop = new();
+    private readonly Lazy<Task> _disposal;
+    private IAsyncDisposable? _publication;
+    private Task _run = Task.CompletedTask;
+
+    public HostedDevice(IUpnpDevice device, INetworkInterfaceProvider interfaces, UpnpDeviceHostOptions options,
+        ILoggerFactory logging)
+    {
+        _documents = new(device);
+        _subscriptions = new(_documents, logger: logging.CreateLogger<Subscriptions>());
+        _interfaces = interfaces;
+        _options = options;
+        _logging = logging;
+        _disposal = new(StopAsync);
+    }
+
+    public async Task StartAsync(Func<INetworkInterfaceProvider, ISsdpPublisher> publisher, CancellationToken ct)
+    {
+        for (var key = 0; key < _documents.Services.Count; key++)
+        {
+            var service = _documents.Services[key];
+            var serviceKey = key;
+            EventHandler<StateChangedEventArgs> handler = (_, e) => Publish(serviceKey, e.Changes);
+            service.StateChanged += handler;
+            _handlers.Add((service, handler));
+        }
+
+        _interfaces.Changed += OnChanged;
+        var failed = await ApplyAsync(forward: false, ct).ConfigureAwait(false);
+        _publication = await publisher(_announced)
+            .PublishAsync(new(_documents.Root, Location, _documents.ConfigId, _options.Server), ct)
+            .ConfigureAwait(false);
+        _run = Task.Run(() => RunAsync(failed), CancellationToken.None);
+    }
+
+    public ValueTask DisposeAsync() => new(_disposal.Value);
+
+    private async Task StopAsync()
+    {
+        _interfaces.Changed -= OnChanged;
+        await _stop.CancelAsync().ConfigureAwait(false);
+        await _run.ConfigureAwait(false);
+        // Byebye first, while the descriptions are still served.
+        if (_publication is not null) await _publication.DisposeAsync().ConfigureAwait(false);
+        await Task.WhenAll(_servers.Values.Select(s => s.Server.DisposeAsync().AsTask())).ConfigureAwait(false);
+        _servers.Clear();
+        await _subscriptions.DisposeAsync().ConfigureAwait(false);
+        foreach (var (service, handler) in _handlers) service.StateChanged -= handler;
+    }
+
+    private void OnChanged(object? sender, EventArgs e) => _changes.Writer.TryWrite(true);
+
+    // Runs under the service's own locks, perhaps: only queue.
+    private void Publish(int serviceKey, IReadOnlyDictionary<string, string> changes)
+    {
+        try
+        {
+            _subscriptions.Publish(serviceKey, changes);
+        }
+        catch (Exception e)
+        {
+            UpnpDiagnostics.Report(e);
+        }
+    }
+
+    // All changes of the servers happen here, one after the other.
+    private async Task RunAsync(bool failed)
+    {
+        var stop = _stop.Token;
+        while (!stop.IsCancellationRequested)
+        {
+            try
+            {
+                var changed = true;
+                using (var wait = CancellationTokenSource.CreateLinkedTokenSource(stop))
+                {
+                    if (failed) wait.CancelAfter(RetryDelay);
+                    try
+                    {
+                        await _changes.Reader.ReadAsync(wait.Token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (!stop.IsCancellationRequested)
+                    {
+                        changed = false;
+                    }
+                }
+                failed = await ApplyAsync(changed, stop).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+            }
+            catch (Exception e)
+            {
+                UpnpDiagnostics.Report(e);
+                failed = true;
+            }
+        }
+    }
+
+    /// <summary>Matches the servers to the addresses. True when an address could not be served.</summary>
+    /// <param name="forward">Tell the publisher even if the set is the same: multicast joins may need renewing.</param>
+    /// <param name="ct">Stops the start of servers.</param>
+    private async Task<bool> ApplyAsync(bool forward, CancellationToken ct)
+    {
+        var wanted = _interfaces.GetEligibleInterfaces().DistinctBy(e => Key(e.Address))
+            .ToDictionary(e => Key(e.Address));
+        foreach (var (address, (server, endpoint)) in _servers.ToList())
+        {
+            if (wanted.TryGetValue(address, out var same) && same == endpoint) continue;
+            _servers.Remove(address);
+            await server.DisposeAsync().ConfigureAwait(false);
+        }
+
+        var failed = false;
+        foreach (var (address, endpoint) in wanted)
+        {
+            if (_servers.ContainsKey(address)) continue;
+            var server = new UpnpWebServer(new(_options.Server, _options.Port),
+                _logging.CreateLogger<UpnpWebServer>());
+            try
+            {
+                server.Map(new(_documents.BasePath, _documents,
+                    new ActionDispatcher(_documents, () => new Uri(server.BaseAddresses[0], _documents.BasePath)),
+                    _subscriptions));
+                await server.StartAsync([new(endpoint.Address, endpoint.PrefixLength)], ct).ConfigureAwait(false);
+                _locations[address] = new Uri(server.BaseAddresses[0], $"{_documents.BasePath}/description.xml");
+                _servers[address] = (server, endpoint);
+            }
+            catch (Exception e) when (!ct.IsCancellationRequested)
+            {
+                // For example a new IPv6 address that is still tentative.
+                UpnpDiagnostics.Report(e);
+                await server.DisposeAsync().ConfigureAwait(false);
+                failed = true;
+            }
+            catch
+            {
+                await server.DisposeAsync().ConfigureAwait(false);
+                throw;
+            }
+        }
+
+        var served = wanted.Where(w => _servers.ContainsKey(w.Key)).Select(w => w.Value).ToList();
+        if (forward || !served.SequenceEqual(_announced.Current)) _announced.Set(served);
+        return failed;
+    }
+
+    // Must never throw: that would end the publication. Old entries stay for late datagrams.
+    private Uri Location(IPAddress local) =>
+        _locations.TryGetValue(Key(local), out var location)
+            ? location
+            : new UriBuilder("http", Key(local).ToString(), _options.Port,
+                $"{_documents.BasePath}/description.xml").Uri;
+
+    // Without the zone.
+    private static IPAddress Key(IPAddress address) => new(address.GetAddressBytes());
+
+    /// <summary>What the publisher sees: only addresses whose server listens.</summary>
+    private sealed class Announced : INetworkInterfaceProvider
+    {
+        private volatile IReadOnlyList<LocalEndpointInfo> _current = [];
+
+        public IReadOnlyList<LocalEndpointInfo> Current => _current;
+
+        public event EventHandler? Changed;
+
+        public IReadOnlyList<LocalEndpointInfo> GetEligibleInterfaces() => _current;
+
+        public void Set(IReadOnlyList<LocalEndpointInfo> endpoints)
+        {
+            _current = endpoints;
+            foreach (var handler in Delegate.EnumerateInvocationList(Changed))
+            {
+                try
+                {
+                    handler(this, EventArgs.Empty);
+                }
+                catch (Exception e)
+                {
+                    UpnpDiagnostics.Report(e);
+                }
+            }
+        }
+    }
+}
