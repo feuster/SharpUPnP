@@ -41,5 +41,5 @@ builder.Services.AddUpnpMediaServer<FolderLibrary>(o =>
 var app = builder.Build();
 var services = app.Services.GetServices<IHostedService>().OfType<BackgroundService>().ToList();
 await app.RunAsync();
-// The host only logs a failed service; a non-zero code lets systemd or Windows restart it.
+// The host only logs a failed service; a non-zero code lets systemd restart it.
 return services.Any(s => s.ExecuteTask?.IsFaulted == true) ? 1 : 0;

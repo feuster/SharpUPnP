@@ -24,9 +24,10 @@ internal sealed record MediaMetadata(string? Title = null, string? Artist = null
             using var stream = Open(path);
             return kind == MediaKind.Audio ? Audio(stream, mimeType) : Visual(stream);
         }
-        catch (Exception)
+        catch (Exception e)
         {
-            return new(Failed: true);
+            // Only a file that could not be read is worth another try, not an unknown format.
+            return new(Failed: e is IOException or UnauthorizedAccessException);
         }
     }
 

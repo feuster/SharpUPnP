@@ -330,6 +330,15 @@ public sealed class FolderTests : IDisposable
     }
 
     [Fact]
+    public void A_format_without_a_reader_is_not_read_again()
+    {
+        var path = _folder.File("a.mkv", [1, 2, 3]);
+        var scanner = new FolderScanner([_folder.Root], Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        var first = scanner.Scan(new(), Ct);
+        Assert.Same(first.Files[path].Metadata, scanner.Scan(first, Ct).Files[path].Metadata);
+    }
+
+    [Fact]
     public async Task Missing_folder_is_not_fatal()
     {
         _folder.File("a.wav", MediaFolder.Wav());
