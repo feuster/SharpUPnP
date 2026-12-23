@@ -1,5 +1,6 @@
 using System.Globalization;
 using MetadataExtractor;
+using MetadataExtractor.Formats.Avi;
 using MetadataExtractor.Formats.Exif;
 using MetadataExtractor.Formats.QuickTime;
 using Directory = MetadataExtractor.Directory;
@@ -64,7 +65,7 @@ internal sealed record MediaMetadata(string? Title = null, string? Artist = null
             .OrderByDescending(s => (long)s.Width!.Value * s.Height!.Value)
             .FirstOrDefault();
         var duration = directories.OfType<QuickTimeMovieHeaderDirectory>().FirstOrDefault()?
-            .GetObject(QuickTimeMovieHeaderDirectory.TagDuration) as TimeSpan?;
+            .GetObject(QuickTimeMovieHeaderDirectory.TagDuration) as TimeSpan? ?? AviDuration(directories);
         var taken = directories.OfType<ExifSubIfdDirectory>().FirstOrDefault()?
             .GetDescription(ExifDirectoryBase.TagDateTimeOriginal);
         var date = DateTime.TryParseExact(taken, "yyyy:MM:dd HH:mm:ss", CultureInfo.InvariantCulture,
@@ -75,6 +76,11 @@ internal sealed record MediaMetadata(string? Title = null, string? Artist = null
         return new(Date: date, Duration: duration > TimeSpan.Zero ? duration : null,
             Resolution: width > 0 ? $"{width}x{height}" : null);
     }
+
+    // The library has the AVI duration only as text.
+    private static TimeSpan? AviDuration(IReadOnlyList<Directory> directories) =>
+        TimeSpan.TryParse(directories.OfType<AviDirectory>().FirstOrDefault()?.GetString(AviDirectory.TagDuration),
+            CultureInfo.InvariantCulture, out var duration) ? duration : null;
 
     private static int? Number(Directory directory, string name) =>
         directory.Tags.FirstOrDefault(t => t.Name == name) is { } tag && directory.TryGetInt32(tag.Type, out var value)

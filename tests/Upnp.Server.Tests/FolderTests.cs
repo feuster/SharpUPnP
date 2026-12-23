@@ -236,6 +236,31 @@ public sealed class FolderTests : IDisposable
     }
 
     [Fact]
+    public async Task Avi_has_duration_and_resolution()
+    {
+        // Main header, then one video stream of 25 frames at 25 per second.
+        var bytes = new MemoryStream();
+        using var writer = new BinaryWriter(bytes);
+        writer.Write("RIFF"u8);
+        writer.Write(4 + 12 + 64 + 12 + 64);
+        writer.Write("AVI LIST"u8);
+        writer.Write(4 + 64 + 12 + 64);
+        writer.Write("hdrlavih"u8);
+        writer.Write(56);
+        foreach (var value in (int[])[40000, 0, 0, 0, 25, 0, 1, 0, 320, 240, 0, 0, 0, 0]) writer.Write(value);
+        writer.Write("LIST"u8);
+        writer.Write(4 + 64);
+        writer.Write("strlstrh"u8);
+        writer.Write(56);
+        writer.Write("vidsMJPG"u8);
+        foreach (var value in (int[])[0, 0, 0, 1, 25, 0, 25, 0, 0, 0, 0, 0]) writer.Write(value);
+        _folder.File("v.avi", bytes.ToArray());
+
+        var resource = (await All(await Scan(_folder.Library())))[0].Resources[0];
+        Assert.Equal((TimeSpan.FromSeconds(1), "320x240"), (resource.Duration, resource.Resolution));
+    }
+
+    [Fact]
     public async Task Missing_folder_is_not_fatal()
     {
         _folder.File("a.wav", MediaFolder.Wav());
