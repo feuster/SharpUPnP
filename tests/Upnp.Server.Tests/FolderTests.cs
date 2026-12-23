@@ -338,6 +338,17 @@ public sealed class FolderTests : IDisposable
         Assert.Same(first.Files[path].Metadata, scanner.Scan(first, Ct).Files[path].Metadata);
     }
 
+    [Theory]
+    [InlineData("audioItem", "mp3 mp2 flac m4a m4b aac ogg oga opus wav aif aiff wma ape wv mpc dsf dff mka ac3 dts")]
+    [InlineData("videoItem", "mp4 m4v mkv webm avi divx mov mpg mpeg m2v ts m2ts mts vob wmv asf flv 3gp ogv ogm")]
+    [InlineData("imageItem", "jpg jpeg png gif bmp webp tif tiff heic heif avif")]
+    public async Task Common_extensions_are_published(string kind, string extensions)
+    {
+        foreach (var extension in extensions.Split(' ')) _folder.File($"{extension}.{extension.ToUpperInvariant()}", [1]);
+        var found = await All(await Scan(_folder.Library()), $"upnp:class derivedfrom \"object.item.{kind}\"");
+        Assert.Equal(extensions.Split(' ').Order(), found.Select(i => i.Title).Order());
+    }
+
     [Fact]
     public async Task Missing_folder_is_not_fatal()
     {

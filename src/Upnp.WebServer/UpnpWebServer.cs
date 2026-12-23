@@ -99,6 +99,8 @@ public sealed class UpnpWebServer : IUpnpWebServer
             kestrel.AddServerHeader = false;
             kestrel.Limits.MaxConcurrentConnections = MaxConnections;
             kestrel.Limits.MaxRequestBodySize = MaxBodyBytes;
+            // Twice the default: more is ready when a player seeks or the disk hesitates.
+            kestrel.Limits.MaxResponseBufferSize = 128 * 1024;
             foreach (var subnet in _subnets)
             {
                 kestrel.Listen(subnet.Address, _options.Port, listen =>

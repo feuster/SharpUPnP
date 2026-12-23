@@ -15,7 +15,10 @@ Settings (`appsettings.json`, section `MediaServer`, or the command line):
 | `Port` | HTTP port; 0 picks a free one on every address. Set a fixed one for firewall rules. |
 | `StateDirectory` | Where the device ID is kept. |
 
-Links and hidden or system files are not published.
+Published by extension: audio (MP3, FLAC, M4A, AAC, OGG, Opus, WAV, AIFF, WMA, APE, WavPack, DSD, AC3, DTS and more),
+video (MP4, MKV, WebM, AVI, DivX, MOV, MPEG, TS, M2TS, VOB, WMV, FLV, 3GP, OGV) and images (JPEG, PNG, GIF, BMP,
+WebP, TIFF, HEIC, AVIF). The server does not convert: the player has to support the format itself. Subtitle files,
+playlists and disc images are not published. Links and hidden or system files are not published.
 
 ## Windows service
 

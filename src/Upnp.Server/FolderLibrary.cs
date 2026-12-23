@@ -152,7 +152,7 @@ public sealed class FolderLibrary : IRefreshingLibrary
         {
             // The user's own edits and deletions must not wait for a player.
             var stream = new FileStream(file.Path, FileMode.Open, FileAccess.Read,
-                FileShare.ReadWrite | FileShare.Delete, 64 * 1024, useAsync: true);
+                FileShare.ReadWrite | FileShare.Delete, 128 * 1024, useAsync: true);
             return new(stream, mimeType, File.GetLastWriteTimeUtc(file.Path));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
