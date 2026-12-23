@@ -149,12 +149,22 @@ public class ServerTests
         var idle = new List<TcpClient>();
         try
         {
-            for (var i = 0; i < 32; i++)
+            async Task Open(int count)
             {
-                idle.Add(new TcpClient());
-                await idle[^1].ConnectAsync(IPAddress.Loopback, port, Web.Ct);
+                for (var i = 0; i < count; i++)
+                {
+                    idle.Add(new TcpClient());
+                    await idle[^1].ConnectAsync(IPAddress.Loopback, port, Web.Ct);
+                }
+                await Task.Delay(200, Web.Ct);
             }
+
+            // The 64th connection is still served, the 65th is not.
+            await Open(63);
+            using (var last = Web.Client(server))
+                Assert.Equal(HttpStatusCode.OK, (await last.GetAsync("/dev/description.xml", Web.Ct)).StatusCode);
             await Task.Delay(200, Web.Ct);
+            await Open(1);
             using var client = Web.Client(server);
 
             await Assert.ThrowsAsync<HttpRequestException>(() => client.GetAsync("/dev/description.xml", Web.Ct));

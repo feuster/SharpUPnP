@@ -44,7 +44,7 @@ public sealed class UpnpWebServer : IUpnpWebServer
 {
     private const int MaxConnections = 200;
     private const int MaxBodyBytes = 256 * 1024;
-    private const int MaxConnectionsPerSource = 32;
+    private const int MaxConnectionsPerSource = 64;
 
     private readonly UpnpWebServerOptions _options;
     private readonly ILogger _logger;

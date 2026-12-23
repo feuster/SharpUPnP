@@ -23,7 +23,7 @@ meaning lives in the handler interfaces.
   with our port (zone ignored), else 403.
 - Unknown path 404, known path with wrong method 405.
 - Body limits: control 64 KiB, callback 256 KiB, else 413 (also for chunked bodies). Concurrent connections: 200.
-- Changed after review: a source outside the subnets is dropped when it connects (no 403); 32 connections per source.
+- Changed after review: a source outside the subnets is dropped when it connects (no 403); 64 connections per source.
 - Client aborts are not errors. Handler exceptions go to `UpnpDiagnostics.Report`; parser errors are already reported
   by `Upnp.Core` and are not reported again.
 - The embedded host must not read the application's configuration or environment and must not handle Ctrl+C.

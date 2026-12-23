@@ -343,7 +343,7 @@ Docs: [System.Net.Sockets](https://learn.microsoft.com/dotnet/api/system.net.soc
 - Kestrel binds the chosen interface addresses with a dynamic port by default.
   Docs: [Kestrel](https://learn.microsoft.com/aspnet/core/fundamentals/servers/kestrel).
 - Media has no minimum data rate, so a paused renderer is not cut off; at most 200 connections are open per
-  listen address and 32 per source. Sources outside the subnets are dropped when they connect.
+  listen address and 64 per source. Sources outside the subnets are dropped when they connect.
 - Media is sent with `Results.File(..., enableRangeProcessing: true)`: `Accept-Ranges: bytes`, `206`, `416`, `HEAD`,
   conditional requests ([RFC 9110 §14](https://www.rfc-editor.org/rfc/rfc9110.html#section-14)). One range per request is enough.
 - DLNA headers:
