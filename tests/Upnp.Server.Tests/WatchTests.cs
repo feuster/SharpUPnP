@@ -1,0 +1,93 @@
+using Upnp.Core;
+using Xunit;
+
+namespace Upnp.Server.Tests;
+
+public sealed class WatchTests : IDisposable
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+    private readonly MediaFolder _folder = new();
+
+    public void Dispose() => _folder.Dispose();
+
+    private static async Task<string> Titles(FolderLibrary library) => string.Join(',', (await library
+        .SearchAsync("0", SearchCriteria.Parse("upnp:class derivedfrom \"object.item\""), 0, 500, [], Ct))
+        .Objects.Select(o => o.Title).Order());
+
+    private static async Task Expect(FolderLibrary library, string titles)
+    {
+        for (var i = 0; i < 200 && await Titles(library) != titles; i++) await Task.Delay(50, Ct);
+        Assert.Equal(titles, await Titles(library));
+    }
+
+    private FolderLibrary Library(string root, TimeSpan rescan)
+    {
+        var options = new FolderLibraryOptions { RescanInterval = rescan, Debounce = TimeSpan.FromMilliseconds(100) };
+        options.Folders.Add(root);
+        return new(options);
+    }
+
+    [Fact]
+    public async Task Added_changed_renamed_and_deleted_files_appear()
+    {
+        // The rescan is far away: only the watcher can notice.
+        var library = Library(_folder.Root, TimeSpan.FromHours(1));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var run = library.RunAsync(stop.Token);
+        await Expect(library, "");
+
+        var a = _folder.File("sub/a.wav", MediaFolder.Wav());
+        await Expect(library, "a");
+        var id = library.SystemUpdateId;
+        File.AppendAllText(a, "more");
+        for (var i = 0; i < 200 && library.SystemUpdateId == id; i++) await Task.Delay(50, Ct);
+        Assert.NotEqual(id, library.SystemUpdateId);
+        File.Move(a, Path.Combine(_folder.Root, "sub", "b.wav"));
+        await Expect(library, "b");
+        Directory.Delete(Path.Combine(_folder.Root, "sub"), true);
+        await Expect(library, "");
+
+        await stop.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task Folder_that_appears_later_is_picked_up()
+    {
+        var later = Path.Combine(_folder.Root, "later");
+        var library = Library(later, TimeSpan.FromMilliseconds(200));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var run = library.RunAsync(stop.Token);
+        _folder.File("later/x.wav", MediaFolder.Wav());
+        await Expect(library, "x");
+        await stop.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public async Task Stopping_during_a_scan_ends_cleanly()
+    {
+        for (var i = 0; i < 200; i++) _folder.File($"f{i}/x.wav", MediaFolder.Wav());
+        for (var i = 0; i < 5; i++)
+        {
+            var library = Library(_folder.Root, TimeSpan.FromHours(1));
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+            var run = library.RunAsync(stop.Token);
+            await Task.Delay(i * 5, Ct);
+            await stop.CancelAsync();
+            await run.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        }
+    }
+
+    [Fact]
+    public async Task New_cover_is_noticed()
+    {
+        _folder.File("x.wav", MediaFolder.Wav());
+        var library = _folder.Library();
+        await library.ScanAsync(Ct);
+        var id = library.SystemUpdateId;
+        _folder.File("cover.jpg", [1]);
+        await library.ScanAsync(Ct);
+        Assert.NotEqual(id, library.SystemUpdateId);
+    }
+}

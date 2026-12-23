@@ -13,6 +13,13 @@ public sealed record BrowseResult(IReadOnlyList<DidlObject> Objects, int TotalMa
 /// <param name="Descending">Largest first.</param>
 public sealed record SortField(string Property, bool Descending);
 
+/// <summary>A library that keeps itself up to date while the server runs.</summary>
+public interface IRefreshingLibrary : IContentLibrary
+{
+    /// <summary>Keeps the content current until cancelled.</summary>
+    Task RunAsync(CancellationToken ct);
+}
+
 /// <summary>What a media server offers. Implement it to publish something other than folders.</summary>
 /// <remarks>Object "0" is the root and its parent is "-1". Resource and artwork URIs may be relative
 /// ("media/{id}", "art/{id}"); they are then resolved against the server's address.</remarks>

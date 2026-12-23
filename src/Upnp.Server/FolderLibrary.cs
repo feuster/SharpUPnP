@@ -13,10 +13,13 @@ public sealed class FolderLibraryOptions
 
     /// <summary>How often everything is read again, whether or not a change was noticed.</summary>
     public TimeSpan RescanInterval { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>How long it must be quiet after a change before the folders are read.</summary>
+    public TimeSpan Debounce { get; set; } = TimeSpan.FromSeconds(2);
 }
 
 /// <summary>Publishes folders of audio, video and images. Empty until the first scan ends.</summary>
-public sealed class FolderLibrary : IContentLibrary
+public sealed class FolderLibrary : IRefreshingLibrary
 {
     private readonly ILogger _logger;
     private readonly FolderScanner _scanner;
@@ -44,6 +47,13 @@ public sealed class FolderLibrary : IContentLibrary
 
     /// <inheritdoc/>
     public event EventHandler? Changed;
+
+    /// <inheritdoc/>
+    public async Task RunAsync(CancellationToken ct)
+    {
+        using var watcher = new FolderWatcher(this, _logger);
+        await watcher.RunAsync(ct).ConfigureAwait(false);
+    }
 
     /// <summary>Reads the folders again. Browsing continues on the old content meanwhile.</summary>
     public async Task ScanAsync(CancellationToken ct)

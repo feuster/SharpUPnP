@@ -104,6 +104,8 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger)
             && f.Name.ToLowerInvariant() is "cover.jpg" or "folder.jpg").ToList();
         var cover = covers.FirstOrDefault(f => f.Name.StartsWith("cover", StringComparison.OrdinalIgnoreCase))
             ?? covers.FirstOrDefault();
+        // A new or replaced cover is a change too.
+        if (cover is { Exists: true }) _next.Files[cover.FullName] = (cover.Length, cover.LastWriteTimeUtc, new());
 
         foreach (var entry in entries)
         {
