@@ -60,6 +60,11 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] Hosting, to check: listener after sleep/resume with an unchanged address; link-local callbacks on real
       interfaces; a control point on a second machine
 
+## Phase 8 notes
+
+- [ ] Renderer control: it reads the duration once after the start and ignores the backend's VolumeChanged and
+      MetadataChanged events; a real backend needs them
+
 ## Phase 6 review, deferred
 
 - [ ] Controller: the watcher can be filled by 256 invented devices; LOCATION may point at another host of the subnet;

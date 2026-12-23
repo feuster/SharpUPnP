@@ -7,6 +7,7 @@ internal sealed class FakeBackend : IMediaPlaybackBackend
 {
     public List<string> Calls { get; } = [];
     public TaskCompletionSource? HoldLoad { get; set; }
+    public TaskCompletionSource? HoldPlay { get; set; }
     public bool IgnoreCancel { get; set; }
     public bool Fail { get; set; }
     public TimeSpan Position { get; set; }
@@ -32,7 +33,12 @@ internal sealed class FakeBackend : IMediaPlaybackBackend
         if (HoldLoad is { } hold) await (IgnoreCancel ? hold.Task : hold.Task.WaitAsync(ct));
     }
 
-    public Task PlayAsync(CancellationToken ct) => Call("play");
+    public async Task PlayAsync(CancellationToken ct)
+    {
+        await Call("play");
+        if (HoldPlay is { } hold) await hold.Task.WaitAsync(ct);
+    }
+
     public Task PauseAsync(CancellationToken ct) => Call("pause");
     public Task StopAsync(CancellationToken ct) => Call("stop");
     public Task SeekAsync(TimeSpan position, CancellationToken ct) => Call($"seek {position.TotalSeconds}");

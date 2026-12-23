@@ -61,7 +61,7 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
 {
     private readonly IMediaPlaybackBackend _backend;
     private readonly TimeSpan _timeout;
-    private readonly Channel<Func<Task>> _commands = Channel.CreateBounded<Func<Task>>(64);
+    private readonly Channel<Func<Task>> _commands = Channel.CreateUnbounded<Func<Task>>();
     private readonly CancellationTokenSource _stopped = new();
     private readonly Task _worker;
     private readonly Lock _lock = new();
@@ -69,6 +69,7 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
     private volatile RendererState _state = new(TransportState.NoMediaPresent, null, null, null, null, 100, false,
         false);
     private volatile int _generation;
+    private TimeSpan? _startAt;
 
     /// <summary>Controls a backend; a call to it that takes longer than the timeout has failed.</summary>
     public MediaRendererControl(IMediaPlaybackBackend backend, TimeSpan? commandTimeout = null)
@@ -98,87 +99,88 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
             return Task.FromException(new UpnpException(new(716), "Only http and https can be played"));
         var item = Read(didlMetadata);
 
-        CancelLoad();
-        return RunAsync(async () =>
+        return RunAsync(async load =>
         {
-            var resume = _state.Transport is TransportState.Playing or TransportState.Transitioning;
-            if (_state.Transport is not (TransportState.NoMediaPresent or TransportState.Stopped))
-                await CallAsync(_backend.StopAsync, default).ConfigureAwait(false);
+            var before = _state.Transport;
+            var resume = uri is not null && before is TransportState.Playing or TransportState.Transitioning
+                or TransportState.PausedPlayback;
+            if (before is not (TransportState.NoMediaPresent or TransportState.Stopped))
+                await CallAsync(_backend.StopAsync, default, fatal: true).ConfigureAwait(false);
             _generation++;
+            _startAt = null;
             Set(_state with
             {
-                Transport = uri is null ? TransportState.NoMediaPresent : TransportState.Stopped,
+                Transport = uri is null ? TransportState.NoMediaPresent
+                    : resume ? TransportState.Transitioning : TransportState.Stopped,
                 Uri = uri,
                 Metadata = item,
                 MetadataXml = item is null ? null : didlMetadata,
                 Duration = item?.Resources.FirstOrDefault(r => r.Duration is not null)?.Duration,
                 Failed = false,
             });
-            if (resume && uri is not null) await StartAsync().ConfigureAwait(false);
-        }, ct);
+            if (resume) await StartAsync(load, play: before != TransportState.PausedPlayback).ConfigureAwait(false);
+        }, ct, overtakes: true);
     }
 
     /// <inheritdoc/>
-    public Task PlayAsync(CancellationToken ct) => RunAsync(async () =>
+    public Task PlayAsync(CancellationToken ct) => RunAsync(async load =>
     {
         switch (_state.Transport)
         {
             case TransportState.NoMediaPresent:
                 throw NotNow();
             case TransportState.Stopped:
-                await StartAsync().ConfigureAwait(false);
+                await StartAsync(load, play: true).ConfigureAwait(false);
                 break;
             case TransportState.PausedPlayback:
-                await CallAsync(_backend.PlayAsync, default).ConfigureAwait(false);
+                await CallAsync(_backend.PlayAsync, default, fatal: true).ConfigureAwait(false);
                 Set(_state with { Transport = TransportState.Playing });
                 break;
         }
     }, ct);
 
     /// <inheritdoc/>
-    public Task PauseAsync(CancellationToken ct) => RunAsync(async () =>
+    public Task PauseAsync(CancellationToken ct) => RunAsync(async _ =>
     {
         if (_state.Transport == TransportState.PausedPlayback) return;
         if (_state.Transport != TransportState.Playing) throw NotNow();
-        await CallAsync(_backend.PauseAsync, default).ConfigureAwait(false);
+        await CallAsync(_backend.PauseAsync, default, fatal: false).ConfigureAwait(false);
         Set(_state with { Transport = TransportState.PausedPlayback });
     }, ct);
 
     /// <inheritdoc/>
-    public Task StopAsync(CancellationToken ct)
+    public Task StopAsync(CancellationToken ct) => RunAsync(async _ =>
     {
-        if (_state.Transport != TransportState.NoMediaPresent) CancelLoad();
-        return RunAsync(async () =>
-        {
-            if (_state.Transport == TransportState.NoMediaPresent) throw NotNow();
-            if (_state.Transport == TransportState.Stopped) return;
-            _generation++;
-            await CallAsync(_backend.StopAsync, default).ConfigureAwait(false);
-            Set(_state with { Transport = TransportState.Stopped });
-        }, ct);
-    }
+        if (_state.Transport == TransportState.NoMediaPresent) throw NotNow();
+        _startAt = null;
+        if (_state.Transport == TransportState.Stopped) return;
+        _generation++;
+        await CallAsync(_backend.StopAsync, default, fatal: true).ConfigureAwait(false);
+        Set(_state with { Transport = TransportState.Stopped });
+    }, ct, overtakes: true);
 
     /// <inheritdoc/>
-    public Task SeekAsync(TimeSpan position, CancellationToken ct) => RunAsync(async () =>
+    public Task SeekAsync(TimeSpan position, CancellationToken ct) => RunAsync(async _ =>
     {
-        if (_state.Transport is not (TransportState.Playing or TransportState.PausedPlayback)) throw NotNow();
+        if (_state.Transport is TransportState.NoMediaPresent or TransportState.Transitioning) throw NotNow();
         if (position < TimeSpan.Zero || position > _state.Duration)
             throw new UpnpException(new(711), "Illegal seek target");
-        await CallAsync(token => _backend.SeekAsync(position, token), default).ConfigureAwait(false);
+        if (_state.Transport == TransportState.Stopped) _startAt = position;
+        else await CallAsync(t => _backend.SeekAsync(position, t), default, fatal: false).ConfigureAwait(false);
     }, ct);
 
     /// <inheritdoc/>
-    public Task SetVolumeAsync(int percent, CancellationToken ct) => RunAsync(async () =>
+    public Task SetVolumeAsync(int percent, CancellationToken ct) => RunAsync(async _ =>
     {
         var volume = Math.Clamp(percent, 0, 100);
-        await CallAsync(token => _backend.SetVolumeAsync(volume, token), default).ConfigureAwait(false);
+        await CallAsync(t => _backend.SetVolumeAsync(volume, t), default, fatal: false).ConfigureAwait(false);
         Set(_state with { Volume = volume });
     }, ct);
 
     /// <inheritdoc/>
-    public Task SetMuteAsync(bool mute, CancellationToken ct) => RunAsync(async () =>
+    public Task SetMuteAsync(bool mute, CancellationToken ct) => RunAsync(async _ =>
     {
-        await CallAsync(token => _backend.SetMuteAsync(mute, token), default).ConfigureAwait(false);
+        await CallAsync(t => _backend.SetMuteAsync(mute, t), default, fatal: false).ConfigureAwait(false);
         Set(_state with { Mute = mute });
     }, ct);
 
@@ -212,36 +214,41 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
     // Stop and a new URI must not wait for media that is still loading.
     private void CancelLoad()
     {
-        lock (_lock) _load.Cancel();
-    }
-
-    private async Task StartAsync()
-    {
-        CancellationToken load;
         lock (_lock)
         {
-            if (_load.IsCancellationRequested) _load = new();
-            load = _load.Token;
+            _load.Cancel();
+            _load = new();
         }
+    }
+
+    // When cancelled, the state stays as it is: the command that cancelled is next and stops the backend.
+    private async Task StartAsync(CancellationToken load, bool play)
+    {
+        if (load.IsCancellationRequested) return;
         var (uri, item) = (_state.Uri!, _state.Metadata);
         _generation++;
         Set(_state with { Transport = TransportState.Transitioning, Failed = false });
         try
         {
-            await CallAsync(token => _backend.LoadAsync(uri, item, token), load).ConfigureAwait(false);
-            await CallAsync(_backend.PlayAsync, load).ConfigureAwait(false);
+            await CallAsync(t => _backend.LoadAsync(uri, item, t), load, fatal: true).ConfigureAwait(false);
+            if (_startAt is { } position)
+                await CallAsync(t => _backend.SeekAsync(position, t), load, fatal: true).ConfigureAwait(false);
+            if (play) await CallAsync(_backend.PlayAsync, load, fatal: true).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (load.IsCancellationRequested)
         {
-            // The command that cancelled says what happens next.
-            Set(_state with { Transport = TransportState.Stopped });
             return;
         }
-        Set(_state with { Transport = TransportState.Playing, Duration = _backend.Duration ?? _state.Duration });
+        _startAt = null;
+        Set(_state with
+        {
+            Transport = play ? TransportState.Playing : TransportState.PausedPlayback,
+            Duration = _backend.Duration ?? _state.Duration,
+        });
     }
 
-    // A backend that fails or hangs leaves a stopped renderer that takes the next command.
-    private async Task CallAsync(Func<CancellationToken, Task> call, CancellationToken ct)
+    // A backend that fails or hangs takes the next command. A failed load, start or stop leaves it stopped.
+    private async Task CallAsync(Func<CancellationToken, Task> call, CancellationToken ct, bool fatal)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct, _stopped.Token);
         limit.CancelAfter(_timeout);
@@ -253,9 +260,27 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
         catch (Exception e) when (!ct.IsCancellationRequested && !_stopped.IsCancellationRequested)
         {
             UpnpDiagnostics.Report(e);
-            if (_state.Transport != TransportState.NoMediaPresent)
-                Set(_state with { Transport = TransportState.Stopped, Failed = true });
+            if (fatal)
+            {
+                await SilenceAsync().ConfigureAwait(false);
+                if (_state.Transport != TransportState.NoMediaPresent)
+                    Set(_state with { Transport = TransportState.Stopped, Failed = true });
+            }
             throw new UpnpException(UpnpErrorCode.ActionFailed, "Playback failed");
+        }
+    }
+
+    // Whatever went wrong, nothing shall go on playing behind a STOPPED state.
+    private async Task SilenceAsync()
+    {
+        using var limit = new CancellationTokenSource(_timeout);
+        try
+        {
+            await _backend.StopAsync(limit.Token).WaitAsync(limit.Token).ConfigureAwait(false);
+        }
+        catch (Exception e)
+        {
+            UpnpDiagnostics.Report(e);
         }
     }
 
@@ -287,27 +312,35 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
         });
     }
 
-    private async Task RunAsync(Func<Task> command, CancellationToken ct)
+    // A command that overtakes cancels loads ahead of it and then runs in any case: the caller's token only
+    // ends the waiting.
+    private Task RunAsync(Func<CancellationToken, Task> command, CancellationToken ct, bool overtakes = false)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        await _commands.Writer.WriteAsync(async () =>
+        lock (_lock)
         {
-            try
+            if (overtakes) CancelLoad();
+            var load = _load.Token;
+            var queued = _commands.Writer.TryWrite(async () =>
             {
-                ct.ThrowIfCancellationRequested();
-                await command().ConfigureAwait(false);
-                done.TrySetResult();
-            }
-            catch (OperationCanceledException)
-            {
-                done.TrySetCanceled();
-            }
-            catch (Exception e)
-            {
-                done.TrySetException(e);
-            }
-        }, ct).ConfigureAwait(false);
-        await done.Task.WaitAsync(ct).ConfigureAwait(false);
+                try
+                {
+                    if (!overtakes) ct.ThrowIfCancellationRequested();
+                    await command(load).ConfigureAwait(false);
+                    done.TrySetResult();
+                }
+                catch (OperationCanceledException)
+                {
+                    done.TrySetCanceled();
+                }
+                catch (Exception e)
+                {
+                    done.TrySetException(e);
+                }
+            });
+            ObjectDisposedException.ThrowIf(!queued, this);
+        }
+        return done.Task.WaitAsync(ct);
     }
 
     private async Task WorkAsync()

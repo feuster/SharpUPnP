@@ -47,7 +47,6 @@ public sealed class ControlTests : IAsyncDisposable
         await _control.SetUriAsync(A, null, Ct);
         Assert.Equal((TransportState.Stopped, A), (Transport, _control.State.Uri));
         Assert.Equal(701, await Error(_control.PauseAsync(Ct)));
-        Assert.Equal(701, await Error(_control.SeekAsync(TimeSpan.Zero, Ct)));
         await _control.PlayAsync(Ct);
         await _control.PlayAsync(Ct);
         await _control.PauseAsync(Ct);
@@ -111,6 +110,89 @@ public sealed class ControlTests : IAsyncDisposable
         _backend.HoldLoad.TrySetResult();
         Assert.Equal((TransportState.Stopped, false), (Transport, _control.State.Failed));
         Assert.DoesNotContain("play", _backend.Calls);
+    }
+
+    [Fact]
+    public async Task Stop_during_a_start_stops_the_backend()
+    {
+        _backend.HoldPlay = new();
+        await _control.SetUriAsync(A, null, Ct);
+        var play = _control.PlayAsync(Ct);
+        await WaitAsync(() => _backend.Calls.Contains("play"));
+        await _control.StopAsync(Ct);
+        await play;
+        Assert.Equal("stop", _backend.Calls[^1]);
+        Assert.Equal(TransportState.Stopped, Transport);
+    }
+
+    [Fact]
+    public async Task Stop_overtakes_a_play_that_has_not_started()
+    {
+        await using var control = new MediaRendererControl(_backend, TimeSpan.FromSeconds(30));
+        _backend.HoldLoad = new();
+        await control.SetUriAsync(A, null, Ct);
+        var play = control.PlayAsync(Ct);
+        await control.StopAsync(Ct).WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await play;
+        Assert.Equal(TransportState.Stopped, control.State.Transport);
+    }
+
+    [Fact]
+    public async Task New_uri_during_a_load_is_played()
+    {
+        _backend.HoldLoad = new();
+        await _control.SetUriAsync(A, null, Ct);
+        var play = _control.PlayAsync(Ct);
+        await WaitAsync(() => Transport == TransportState.Transitioning);
+        var next = _control.SetUriAsync(B, null, Ct);
+        _backend.HoldLoad = null;
+        await next;
+        await play;
+        Assert.Equal((TransportState.Playing, B), (Transport, _control.State.Uri));
+    }
+
+    [Fact]
+    public async Task Changing_the_track_never_looks_stopped()
+    {
+        await _control.SetUriAsync(A, null, Ct);
+        await _control.PlayAsync(Ct);
+        var states = new List<TransportState>();
+        _control.StateChanged += (_, state) => states.Add(state.Transport);
+        await _control.SetUriAsync(B, null, Ct);
+        Assert.DoesNotContain(TransportState.Stopped, states);
+    }
+
+    [Fact]
+    public async Task A_failing_pause_or_volume_leaves_the_playback_alone()
+    {
+        await _control.SetUriAsync(A, null, Ct);
+        await _control.PlayAsync(Ct);
+        _backend.Fail = true;
+        Assert.Equal(501, await Error(_control.SetVolumeAsync(10, Ct)));
+        Assert.Equal(501, await Error(_control.PauseAsync(Ct)));
+        Assert.Equal((TransportState.Playing, false), (Transport, _control.State.Failed));
+    }
+
+    [Fact]
+    public async Task Seek_while_stopped_applies_to_the_next_play()
+    {
+        await _control.SetUriAsync(A, null, Ct);
+        await _control.SeekAsync(TimeSpan.FromSeconds(30), Ct);
+        Assert.Empty(_backend.Calls);
+        await _control.PlayAsync(Ct);
+        Assert.Equal(["load /a.mp3", "seek 30", "play"], _backend.Calls);
+    }
+
+    [Fact]
+    public async Task A_new_uri_while_paused_stays_paused()
+    {
+        await _control.SetUriAsync(A, null, Ct);
+        await _control.PlayAsync(Ct);
+        await _control.PauseAsync(Ct);
+        await _control.SetUriAsync(B, null, Ct);
+        Assert.Equal((TransportState.PausedPlayback, B), (Transport, _control.State.Uri));
+        await _control.PlayAsync(Ct);
+        Assert.Equal(["load /a.mp3", "play", "pause", "stop", "load /b.mp3", "play"], _backend.Calls);
     }
 
     [Fact]
