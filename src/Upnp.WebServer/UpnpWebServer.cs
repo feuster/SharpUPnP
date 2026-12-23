@@ -182,11 +182,14 @@ public sealed class UpnpWebServer : IUpnpWebServer
         return Task.CompletedTask;
     }
 
-    private static Task RouteAsync(HttpContext context, UpnpRoutes routes, string rest, IPAddress local)
+    private Task RouteAsync(HttpContext context, UpnpRoutes routes, string rest, IPAddress local)
     {
         if ((rest == "description.xml" || rest.StartsWith("scpd/", StringComparison.Ordinal))
             && routes.Descriptions is { } descriptions)
             return DescribeAsync(context, descriptions, rest, local);
+
+        if (rest.StartsWith("control/", StringComparison.Ordinal) && routes.Actions is { } actions)
+            return SoapEndpoint.HandleAsync(context, actions, rest["control/".Length..], _logger);
 
         context.Response.StatusCode = StatusCodes.Status404NotFound;
         return Task.CompletedTask;
@@ -196,7 +199,7 @@ public sealed class UpnpWebServer : IUpnpWebServer
         IPAddress local)
     {
         var response = context.Response;
-        if (!Allow(context, HttpMethods.Get, HttpMethods.Head)) return Task.CompletedTask;
+        if (!RequestGuard.Allow(context, HttpMethods.Get, HttpMethods.Head)) return Task.CompletedTask;
         if (!descriptions.TryGet(path, local, out var xml))
         {
             response.StatusCode = StatusCodes.Status404NotFound;
@@ -207,15 +210,6 @@ public sealed class UpnpWebServer : IUpnpWebServer
         return HttpMethods.IsHead(context.Request.Method)
             ? Task.CompletedTask
             : response.Body.WriteAsync(xml, context.RequestAborted).AsTask();
-    }
-
-    /// <summary>Answers 405 when the method is not one of these.</summary>
-    private static bool Allow(HttpContext context, params string[] methods)
-    {
-        if (methods.Contains(context.Request.Method, StringComparer.Ordinal)) return true;
-        context.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
-        context.Response.Headers.Allow = string.Join(", ", methods);
-        return false;
     }
 
     private sealed class Mapping(ConcurrentDictionary<string, UpnpRoutes> routes,
