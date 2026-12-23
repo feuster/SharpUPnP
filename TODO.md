@@ -30,7 +30,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Phase 4: Upnp.Hosting ([plan](docs/superpowers/plans/2026-12-23-phase-4-upnp-hosting.md), 286 tests; Windows control point found and switched the test lamp)
 - [ ] Phase 5: Upnp.Server and MediaServer app ([plan](docs/superpowers/plans/2026-12-23-phase-5-upnp-server.md); VLC on Android checked; Kodi finds it, stutter on seek and file switch under investigation)
 - [x] Phase 6: Upnp.Controller and Controller app ([plan](docs/superpowers/plans/2026-12-23-phase-6-upnp-controller.md); browsed our server and MiniDLNA, drove a DIGITRADIO, 379 tests)
-- [ ] Phase 7: Upnp.Client ([plan](docs/superpowers/plans/2026-12-23-phase-7-upnp-client.md); our controller drives the headless renderer; Kodi check and final review open)
+- [ ] Phase 7: Upnp.Client ([plan](docs/superpowers/plans/2026-12-23-phase-7-upnp-client.md); our controller drives the headless renderer; final review done; Kodi check open)
 - [ ] Phase 8: MediaPlayer app
 - [ ] Phase 9: hardening and release 1.0
 
@@ -64,6 +64,14 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 
 - [ ] Renderer control: it reads the duration once after the start and ignores the backend's VolumeChanged and
       MetadataChanged events; a real backend needs them
+
+## Phase 7 review, deferred
+
+- [ ] Renderer: Stop waits behind a hanging volume or pause call; the command queue is unbounded; shutdown can wait a
+      full timeout; a late Ended can clear Failed; a late failure of pause, seek or volume is not reported to the
+      controller; metadata up to 64 KiB can produce a LastChange too large to read
+- [ ] NullPlaybackBackend: a timer callback racing a seek can end the new playback
+- [ ] Phase 8: the control assumes volume 100 and never reads the backend's; FactoryDefaults jumps to 100
 
 ## Phase 6 review, deferred
 

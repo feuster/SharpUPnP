@@ -201,7 +201,7 @@ public interface IMediaRendererControl {   // the ONLY way to change renderer st
 ```
 
 `services.AddUpnpMediaRenderer<TBackend>()` announces the device. Commands that take longer than 2 s are answered
-while the state is `TRANSITIONING`; a late failure shows as `TransportStatus=ERROR_OCCURRED`.
+while the state is `TRANSITIONING`; a late failure to load or start shows as `TransportStatus=ERROR_OCCURRED`.
 
 `NullPlaybackBackend` ships for headless use and tests. The LibVLC backend lives in the player app, so no library
 depends on LibVLC.

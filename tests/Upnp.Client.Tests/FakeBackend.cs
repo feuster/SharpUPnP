@@ -9,6 +9,12 @@ internal sealed class FakeBackend : IMediaPlaybackBackend
     public TaskCompletionSource? HoldLoad { get; set; }
     public TaskCompletionSource? HoldPlay { get; set; }
     public bool IgnoreCancel { get; set; }
+    /// <summary>A cancelled load takes a moment to end and then reports a failure.</summary>
+    public bool SlowUnwind { get; set; }
+    public ManualResetEventSlim? BlockLoad { get; set; }
+    public Action? OnCancel { get; set; }
+    public bool Overlapped { get; private set; }
+    private volatile bool _loading;
     public bool Fail { get; set; }
     public TimeSpan Position { get; set; }
     public TimeSpan? Duration { get; set; }
@@ -23,6 +29,7 @@ internal sealed class FakeBackend : IMediaPlaybackBackend
 
     private Task Call(string call)
     {
+        Overlapped |= _loading;
         lock (Calls) Calls.Add(call);
         return Fail ? Task.FromException(new IOException("broken")) : Task.CompletedTask;
     }
@@ -30,7 +37,23 @@ internal sealed class FakeBackend : IMediaPlaybackBackend
     public async Task LoadAsync(Uri uri, DidlItem? metadata, CancellationToken ct)
     {
         await Call($"load {uri.AbsolutePath}");
-        if (HoldLoad is { } hold) await (IgnoreCancel ? hold.Task : hold.Task.WaitAsync(ct));
+        _loading = true;
+        try
+        {
+            if (OnCancel is { } action) ct.Register(action);
+            BlockLoad?.Wait(CancellationToken.None);
+            if (HoldLoad is { } hold) await (IgnoreCancel ? hold.Task : hold.Task.WaitAsync(ct));
+        }
+        catch (OperationCanceledException) when (SlowUnwind)
+        {
+            await Task.Delay(100, CancellationToken.None);
+            Raise(PlaybackState.Failed);
+            throw new IOException("aborted");
+        }
+        finally
+        {
+            _loading = false;
+        }
     }
 
     public async Task PlayAsync(CancellationToken ct)

@@ -110,6 +110,18 @@ public sealed class TransportTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_throwing_subscriber_does_not_silence_the_events()
+    {
+        await using var control = new MediaRendererControl(_backend);
+        control.StateChanged += (_, _) => throw new InvalidOperationException("subscriber");
+        using var service = new AVTransportService(control);
+        var sent = new TaskCompletionSource();
+        service.StateChanged += (_, _) => sent.TrySetResult();
+        await control.SetUriAsync(new("http://192.168.0.2/a.mp3"), null, Ct);
+        await sent.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+    }
+
+    [Fact]
     public async Task Changes_are_evented_together_and_none_is_lost()
     {
         var initial = LastChangeSerializer.Read(_service.GetEventedState()["LastChange"]);

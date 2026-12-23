@@ -212,7 +212,7 @@ internal sealed class AVTransportService : IUpnpService, IDisposable
 
     private static string Tracks(RendererState state) => state.Uri is null ? "0" : "1";
 
-    private static string Address(RendererState state) => state.Uri?.AbsoluteUri ?? "";
+    private static string Address(RendererState state) => state.Uri?.OriginalString ?? "";
 
     private static string Duration(RendererState state) => state.Uri is null ? "0:00:00"
         : state.Duration is { } duration ? UpnpDuration.Format(duration) : Unknown;

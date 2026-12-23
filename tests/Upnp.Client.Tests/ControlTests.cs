@@ -194,6 +194,80 @@ public sealed class ControlTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_slowly_ending_load_does_not_overlap_or_stop_the_new_one()
+    {
+        _backend.HoldLoad = new();
+        _backend.SlowUnwind = true;
+        await _control.SetUriAsync(A, null, Ct);
+        var play = _control.PlayAsync(Ct);
+        await WaitAsync(() => _backend.Calls.Count == 1);
+        var next = _control.SetUriAsync(B, null, Ct);
+        _backend.HoldLoad = null;
+        await next;
+        await play;
+        await Task.Delay(100, Ct);
+        Assert.False(_backend.Overlapped);
+        Assert.Equal((TransportState.Playing, false), (Transport, _control.State.Failed));
+    }
+
+    [Fact]
+    public async Task A_throwing_cancel_callback_does_not_break_stop()
+    {
+        _backend.HoldLoad = new();
+        _backend.OnCancel = () => throw new InvalidOperationException("callback");
+        await _control.SetUriAsync(A, null, Ct);
+        var play = _control.PlayAsync(Ct);
+        await WaitAsync(() => _backend.Calls.Count == 1);
+        await _control.StopAsync(Ct);
+        await play;
+        Assert.Equal(TransportState.Stopped, Transport);
+    }
+
+    [Fact]
+    public async Task A_backend_blocking_its_caller_is_timed_out()
+    {
+        using var block = new ManualResetEventSlim();
+        _backend.BlockLoad = block;
+        await _control.SetUriAsync(A, null, Ct);
+        try
+        {
+            Assert.Equal(501, await Error(_control.PlayAsync(Ct).WaitAsync(TimeSpan.FromSeconds(10), Ct)));
+            Assert.Equal((TransportState.Stopped, true), (Transport, _control.State.Failed));
+        }
+        finally
+        {
+            block.Set();
+        }
+    }
+
+    [Fact]
+    public async Task Skipping_tracks_while_paused_stays_paused()
+    {
+        await _control.SetUriAsync(A, null, Ct);
+        await _control.PlayAsync(Ct);
+        await _control.PauseAsync(Ct);
+        _backend.HoldLoad = new();
+        var second = _control.SetUriAsync(B, null, Ct);
+        await WaitAsync(() => _backend.Calls.Contains("load /b.mp3"));
+        var third = _control.SetUriAsync(A, null, Ct);
+        _backend.HoldLoad = null;
+        await second;
+        await third;
+        Assert.Equal((TransportState.PausedPlayback, A), (Transport, _control.State.Uri));
+        Assert.Equal(1, _backend.Calls.Count(c => c == "play"));
+    }
+
+    [Fact]
+    public async Task A_duration_of_zero_is_unknown()
+    {
+        var item = new DidlItem("1", "0", "t", "object.item.audioItem",
+            [new(A, new("http-get", "*", "audio/mpeg", "*"), null, TimeSpan.Zero)]);
+        await _control.SetUriAsync(A, DidlLiteSerializer.Write([item]), Ct);
+        await _control.SeekAsync(TimeSpan.FromSeconds(5), Ct);
+        Assert.Null(_control.State.Duration);
+    }
+
+    [Fact]
     public async Task A_new_uri_while_paused_stays_paused()
     {
         await _control.SetUriAsync(A, null, Ct);
