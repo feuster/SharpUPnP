@@ -50,6 +50,19 @@ public class RobustnessTests
     }
 
     [Fact]
+    public void A_search_for_a_lower_version_is_answered_with_that_version()
+    {
+        const string two = "urn:schemas-upnp-org:device:MediaServer:2", one = "urn:schemas-upnp-org:device:MediaServer:1";
+        var responder = new SearchResponder([(two, new(new("uuid:a"), two))], TimeProvider.System);
+        Assert.True(SsdpDatagram.TryParse(System.Text.Encoding.ASCII.GetBytes(
+            $"M-SEARCH * HTTP/1.1\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: {one}\r\n\r\n"), out var search));
+
+        var match = Assert.Single(responder.Answer(search, IPAddress.Parse("192.0.2.1"), true).Matches);
+
+        Assert.Equal((one, $"uuid:a::{one}"), (match.Type, match.Usn.ToString()));
+    }
+
+    [Fact]
     public void A_flood_of_sources_does_not_reset_the_limit_of_a_busy_one()
     {
         var responder = new SearchResponder([("upnp:rootdevice", new(new("uuid:a"), "upnp:rootdevice"))],

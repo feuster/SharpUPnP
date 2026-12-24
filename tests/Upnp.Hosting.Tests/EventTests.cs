@@ -58,7 +58,11 @@ internal sealed class Listener : IEventNotificationSink, IAsyncDisposable
 internal sealed class Clock : TimeProvider
 {
     public DateTimeOffset Now { get; set; } = DateTimeOffset.UnixEpoch;
-    public override DateTimeOffset GetUtcNow() => Now;
+    /// <summary>Somebody set the clock of the machine.</summary>
+    public TimeSpan Jump { get; set; }
+    public override DateTimeOffset GetUtcNow() => Now + Jump;
+    public override long GetTimestamp() => Now.Ticks;
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 }
 
 public sealed class EventTests : IAsyncLifetime
@@ -94,6 +98,51 @@ public sealed class EventTests : IAsyncLifetime
         Assert.NotNull(result);
         result.ResponseSent!();
         return result;
+    }
+
+    [Fact]
+    public async Task Setting_the_clock_does_not_end_a_subscription()
+    {
+        var subscription = Subscribe();
+        await _listener.NextAsync();
+
+        _clock.Jump = TimeSpan.FromDays(1);
+
+        Assert.NotNull(_subscriptions.Renew("0", subscription.Sid, null));
+    }
+
+    [Fact]
+    public async Task A_hanging_callback_leaves_time_for_the_next_one()
+    {
+        await using var quick = new Subscriptions(new(new FakeDevice { Services = [_service] }))
+        {
+            SendTimeout = TimeSpan.FromSeconds(2),
+        };
+        _listener.Hold["hangs"] = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        quick.Subscribe(new("0", [_listener.Url("hangs"), _listener.Url("b")], null, IPAddress.Loopback,
+            IPAddress.Loopback))!.ResponseSent!();
+
+        Assert.Equal("hangs", (await _listener.NextAsync()).Token);
+        Assert.Equal("b", (await _listener.NextAsync()).Token);
+    }
+
+    [Fact]
+    public async Task A_state_that_cannot_be_read_ends_the_subscription_instead_of_an_empty_event()
+    {
+        _service.Broken = true;
+        var subscription = Subscribe();
+
+        await _listener.AssertSilentAsync();
+
+        Assert.Null(_subscriptions.Renew("0", subscription.Sid, null));
+    }
+
+    [Fact]
+    public void Only_services_of_the_device_are_known()
+    {
+        Assert.True(_subscriptions.Knows("0"));
+        Assert.False(_subscriptions.Knows("7"));
     }
 
     [Fact]

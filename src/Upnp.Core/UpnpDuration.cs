@@ -6,7 +6,7 @@ namespace Upnp.Core;
 /// <summary>Durations in the UPnP form H+:MM:SS[.F+] or H+:MM:SS.F0/F1.</summary>
 public static partial class UpnpDuration
 {
-    [GeneratedRegex(@"^([0-9]{1,6}):([0-5]?[0-9]):([0-5]?[0-9])(?:\.([0-9]{1,9})(?:/([0-9]{1,9}))?)?$")]
+    [GeneratedRegex(@"^([0-9]{1,6}):([0-5]?[0-9]):([0-5]?[0-9])(?:\.([0-9]{1,20})(?:/([0-9]{1,9}))?)?$")]
     private static partial Regex Pattern();
 
     /// <summary>Parses a duration. Returns false for "NOT_IMPLEMENTED" and other text.</summary>
@@ -29,7 +29,9 @@ public static partial class UpnpDuration
             fraction = Number(4) / Math.Pow(10, match.Groups[4].Length);
         }
 
-        value = TimeSpan.FromSeconds(Number(1) * 3600 + Number(2) * 60 + Number(3) + fraction);
+        // In ticks: seconds as a double can end a hair below the millisecond and lose it.
+        value = TimeSpan.FromTicks((long)(Number(1) * 3600 + Number(2) * 60 + Number(3)) * TimeSpan.TicksPerSecond
+            + (long)Math.Round(fraction * TimeSpan.TicksPerSecond));
         return true;
     }
 

@@ -30,7 +30,11 @@ internal sealed class FakeService : IUpnpService
     public ValueTask<SoapResponse> InvokeAsync(SoapRequest request, Uri baseUrl, CancellationToken ct) =>
         Invoke(request, baseUrl, ct);
 
-    public IReadOnlyDictionary<string, string> GetEventedState() => new Dictionary<string, string>(State);
+    public bool Broken { get; set; }
+
+    public IReadOnlyDictionary<string, string> GetEventedState() => Broken
+        ? throw new InvalidOperationException("broken")
+        : new Dictionary<string, string>(State);
 
     public event EventHandler<StateChangedEventArgs>? StateChanged;
 

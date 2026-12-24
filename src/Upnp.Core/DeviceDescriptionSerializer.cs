@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Xml.Linq;
 using static Upnp.Core.XmlGuard;
 
@@ -18,7 +19,7 @@ public static class DeviceDescriptionSerializer
         var device = root.Child("device") ?? throw UpnpDiagnostics.Report(new UpnpParseException("Missing <device>."));
         var configId = root.Attribute("configId")?.Value;
         return new(ReadDevice(device, 1), ToUri(root.Text("URLBase")),
-            configId is null ? null : ToInt(configId));
+            int.TryParse(configId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ? id : null);
     }
 
     private static DeviceInfo ReadDevice(XElement e, int depth)

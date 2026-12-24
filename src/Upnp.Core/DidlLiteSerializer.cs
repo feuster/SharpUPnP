@@ -43,7 +43,7 @@ public static class DidlLiteSerializer
         var id = Attribute("id");
         var parent = Attribute("parentID");
         // Untitled files exist: the element must be there, but may be empty.
-        var title = e.Child("title")?.Value.Trim() ?? throw UpnpDiagnostics.Report(new UpnpParseException("DIDL object without title."));
+        var title = (e.Element(Dc + "title") ?? e.Child("title"))?.Value.Trim() ?? throw UpnpDiagnostics.Report(new UpnpParseException("DIDL object without title."));
         var upnpClass = e.Required("class");
 
         DidlObject result = e.Name.LocalName == "container"
@@ -78,7 +78,7 @@ public static class DidlLiteSerializer
         }
 
         return new(uri, protocol,
-            long.TryParse(res.Attribute("size")?.Value, CultureInfo.InvariantCulture, out var size) ? size : null,
+            long.TryParse(res.Attribute("size")?.Value, CultureInfo.InvariantCulture, out var size) && size >= 0 ? size : null,
             UpnpDuration.TryParse(res.Attribute("duration")?.Value, out var duration) ? duration : null)
         {
             Resolution = res.Attribute("resolution")?.Value,

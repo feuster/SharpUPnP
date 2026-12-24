@@ -29,7 +29,12 @@ internal sealed class SearchResponder(IReadOnlyList<(string Type, UniqueServiceN
             maxDelay = TimeSpan.FromSeconds(Math.Min(mx, 5));
         }
 
-        var matches = target == "ssdp:all" ? entries : entries.Where(e => e.Type == target).ToList();
+        // A lower version than announced is answered as the version that was asked for.
+        var matches = target == "ssdp:all"
+            ? entries
+            : entries.Where(e => UpnpTypes.Serves(e.Type, target))
+                .Select(e => e.Type == target ? e : (target, e.Usn with { Target = target }))
+                .ToList();
         return matches.Count > 0 && Allowed(source) ? (matches, maxDelay) : ([], default);
     }
 

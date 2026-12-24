@@ -15,12 +15,11 @@ namespace Upnp.Hosting;
 /// <param name="source">The subscriber's address, with its zone when link-local.</param>
 /// <param name="local">The address the subscription arrived on; events leave from it.</param>
 /// <param name="callbacks">Tried in order for each event.</param>
+/// <param name="sendTimeout">For one event, shared among the callbacks.</param>
 /// <param name="logger">For failed deliveries.</param>
 internal sealed class Subscription(string sid, int serviceKey, IUpnpService service, IPAddress source,
-    IPAddress local, IReadOnlyList<Uri> callbacks, ILogger logger)
+    IPAddress local, IReadOnlyList<Uri> callbacks, TimeSpan sendTimeout, ILogger logger)
 {
-    private static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(30);
-
     private readonly Channel<(uint Sequence, byte[] Body)> _queue =
         Channel.CreateBounded<(uint, byte[])>(new BoundedChannelOptions(100)
         {
@@ -35,7 +34,8 @@ internal sealed class Subscription(string sid, int serviceKey, IUpnpService serv
     public IUpnpService Service => service;
     public IPAddress Source => source;
     public IPAddress Local => local;
-    public DateTimeOffset Expires { get; set; }
+    /// <summary>A timestamp of the clock the subscriptions use.</summary>
+    public long Expires { get; set; }
 
     /// <summary>The number is taken here, so a dropped event shows as a gap. Not thread-safe.</summary>
     public void Queue(byte[] body)
@@ -46,7 +46,8 @@ internal sealed class Subscription(string sid, int serviceKey, IUpnpService serv
 
     public void Cancel() => _cancelled.Cancel();
 
-    public async Task RunAsync(Func<IReadOnlyList<KeyValuePair<string, string>>> state, Func<bool> alive)
+    public async Task RunAsync(Func<IReadOnlyList<KeyValuePair<string, string>>> state, Func<bool> alive,
+        Action end)
     {
         if (Interlocked.Exchange(ref _started, 1) != 0) return;
         var ct = _cancelled.Token;
@@ -60,8 +61,11 @@ internal sealed class Subscription(string sid, int serviceKey, IUpnpService serv
             }
             catch (Exception e)
             {
+                // An empty first event would pass for the state. Ended, the subscriber subscribes anew.
+                logger.LogWarning(e, "The state for {Source} cannot be read", source);
                 UpnpDiagnostics.Report(e);
-                initial = GenaPropertySetSerializer.Write([]);
+                end();
+                return;
             }
             ct.ThrowIfCancellationRequested();
             await SendAsync(client, 0, initial, ct).ConfigureAwait(false);
@@ -111,10 +115,11 @@ internal sealed class Subscription(string sid, int serviceKey, IUpnpService serv
     // A failed delivery keeps the subscription; the subscriber notices the gap in the sequence.
     private async Task SendAsync(HttpClient client, uint sequence, byte[] body, CancellationToken ct)
     {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(SendTimeout);
         foreach (var callback in callbacks)
         {
+            // Each has its share, so that a hanging one leaves time for the next.
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(sendTimeout / callbacks.Count);
             using var request = new HttpRequestMessage(new HttpMethod("NOTIFY"), callback)
             {
                 Content = new ByteArrayContent(body),
@@ -128,7 +133,11 @@ internal sealed class Subscription(string sid, int serviceKey, IUpnpService serv
             {
                 using var response = await client
                     .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
-                if (response.IsSuccessStatusCode) return;
+                if (response.IsSuccessStatusCode)
+                {
+                    logger.LogDebug("GENA NOTIFY {Sequence} to {Callback}", sequence, callback);
+                    return;
+                }
                 logger.LogDebug("NOTIFY to {Callback} answered {Status}", callback, (int)response.StatusCode);
             }
             catch (Exception e) when (e is HttpRequestException or OperationCanceledException

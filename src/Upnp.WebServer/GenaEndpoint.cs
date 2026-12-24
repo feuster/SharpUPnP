@@ -23,6 +23,9 @@ public sealed record SubscriptionResult(string Sid, TimeSpan Timeout, Action? Re
 /// <summary>Holds the subscriptions of a device.</summary>
 public interface IEventSubscriptionHandler
 {
+    /// <summary>Whether there is such a service: a subscription to another is answered with 404.</summary>
+    bool Knows(string service) => true;
+
     /// <summary>Accepts a subscription, or returns null when there is no room for one.</summary>
     SubscriptionResult? Subscribe(SubscribeRequest request);
 
@@ -52,6 +55,7 @@ public interface IEventNotificationSink
 internal static class GenaEndpoint
 {
     private const int MaxNotifyBytes = 256 * 1024;
+    private const int MaxCallbacks = 4;
 
     /// <summary>SUBSCRIBE and UNSUBSCRIBE (UDA 1.1, 4.1).</summary>
     public static Task SubscriptionAsync(HttpContext context, IEventSubscriptionHandler handler, string service,
@@ -84,6 +88,7 @@ internal static class GenaEndpoint
             var callbacks = Callbacks(headers["CALLBACK"].ToString(), remote);
             if (headers["NT"] != "upnp:event" || callbacks.Count == 0)
                 return Status(context, StatusCodes.Status412PreconditionFailed);
+            if (!handler.Knows(service)) return Status(context, StatusCodes.Status404NotFound);
             result = handler.Subscribe(new(service, callbacks, timeout, remote, local));
             if (result is null) return Status(context, StatusCodes.Status503ServiceUnavailable);
         }
@@ -160,6 +165,8 @@ internal static class GenaEndpoint
         var result = new List<Uri>();
         foreach (var part in header.Split('<').Skip(1))
         {
+            // Each one may be tried for every event: a few are plenty.
+            if (result.Count == MaxCallbacks) break;
             var end = part.IndexOf('>');
             if (end > 0 && Uri.TryCreate(part[..end], UriKind.Absolute, out var uri)
                 && uri.Scheme == Uri.UriSchemeHttp && IPAddress.TryParse(uri.DnsSafeHost, out var host)

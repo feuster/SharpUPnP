@@ -45,7 +45,10 @@ public sealed class UpnpWebServer : IUpnpWebServer
 {
     private const int MaxConnections = 200;
     private const int MaxBodyBytes = 256 * 1024;
+    // shortcut: an IPv6 host with several addresses gets this for each. Grouping by /64 would let one device of a
+    // home network shut out the others; MaxConnections bounds the total.
     private const int MaxConnectionsPerSource = 64;
+    private static readonly TimeSpan HandlerDrainLimit = TimeSpan.FromSeconds(5);
 
     private readonly UpnpWebServerOptions _options;
     private readonly ILogger _logger;
@@ -55,12 +58,14 @@ public sealed class UpnpWebServer : IUpnpWebServer
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private WebApplication? _app;
     private bool _started;
+    private int _running;
     private volatile bool _disposed;
 
     /// <summary>Creates a server that is not yet listening.</summary>
     public UpnpWebServer(UpnpWebServerOptions options, ILogger<UpnpWebServer>? logger = null)
     {
-        _options = options;
+        // Kestrel refuses a header outside ASCII, on every request.
+        _options = options with { Server = string.Concat(options.Server.Select(c => c is >= ' ' and <= '~' ? c : '?')) };
         _logger = logger ?? NullLogger<UpnpWebServer>.Instance;
     }
 
@@ -79,8 +84,17 @@ public sealed class UpnpWebServer : IUpnpWebServer
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (_started) throw new InvalidOperationException("The server was already started.");
+            try
+            {
+                await ListenAsync(addresses, ct).ConfigureAwait(false);
+            }
+            catch
+            {
+                if (_app is { } failed) await failed.DisposeAsync().ConfigureAwait(false);
+                _app = null;
+                throw;
+            }
             _started = true;
-            await ListenAsync(addresses, ct).ConfigureAwait(false);
         }
         finally
         {
@@ -160,6 +174,10 @@ public sealed class UpnpWebServer : IUpnpWebServer
             }
             finally
             {
+                // A handler that ignores the abort is waited for, but not for ever.
+                for (var waited = TimeSpan.Zero; Volatile.Read(ref _running) > 0 && waited < HandlerDrainLimit;
+                    waited += TimeSpan.FromMilliseconds(50))
+                    await Task.Delay(50).ConfigureAwait(false);
                 await app.DisposeAsync().ConfigureAwait(false);
             }
         }
@@ -207,6 +225,7 @@ public sealed class UpnpWebServer : IUpnpWebServer
             return;
         }
 
+        Interlocked.Increment(ref _running);
         try
         {
             await DispatchAsync(context, local).ConfigureAwait(false);
@@ -225,6 +244,10 @@ public sealed class UpnpWebServer : IUpnpWebServer
             _logger.LogWarning(e, "Request {Path} failed", context.Request.Path);
             UpnpDiagnostics.Report(e);
             Fail(context, StatusCodes.Status500InternalServerError);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _running);
         }
     }
 

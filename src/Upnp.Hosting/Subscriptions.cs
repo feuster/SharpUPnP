@@ -34,6 +34,11 @@ internal sealed class Subscriptions(DeviceDocuments documents, TimeProvider? tim
         }
     }
 
+    /// <summary>How long all callbacks of one event have together.</summary>
+    public TimeSpan SendTimeout { get; init; } = TimeSpan.FromSeconds(30);
+
+    public bool Knows(string service) => documents.Find(service, out _) is not null;
+
     public static uint Next(uint sequence) => sequence == uint.MaxValue ? 1 : sequence + 1;
 
     public SubscriptionResult? Subscribe(SubscribeRequest request)
@@ -48,11 +53,12 @@ internal sealed class Subscriptions(DeviceDocuments documents, TimeProvider? tim
                 || _active.Values.Count(s => s.Source.Equals(request.RemoteAddress)) >= MaxPerSource)
                 return null;
             var subscription = new Subscription($"uuid:{Guid.NewGuid()}", key, service, request.RemoteAddress,
-                request.LocalAddress, [.. request.Callbacks.Take(MaxCallbacks)], _logger)
+                request.LocalAddress, [.. request.Callbacks.Take(MaxCallbacks)], SendTimeout, _logger)
             {
-                Expires = _time.GetUtcNow() + Duration,
+                Expires = Deadline(),
             };
             _active.Add(subscription.Sid, subscription);
+            _logger.LogDebug("GENA SUBSCRIBE from {Source} to {Service}", request.RemoteAddress, service.ServiceId);
             Changed?.Invoke();
             return new(subscription.Sid, Duration, () => Start(subscription));
         }
@@ -63,7 +69,7 @@ internal sealed class Subscriptions(DeviceDocuments documents, TimeProvider? tim
         lock (_lock)
         {
             if (Get(service, sid) is not { } subscription) return null;
-            subscription.Expires = _time.GetUtcNow() + Duration;
+            subscription.Expires = Deadline();
             return new(sid, Duration);
         }
     }
@@ -73,6 +79,7 @@ internal sealed class Subscriptions(DeviceDocuments documents, TimeProvider? tim
         lock (_lock)
         {
             if (Get(service, sid) is not { } subscription) return false;
+            _logger.LogDebug("GENA UNSUBSCRIBE from {Source}", subscription.Source);
             Remove(subscription);
             return true;
         }
@@ -138,10 +145,21 @@ internal sealed class Subscriptions(DeviceDocuments documents, TimeProvider? tim
         }
     }
 
+    // In timestamps: the wall clock can be set, and a subscription must not end or live on for that.
+    private long Deadline() => _time.GetTimestamp() + (long)(Duration.TotalSeconds * _time.TimestampFrequency);
+
     private void Purge()
     {
-        var now = _time.GetUtcNow();
+        var now = _time.GetTimestamp();
         foreach (var subscription in _active.Values.Where(s => s.Expires <= now).ToList()) Remove(subscription);
+    }
+
+    private void End(Subscription subscription)
+    {
+        lock (_lock)
+        {
+            if (_active.ContainsKey(subscription.Sid)) Remove(subscription);
+        }
     }
 
     private void Remove(Subscription subscription)
@@ -158,7 +176,7 @@ internal sealed class Subscriptions(DeviceDocuments documents, TimeProvider? tim
         {
             if (!_active.ContainsKey(subscription.Sid)) return;
             var sender = Task.Run(() => subscription.RunAsync(() => Evented(subscription.Service,
-                subscription.Service.GetEventedState()), () => Alive(subscription)));
+                subscription.Service.GetEventedState()), () => Alive(subscription), () => End(subscription)));
             _senders.Add(sender);
             sender.ContinueWith(done =>
             {

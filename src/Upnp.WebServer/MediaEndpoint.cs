@@ -31,6 +31,9 @@ internal static class MediaEndpoint
             return;
         }
 
+        // Also when the result fails before it runs; a second dispose does nothing.
+        await using var content = resource.Content.ConfigureAwait(false);
+
         // A paused player stops reading for as long as it likes; Kestrel would cut a slow reader off.
         if (context.Features.Get<IHttpMinResponseDataRateFeature>() is { } rate) rate.MinDataRate = null;
 

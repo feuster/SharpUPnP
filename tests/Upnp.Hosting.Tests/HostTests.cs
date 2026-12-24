@@ -21,7 +21,14 @@ internal sealed class FakeInterfaces : INetworkInterfaceProvider
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    public IReadOnlyList<LocalEndpointInfo> GetEligibleInterfaces() => Current;
+    public bool FailOnce { get; set; }
+
+    public IReadOnlyList<LocalEndpointInfo> GetEligibleInterfaces()
+    {
+        if (!FailOnce) return Current;
+        FailOnce = false;
+        throw new IOException("not now");
+    }
 }
 
 /// <summary>Stands in for SSDP: remembers what it was told to announce.</summary>
@@ -236,6 +243,32 @@ public class HostTests
         await using var running = await StartAsync(1);
         _interfaces.Set(FakeInterfaces.Loopback(1));
         await WaitAsync(() => _publisher.Changes > 0);
+    }
+
+    [Fact]
+    public async Task A_change_that_failed_is_still_forwarded()
+    {
+        await using var running = await StartAsync(1);
+        _interfaces.FailOnce = true;
+
+        _interfaces.Set(FakeInterfaces.Loopback(1));
+
+        // Tried again after 5 seconds.
+        await WaitAsync(() => _publisher.Changes > 0);
+    }
+
+    [Fact]
+    public async Task A_failing_byebye_still_takes_the_device_down()
+    {
+        var running = await StartAsync(1);
+        var location = _publisher.Location(1);
+        _publisher.ByeBye = () => throw new IOException("no network");
+
+        await Assert.ThrowsAsync<IOException>(async () => await running.DisposeAsync());
+
+        Assert.False(_service.HasListener);
+        using var fresh = new HttpClient();
+        await Assert.ThrowsAsync<HttpRequestException>(() => fresh.GetStringAsync(location, Ct));
     }
 
     [Fact]

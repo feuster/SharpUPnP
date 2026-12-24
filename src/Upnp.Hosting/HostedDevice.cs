@@ -149,15 +149,27 @@ internal sealed class HostedDevice : IHostedUpnpDevice
         _interfaces.Changed -= OnChanged;
         await _stop.CancelAsync().ConfigureAwait(false);
         await _run.ConfigureAwait(false);
-        // Byebye first, while the descriptions are still served.
-        if (_publication is not null) await _publication.DisposeAsync().ConfigureAwait(false);
-        await Task.WhenAll(_servers.Values.Select(s => s.Server).Concat(_pages.Values)
-            .Select(s => s.DisposeAsync().AsTask())).ConfigureAwait(false);
-        _servers.Clear();
-        _pages.Clear();
-        await _subscriptions.DisposeAsync().ConfigureAwait(false);
-        foreach (var (service, handler) in _handlers) service.StateChanged -= handler;
-        _stopped?.Invoke();
+        try
+        {
+            // Byebye first, while the descriptions are still served.
+            if (_publication is not null) await _publication.DisposeAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            try
+            {
+                await Task.WhenAll(_servers.Values.Select(s => s.Server).Concat(_pages.Values)
+                    .Select(s => s.DisposeAsync().AsTask())).ConfigureAwait(false);
+                _servers.Clear();
+                _pages.Clear();
+                await _subscriptions.DisposeAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                foreach (var (service, handler) in _handlers) service.StateChanged -= handler;
+                _stopped?.Invoke();
+            }
+        }
     }
 
     private void OnChanged(object? sender, EventArgs e) => _changes.Writer.TryWrite(true);
@@ -179,6 +191,8 @@ internal sealed class HostedDevice : IHostedUpnpDevice
     private async Task RunAsync(bool failed)
     {
         var stop = _stop.Token;
+        // Kept until the change has gone through: a failed try must not lose it.
+        var forward = false;
         while (!stop.IsCancellationRequested)
         {
             try
@@ -196,7 +210,9 @@ internal sealed class HostedDevice : IHostedUpnpDevice
                         changed = false;
                     }
                 }
-                failed = await ApplyAsync(changed, stop).ConfigureAwait(false);
+                forward |= changed;
+                failed = await ApplyAsync(forward, stop).ConfigureAwait(false);
+                forward = false;
                 failed |= await ServePagesAsync(stop).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
@@ -231,13 +247,16 @@ internal sealed class HostedDevice : IHostedUpnpDevice
             if (_servers.ContainsKey(address)) continue;
             var server = new UpnpWebServer(new(_options.Server, _options.Port),
                 _logging.CreateLogger<UpnpWebServer>());
+            var listening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             try
             {
                 server.Map(new(_documents.BasePath, _documents,
-                    new ActionDispatcher(_documents, () => new Uri(server.BaseAddresses[0], _documents.BasePath + "/")),
+                    new ActionDispatcher(_documents, () => new Uri(server.BaseAddresses[0], _documents.BasePath + "/"),
+                        _logging.CreateLogger<ActionDispatcher>(), listening.Task),
                     _subscriptions, null, Source?.Media, Source?.Art,
                     OwnWebPort ? null : Source?.Web));
                 await server.StartAsync([new(endpoint.Address, endpoint.PrefixLength)], ct).ConfigureAwait(false);
+                listening.SetResult();
                 _locations[address] = new Uri(server.BaseAddresses[0], $"{_documents.BasePath}/description.xml");
                 _servers[address] = (server, endpoint);
             }

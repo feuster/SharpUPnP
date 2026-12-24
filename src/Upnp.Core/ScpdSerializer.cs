@@ -14,17 +14,32 @@ public static class ScpdSerializer
     public static ServiceDescription Read(ReadOnlyMemory<byte> xml)
     {
         var root = Load(xml, MaxBytes).Root("scpd");
+        // One broken entry must not make the whole service unusable.
         var actions = (root.Child("actionList")?.Children("action") ?? [])
-            .Select(a => new ActionDescription(a.Required("name"),
+            .Select(a => Try(() => new ActionDescription(a.Required("name"),
                 (a.Child("argumentList")?.Children("argument") ?? [])
                     .Select(x => new ArgumentDescription(x.Required("name"), Direction(x.Required("direction")),
                         x.Required("relatedStateVariable")))
-                    .ToList()))
+                    .ToList())))
+            .OfType<ActionDescription>()
             .ToList();
         var variables = (root.Child("serviceStateTable")?.Children("stateVariable") ?? [])
-            .Select(ReadVariable)
+            .Select(v => Try(() => ReadVariable(v)))
+            .OfType<StateVariable>()
             .ToList();
         return new(actions, variables);
+    }
+
+    private static T? Try<T>(Func<T> read) where T : class
+    {
+        try
+        {
+            return read();
+        }
+        catch (UpnpParseException)
+        {
+            return null;
+        }
     }
 
     private static ArgumentDirection Direction(string text) =>
@@ -39,7 +54,9 @@ public static class ScpdSerializer
             !string.Equals(v.Attribute("sendEvents")?.Value.Trim(), "no", StringComparison.OrdinalIgnoreCase),
             v.Text("defaultValue"),
             (v.Child("allowedValueList")?.Children("allowedValue") ?? []).Select(x => x.Value.Trim()).ToList(),
-            range is null ? null : new(range.Required("minimum"), range.Required("maximum"), range.Text("step")));
+            range?.Text("minimum") is { } minimum && range.Text("maximum") is { } maximum
+                ? new(minimum, maximum, range.Text("step"))
+                : null);
     }
 
     /// <summary>Writes a service description as UTF-8.</summary>

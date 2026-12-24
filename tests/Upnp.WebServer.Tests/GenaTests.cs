@@ -8,6 +8,8 @@ public class GenaTests
 {
     private sealed class Events : IEventSubscriptionHandler, IEventNotificationSink
     {
+        public bool Knows(string service) => service == "cds";
+
         public bool Full { get; init; }
         public SubscribeRequest? Subscribed { get; private set; }
         public (string Service, string Sid, TimeSpan? Timeout)? Renewed { get; private set; }
@@ -85,6 +87,28 @@ public class GenaTests
 
         Assert.Equal(HttpStatusCode.PreconditionFailed, response.StatusCode);
         Assert.Null(events.Subscribed);
+    }
+
+    [Fact]
+    public async Task Only_the_first_few_callbacks_are_kept()
+    {
+        var events = new Events();
+
+        await Send(events, Subscribe(("CALLBACK", string.Concat(Enumerable.Range(1, 9)
+            .Select(i => $"<http://127.0.0.1/{i}>"))), ("NT", "upnp:event")));
+
+        Assert.Equal(["/1", "/2", "/3", "/4"], events.Subscribed!.Callbacks.Select(c => c.AbsolutePath));
+    }
+
+    [Fact]
+    public async Task A_service_the_device_does_not_have_is_404()
+    {
+        var events = new Events();
+
+        var response = await Send(events, Request("SUBSCRIBE", "/dev/event/nope",
+            [("CALLBACK", "<http://127.0.0.1/cb>"), ("NT", "upnp:event")]));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]

@@ -16,7 +16,18 @@ public static class DeviceIdentity
             || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             throw new ArgumentException("The name must be a plain file name.", nameof(name));
         directory ??= DefaultDirectory;
-        var path = Path.Combine(directory, name + ".udn");
+        try
+        {
+            return LoadOrCreateIn(directory, Path.Combine(directory, name + ".udn"));
+        }
+        catch (UnauthorizedAccessException e)
+        {
+            throw new IOException(e.Message, e);
+        }
+    }
+
+    private static UniqueDeviceName LoadOrCreateIn(string directory, string path)
+    {
         if (Read(path) is { } stored) return stored;
 
         Directory.CreateDirectory(directory);

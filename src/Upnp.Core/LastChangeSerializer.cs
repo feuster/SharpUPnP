@@ -21,7 +21,8 @@ public static class LastChangeSerializer
         {
             var id = uint.TryParse(instance.Attribute("val")?.Value, CultureInfo.InvariantCulture, out var n) ? n : 0;
             return instance.Elements().Select(v => new LastChangeVariable(v.Name.LocalName,
-                v.Attribute("val")?.Value ?? "", id, v.Attribute("channel")?.Value));
+                v.Attribute("val")?.Value ?? "", id,
+                (v.Attribute("channel") ?? v.Attribute("Channel"))?.Value));
         }).ToList();
 
         // Some devices send no or a wrong namespace; volume and mute only exist in RenderingControl.
