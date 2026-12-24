@@ -2,9 +2,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Upnp.App.MediaPlayer"
              x:Class="Upnp.App.MediaPlayer.Views.TransportBar"
-             x:DataType="vm:Screen">
+             x:DataType="vm:Screen"
+             xmlns:views="using:Upnp.App.MediaPlayer.Views">
   <StackPanel Spacing="6" Margin="12,8">
-    <Slider Name="Seek" Minimum="0" Maximum="{Binding Transport.SeekMaximum}" Value="{Binding Transport.Position}"
+    <views:SeekSlider x:Name="Seek" Minimum="0" Maximum="{Binding Transport.SeekMaximum}" Value="{Binding Transport.Position}"
             IsEnabled="{Binding Transport.CanSeek}" AutomationProperties.Name="Position" />
     <DockPanel>
       <StackPanel Orientation="Horizontal" Spacing="8" DockPanel.Dock="Right">

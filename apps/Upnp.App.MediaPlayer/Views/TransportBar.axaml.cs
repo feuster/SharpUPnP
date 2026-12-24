@@ -12,7 +12,9 @@ public sealed partial class TransportBar : UserControl
     {
         AvaloniaXamlLoader.Load(this);
         // While the slider is held, the time played does not move it.
-        var seek = this.FindControl<Slider>("Seek")!;
+        var seek = this.FindControl<SeekSlider>("Seek")!;
+        seek.AutomationSeekStarted += (_, _) => Transport?.BeginSeek();
+        seek.AutomationSeekEnded += (_, _) => _ = Transport?.EndSeekAsync();
         seek.AddHandler(PointerPressedEvent, (_, _) => Transport?.BeginSeek(), RoutingStrategies.Tunnel);
         seek.AddHandler(PointerReleasedEvent, (_, _) => _ = Transport?.EndSeekAsync(), RoutingStrategies.Tunnel);
         // A lost capture reaches the thumb only, which then ends its drag.
