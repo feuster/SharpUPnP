@@ -5,7 +5,7 @@ using Upnp.WebServer;
 namespace Upnp.Server;
 
 /// <summary>A MediaServer:1 with ContentDirectory:1 and ConnectionManager:1.</summary>
-public sealed class MediaServerDevice : IUpnpMediaSource
+public sealed class MediaServerDevice : IUpnpMediaSource, IDisposable
 {
     /// <summary>A media server over a library.</summary>
     public MediaServerDevice(IContentLibrary library, UniqueDeviceName udn, string friendlyName)
@@ -14,12 +14,13 @@ public sealed class MediaServerDevice : IUpnpMediaSource
     }
 
     /// <summary>A media server that browsers can use, too: the pages come from <paramref name="pages"/>, which
-    /// get the library's content from "api/browse". Everyone who reaches the server reaches them.</summary>
+    /// get the library's content from "api/browse". With a <paramref name="converter"/>, files a browser cannot
+    /// play come from "api/stream". Everyone who reaches the server reaches all of it.</summary>
     public MediaServerDevice(IContentLibrary library, UniqueDeviceName udn, string friendlyName,
-        IWebContentProvider? pages)
+        IWebContentProvider? pages, FFmpegConverter? converter = null)
         : this(library, udn, friendlyName)
     {
-        if (pages is not null) Web = new WebLibrary(library, pages);
+        if (pages is not null) Web = new WebLibrary(library, pages, converter);
     }
 
     internal MediaServerDevice(IContentLibrary library, UniqueDeviceName udn, string friendlyName,
@@ -31,6 +32,9 @@ public sealed class MediaServerDevice : IUpnpMediaSource
         Media = new Provider(library.OpenMediaAsync);
         Art = new Provider(library.OpenArtAsync);
     }
+
+    /// <summary>Ends the conversions the web interface has running; none start afterwards.</summary>
+    public void Dispose() => (Web as WebLibrary)?.Close();
 
     /// <inheritdoc/>
     public UniqueDeviceName Udn { get; }

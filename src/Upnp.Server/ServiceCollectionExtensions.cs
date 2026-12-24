@@ -20,6 +20,9 @@ public sealed class UpnpMediaServerOptions
 
     /// <summary>The pages of a web interface; null for none. Everyone who reaches the server can use it.</summary>
     public IWebContentProvider? WebPages { get; set; }
+
+    /// <summary>Converts files for the web interface which a browser cannot play; null for none.</summary>
+    public FFmpegConverter? Converter { get; set; }
 }
 
 /// <summary>Registration for dependency injection.</summary>
@@ -49,7 +52,10 @@ public static class ServiceCollectionExtensions
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             var udn = DeviceIdentity.LoadOrCreate("mediaserver", options.StateDirectory);
-            var device = new MediaServerDevice(library, udn, options.FriendlyName, options.WebPages);
+            var device = new MediaServerDevice(library, udn, options.FriendlyName, options.WebPages,
+                options.Converter);
+            // At once when the server is told to stop: a viewer must not hold it up, and no ffmpeg stays behind.
+            using var ending = stoppingToken.Register(device.Dispose);
             await using var running = await host.StartAsync(device, stoppingToken).ConfigureAwait(false);
             foreach (var page in running.WebPages)
                 logger?.LogInformation("Web page: {Url}", new Uri(page, "/"));

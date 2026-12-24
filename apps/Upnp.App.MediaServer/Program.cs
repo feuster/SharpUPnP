@@ -75,6 +75,20 @@ if (settings["WebPage"] is { Length: > 0 } flag && !bool.TryParse(flag, out web)
     Console.Error.WriteLine("MediaServer:WebPage must be true or false.");
     return 1;
 }
+// Only the web page converts, so only then is ffmpeg looked for.
+FFmpegConverter? converter = null;
+string? converterProblem = null;
+if (web)
+{
+    var configured = settings["FFmpegPath"];
+    converter = FFmpegConverter.TryFind(configured, out converterProblem);
+    // A path that was asked for and cannot be used is a mistake to report, not to pass over.
+    if (converter is null && !string.IsNullOrWhiteSpace(configured))
+    {
+        Console.Error.WriteLine($"MediaServer:FFmpegPath: {converterProblem}");
+        return 1;
+    }
+}
 // systemd sets STATE_DIRECTORY for a unit with StateDirectory=.
 var state = settings["StateDirectory"] is { Length: > 0 } directory
     ? directory
@@ -95,12 +109,15 @@ builder.Services.AddUpnpMediaServer<FolderLibrary>(o =>
     if (settings["FriendlyName"] is { Length: > 0 } name) o.FriendlyName = name;
     o.StateDirectory = state;
     if (web) o.WebPages = new WebPages();
+    o.Converter = converter;
 });
 
 var app = builder.Build();
 var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Upnp.App.MediaServer");
 log.LogInformation("MediaInfoLib: {Version}", mediaInfo?.Identity ?? "not available");
 if (mediaInfo is null && mediaInfoProblem is not null) log.LogWarning("MediaInfoLib cannot be loaded: {Problem}", mediaInfoProblem);
+if (web) log.LogInformation("ffmpeg: {Version}", converter is null ? "not available" : $"{converter.Version} ({converter.Path})");
+if (converterProblem is not null) log.LogWarning("ffmpeg cannot be used: {Problem}", converterProblem);
 var adapters = NetworkInterfaceProvider.GetAdapters();
 log.LogInformation("Network interfaces: {Interfaces}", string.Join(", ", adapters.Select(a => a.Name)));
 // Not an error: an adapter may be plugged in later.

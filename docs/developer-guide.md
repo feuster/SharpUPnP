@@ -191,6 +191,10 @@ internal sealed class Pages : IWebContentProvider
 }
 ```
 
+With `o.Converter = FFmpegConverter.TryFind(null, out var problem);` the pages can also play what a browser cannot:
+`api/info?id=&viewer=` says whether a file needs it, `api/stream?id=&viewer=&start=` converts it with the installed
+ffmpeg. `viewer` is any random text of the page, so that seeking replaces its own stream.
+
 Implement `IContentLibrary` to publish something other than folders. Object `"0"` is the root and its parent is
 `"-1"`. A resource URI such as `media/{id}` is resolved against the server's address and answered by
 `OpenMediaAsync`.

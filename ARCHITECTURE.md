@@ -15,7 +15,7 @@ Status: all eight libraries and three apps are implemented; hardening and releas
 - AOT-friendly: no reflection-based serialization. XML uses `XmlReader`/`XmlWriter`, JSON (app settings) uses source generators.
 - License: MIT.
 
-Out of scope for 1.0: DRM, transcoding, DLNA certification, IGD/port mapping, Internet exposure.
+Out of scope for 1.0: DRM, transcoding for UPnP devices, DLNA certification, IGD/port mapping, Internet exposure.
 
 ## 2. Repository layout
 
@@ -491,6 +491,10 @@ Also usable with plain commands for scripts and headless hosts; `watch <renderer
 - Web page (media server, on unless switched off): read-only, open to the local network like UPnP itself. Pages and
   `api/browse` below `web/`, with a Content-Security-Policy of `'self'`. Also served on 127.0.0.1 and ::1, where only
   page, media and artwork are mapped; loopback is never announced.
+- Conversion for the web page runs an installed ffmpeg (`Upnp.Server`): looked for at the configured path, beside the
+  program and in absolute PATH entries, never by bare name. It reads local files of known container formats only
+  (no playlists), gets the path from the library, is started with separate arguments, runs twice at most and dies
+  with its request; a request unread for ten minutes ends.
 - Rate-limit SSDP replies (amplification).
 - Media is served by opaque ID only, inside configured roots, without following links out of them.
 - The renderer fetches only `http`/`https` URIs; `file:` and other schemes are rejected.

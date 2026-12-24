@@ -3,7 +3,13 @@ namespace Upnp.WebServer;
 /// <summary>A document to answer a browser with.</summary>
 /// <param name="Body">The bytes.</param>
 /// <param name="ContentType">Content type.</param>
-public sealed record WebContent(ReadOnlyMemory<byte> Body, string ContentType);
+public sealed record WebContent(ReadOnlyMemory<byte> Body, string ContentType)
+{
+    /// <summary>Instead of <see cref="Body"/>, for content that is made while it is sent and whose length is not
+    /// known. Not called for HEAD; null means too busy. The server disposes the stream, also when the client
+    /// leaves or takes nothing for a long time.</summary>
+    public Func<CancellationToken, ValueTask<Stream?>>? Open { get; init; }
+}
 
 /// <summary>Pages for browsers, served below "web/".</summary>
 public interface IWebContentProvider

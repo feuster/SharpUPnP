@@ -58,3 +58,46 @@ public class PageTests
         Assert.True(RequestGuard.IsOwnHost("localhost:80", IPAddress.IPv6Loopback, 80));
     }
 }
+
+public class StreamedPageTests
+{
+    private sealed class Streamed(Stream? stream) : IWebContentProvider
+    {
+        public int Opened { get; private set; }
+
+        public ValueTask<WebContent?> GetAsync(string path, IReadOnlyDictionary<string, string> query,
+            CancellationToken ct) => ValueTask.FromResult<WebContent?>(new(default, "video/mp4")
+            {
+                Open = _ =>
+                {
+                    Opened++;
+                    return ValueTask.FromResult(stream);
+                },
+            });
+    }
+
+    [Fact]
+    public async Task Content_made_on_the_way_is_sent_and_only_for_get()
+    {
+        await using var server = await Web.Start();
+        var pages = new Streamed(new MemoryStream("made"u8.ToArray()));
+        using var route = server.Map(new("/dev", Web: pages));
+        using var client = Web.Client(server);
+
+        using var head = await client.SendAsync(new(HttpMethod.Head, "/dev/web/s"), Web.Ct);
+        Assert.Equal(0, pages.Opened);
+        Assert.Equal("made", await client.GetStringAsync("/dev/web/s", Web.Ct));
+    }
+
+    [Fact]
+    public async Task No_stream_means_too_busy()
+    {
+        await using var server = await Web.Start();
+        using var route = server.Map(new("/dev", Web: new Streamed(null)));
+        using var client = Web.Client(server);
+
+        using var response = await client.GetAsync("/dev/web/s", Web.Ct);
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+    }
+}

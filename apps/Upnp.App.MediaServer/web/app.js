@@ -56,6 +56,7 @@ function nextFrame() {
   if (framing || viewer.open || frames.length === 0) return;
   const job = frames.shift();
   const { url, image } = job;
+  if (job.server) return serverFrame(job);
   // In the page and playing, if muted: phones load and decode nothing for a video that is neither.
   const video = element('video', { muted: true, playsInline: true, preload: 'auto', className: 'grabber' });
   video.setAttribute('aria-hidden', 'true');
@@ -73,7 +74,9 @@ function nextFrame() {
   // A phone may show no frame in time, above all for a tile scrolled away: later it often does.
   const done = retry => {
     if (!release()) return;
+    if (retry === undefined) return nextFrame();
     if (retry && (job.tries = (job.tries || 0) + 1) < 3) frames.push(job);
+    else { job.server = true; frames.unshift(job); }
     nextFrame();
   };
   // Does not go on: whoever stops it wants the connection.
@@ -90,7 +93,7 @@ function nextFrame() {
       taken = !blank(context, canvas.width, canvas.height);
       if (taken) image.replaceWith(canvas);
     }
-    done(!taken);
+    done(taken ? undefined : true);
   };
   // When time is up, whatever is there is taken.
   const timer = setTimeout(draw, 15000);
@@ -109,11 +112,28 @@ function nextFrame() {
   video.src = url;
 }
 
+// For what the browser cannot read, or shows as one colour only: the server takes the picture, if it has
+// ffmpeg. In the same queue, so that such pictures do not take all the connections.
+function serverFrame(job) {
+  const picture = element('img', { alt: '' });
+  const release = () => {
+    if (framing !== stop) return false;
+    picture.onload = picture.onerror = null;
+    framing = null;
+    return true;
+  };
+  const stop = () => { if (release()) { picture.removeAttribute('src'); frames.unshift(job); } };
+  framing = stop;
+  picture.onload = () => { if (release()) { job.image.replaceWith(picture); nextFrame(); } };
+  picture.onerror = () => { if (release()) nextFrame(); };
+  picture.src = 'api/thumb?id=' + encodeURIComponent(job.id);
+}
+
 const visible = new IntersectionObserver(entries => {
   for (const entry of entries) {
     if (!entry.isIntersecting) continue;
     visible.unobserve(entry.target);
-    frames.push({ url: entry.target.dataset.video, image: entry.target });
+    frames.push({ url: entry.target.dataset.video, id: entry.target.dataset.id, image: entry.target });
   }
   nextFrame();
 });
@@ -129,9 +149,11 @@ function preview(item) {
   if (previews.checked && !item.folder) {
     if (item.art) show(link(item.art));
     else if (kind === 'image') show(link(item.url));
-    else if (kind === 'video') { image.dataset.video = link(item.url); visible.observe(image); }
+    else if (kind === 'video') { Object.assign(image.dataset, { video: link(item.url), id: item.id }); visible.observe(image); }
   }
-  return element('div', { className: 'art ' + kind }, image);
+  const art = element('div', { className: 'art ' + kind }, image);
+  if (kind === 'video' || kind === 'image') art.ondblclick = () => { open(item); fullScreen(); };
+  return art;
 }
 
 function card(item) {
@@ -151,46 +173,205 @@ function card(item) {
   return element('li', {}, preview(item), title, info, element('div', { className: 'actions' }, play, download));
 }
 
-function failed(container, item) {
+function failed(container, item, text) {
+  const video = container.querySelector('video');
+  if (video) { stopConverted(video); video.onerror = null; video.removeAttribute('src'); video.load(); }
   container.replaceChildren(element('p', { className: 'problem',
-    textContent: 'This browser cannot show this file. Download it and open it with another program.' }),
+    textContent: text || 'This browser cannot show this file. Download it and open it with another program.' }),
     element('a', { className: 'action primary', textContent: 'Download', href: link(item.url),
       download: fileName(item) }));
 }
 
+// Tells the server which conversion is this page's own, so that seeking does not count twice.
+const viewerId = Math.random().toString(36).slice(2);
+// Stops the converted playback of the viewer and of the dock.
+const endings = new Map();
+
+async function info(item) {
+  try {
+    const response = await fetch('api/info?id=' + encodeURIComponent(item.id) + '&viewer=' + viewerId);
+    return response.ok ? await response.json() : null;
+  } catch { return null; }
+}
+
+function stopConverted(media) {
+  const end = endings.get(media);
+  endings.delete(media);
+  if (end) end();
+}
+
+// Of the whole stage, so that the page's own controls stay. Only from a click: browsers insist.
+function fullScreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else stage.requestFullscreen?.()?.catch(() => {});
+}
+
+// Twice on the picture, there and back. Instead of what a video would do by itself, which leaves the controls behind.
+stage.addEventListener('dblclick', event => {
+  if (!event.target.matches('video, img')) return;
+  event.preventDefault();
+  fullScreen();
+});
+
+// In full screen the page's controls show up on a click or a key and go two seconds after the last action.
+let idle = 0;
+
+function wake() {
+  if (!document.fullscreenElement) return;
+  stage.classList.add('awake');
+  clearTimeout(idle);
+  // Not from under a finger that holds the bar still.
+  idle = setTimeout(() => stage.querySelector('.controls :active') ? wake() : stage.classList.remove('awake'), 2000);
+}
+
+stage.addEventListener('click', wake);
+addEventListener('keydown', wake);
+// Moving or dragging keeps them, but does not bring them up.
+for (const action of ['pointermove', 'pointerup', 'input']) {
+  stage.addEventListener(action, () => { if (stage.classList.contains('awake')) wake(); });
+}
+
+document.addEventListener('fullscreenchange', () => {
+  for (const button of document.querySelectorAll('.full')) button.ariaPressed = String(!!document.fullscreenElement);
+  clearTimeout(idle);
+  stage.classList.remove('awake');
+  wake();
+  // In full screen a phone may turn the page even when its rotation is locked. Elsewhere it cannot be asked for,
+  // and there the page follows the phone's own setting anyway. Refused by computers and Safari.
+  if (document.fullscreenElement) screen.orientation?.lock?.('any').catch(() => {});
+});
+
+// A converted stream has no length and cannot be sought in: the page keeps the time and asks for a new
+// stream from wherever the viewer wants to be. It returns the controls for that.
+function converted(media, item, seconds, box, fail) {
+  let from = 0;
+  const playing = element('button', { type: 'button', textContent: 'Pause' });
+  const bar = element('input', { type: 'range', min: 0, max: Math.floor(seconds), value: 0, ariaLabel: 'Position' });
+  const time = element('span', { className: 'time' });
+  const volume = element('input', { type: 'range', className: 'volume', min: 0, max: 1, step: .05,
+    value: media.volume, ariaLabel: 'Volume' });
+  const controls = element('div', { className: 'controls' }, playing, bar, time, volume);
+  if (box) {
+    const full = element('button', { type: 'button', className: 'full', textContent: 'Full screen',
+      ariaPressed: String(!!document.fullscreenElement) });
+    full.onclick = fullScreen;
+    controls.append(full);
+  }
+  const position = () => Math.min(seconds, from + media.currentTime);
+  const tell = at => { time.textContent = duration(Math.floor(at)) + ' / ' + duration(Math.floor(seconds)); };
+  const go = at => {
+    from = Math.max(0, Math.min(at, seconds - 1));
+    media.src = 'api/stream?id=' + encodeURIComponent(item.id) + '&viewer=' + viewerId + '&start=' + from.toFixed(1);
+    media.play().catch(() => {});
+    tell(from);
+  };
+  let dragging = false;
+  bar.oninput = () => { dragging = true; tell(Number(bar.value)); };
+  // Only on release: every new position is a new conversion.
+  bar.onchange = () => { dragging = false; go(Number(bar.value)); };
+  volume.oninput = () => { media.volume = Number(volume.value); };
+  playing.onclick = () => media.paused ? media.play().catch(() => go(position())) : media.pause();
+  media.onplay = () => { playing.textContent = 'Pause'; };
+  media.onpause = () => { playing.textContent = 'Play'; };
+  media.ontimeupdate = () => { if (!dragging) { bar.value = Math.floor(position()); tell(position()); } };
+  // The server drops a stream that was not read for long: go on from there.
+  let resumed = -1;
+  const broken = async () => {
+    // A paused viewer hears nothing by itself: pressing Play asks again.
+    if (media.paused && media.currentTime > 0) return;
+    const at = position();
+    if (at > resumed + 5) { resumed = at; go(at); return; }
+    const now = await info(item);
+    if (endings.has(media)) fail(now?.busy
+      ? 'The server is already converting for others. Try again later, or download the file.'
+      : 'This file cannot be converted. Download it and open it with another program.');
+  };
+  media.onended = () => { if (seconds - position() > 5) broken(); else playing.textContent = 'Play'; };
+  media.onerror = async () => {
+    // Nothing shown yet: trying again would not help.
+    if (media.currentTime === 0 && resumed < 0) resumed = Infinity;
+    broken();
+  };
+  endings.set(media, () => {
+    media.onplay = media.onpause = media.ontimeupdate = media.onended = media.onerror = null;
+    controls.remove();
+  });
+  go(0);
+  return controls;
+}
+
 function open(item) {
   const kind = kindOf(item);
-  if (kind === 'audio') {
-    dock.hidden = false;
-    $('dock-title').textContent = item.artist ? item.title + ' by ' + item.artist : item.title;
-    audio.onerror = () => {
-      $('dock-title').textContent = 'This browser cannot play ' + item.title + '. Download it instead.';
-    };
-    audio.src = link(item.url);
-    audio.play().catch(() => {});
-    return;
-  }
+  if (kind === 'audio') return listen(item);
   if (framing) framing();
   audio.pause();
   $('viewer-title').textContent = item.title;
   Object.assign($('viewer-download'), { href: link(item.url), download: fileName(item) });
-  const media = kind === 'image'
-    ? element('img', { alt: item.title })
-    : element('video', { controls: true, autoplay: true, playsInline: true });
-  media.onerror = () => failed(stage, item);
-  media.src = link(item.url);
-  stage.replaceChildren(media);
   viewer.showModal();
+  if (kind === 'image') {
+    const image = element('img', { alt: item.title });
+    image.onerror = () => failed(stage, item);
+    image.src = link(item.url);
+    stage.replaceChildren(image);
+  } else watch(item);
+}
+
+// Plays the file as it is, unless the browser cannot: then converted, if the server can.
+async function watch(item) {
+  const video = element('video', { controls: true, autoplay: true, playsInline: true });
+  stage.replaceChildren(video);
+  const about = await info(item);
+  if (!viewer.open || video.parentElement !== stage) return;
+  const convert = () => {
+    // A converted file without a picture would ask to be converted again.
+    video.onloadedmetadata = null;
+    video.controls = false;
+    stage.append(converted(video, item, about.seconds, stage, text => failed(stage, item, text)));
+  };
+  if (about?.convert) return convert();
+  video.onerror = () => about ? convert() : failed(stage, item);
+  // Some formats give sound and no picture without complaining.
+  video.onloadedmetadata = () => { if (!video.videoWidth && about) { video.onerror = null; convert(); } };
+  video.src = link(item.url);
+}
+
+let listening = 0;
+
+async function listen(item) {
+  const request = ++listening;
+  stopConverted(audio);
+  audio.pause();
+  audio.controls = true;
+  dock.hidden = false;
+  const title = item.artist ? item.title + ' by ' + item.artist : item.title;
+  $('dock-title').textContent = title;
+  const about = await info(item);
+  if (request !== listening) return;
+  const fail = text => {
+    stopConverted(audio);
+    $('dock-title').textContent = text || 'This browser cannot play ' + item.title + '. Download it instead.';
+  };
+  const convert = () => {
+    audio.controls = false;
+    $('dock-close').before(converted(audio, item, about.seconds, null, fail));
+  };
+  if (about?.convert) return convert();
+  audio.onerror = () => about ? convert() : fail();
+  audio.src = link(item.url);
+  audio.play().catch(() => {});
 }
 
 $('viewer-close').onclick = () => viewer.close();
 viewer.onclose = () => {
+  if (document.fullscreenElement) document.exitFullscreen();
   const video = stage.querySelector('video');
-  if (video) { video.onerror = null; video.removeAttribute('src'); video.load(); }
+  if (video) { stopConverted(video); video.onerror = video.onloadedmetadata = null; video.removeAttribute('src'); video.load(); }
   stage.replaceChildren();
   nextFrame();
 };
 $('dock-close').onclick = () => {
+  listening++;
+  stopConverted(audio);
   audio.onerror = null;
   audio.removeAttribute('src');
   audio.load();

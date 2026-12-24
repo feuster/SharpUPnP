@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Server.Kestrel.Core.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -301,9 +302,56 @@ public sealed class UpnpWebServer : IUpnpWebServer
         response.Headers.XContentTypeOptions = "nosniff";
         response.Headers.CacheControl = "no-cache";
         response.ContentType = content.ContentType;
+        if (content.Open is { } open)
+        {
+            if (!HttpMethods.IsHead(context.Request.Method))
+                await StreamAsync(context, open, StalledStreamLimit).ConfigureAwait(false);
+            return;
+        }
         response.ContentLength = content.Body.Length;
         if (!HttpMethods.IsHead(context.Request.Method))
             await response.Body.WriteAsync(content.Body, context.RequestAborted).ConfigureAwait(false);
+    }
+
+    // A paused player takes nothing for a while; a forgotten one must not keep what makes the content for ever.
+    private static readonly TimeSpan StalledStreamLimit = TimeSpan.FromMinutes(10);
+
+    private static async Task StreamAsync(HttpContext context, Func<CancellationToken, ValueTask<Stream?>> open,
+        TimeSpan stalled)
+    {
+        var aborted = context.RequestAborted;
+        var stream = await open(aborted).ConfigureAwait(false);
+        if (stream is null)
+        {
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            return;
+        }
+        await using (stream.ConfigureAwait(false))
+        {
+            if (context.Features.Get<IHttpMinResponseDataRateFeature>() is { } rate) rate.MinDataRate = null;
+            var buffer = new byte[64 * 1024];
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(aborted);
+            try
+            {
+                int read;
+                while ((read = await stream.ReadAsync(buffer, aborted).ConfigureAwait(false)) > 0)
+                {
+                    limit.CancelAfter(stalled);
+                    await context.Response.Body.WriteAsync(buffer.AsMemory(0, read), limit.Token)
+                        .ConfigureAwait(false);
+                    limit.CancelAfter(Timeout.InfiniteTimeSpan);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // The client left, or takes nothing: either way it is over.
+                context.Abort();
+            }
+            catch (IOException)
+            {
+                context.Abort();
+            }
+        }
     }
 
     private static Task DescribeAsync(HttpContext context, IDescriptionProvider descriptions, string path,

@@ -69,6 +69,20 @@ dialog::backdrop { background: rgb(0 0 0 / .75); }
 .bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .7rem 1rem; }
 #stage { display: grid; place-items: center; gap: 1rem; background: #000; color: #fff; min-height: 12rem; }
 #stage video, #stage img { max-width: 100%; max-height: calc(94vh - 4.5rem); }
+.controls { display: flex; flex-wrap: wrap; gap: .5rem .8rem; align-items: center; width: 100%; padding: .6rem 1rem; background: var(--surface); color: var(--ink); }
+.controls input[type=range] { flex: 3 1 10rem; min-width: 0; accent-color: var(--accent); }
+.controls input.volume { flex: 0 1 6rem; }
+.time { font-variant-numeric: tabular-nums; font-size: .9rem; }
+#dock .controls { flex: 2 1 16rem; width: auto; padding: 0; }
+.full[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--ground); }
+.art.video, .art.image { touch-action: manipulation; }
+#stage:fullscreen { grid-template: 100% / 100%; gap: 0; position: relative; }
+#stage:fullscreen:not(.awake) { cursor: none; }
+/* Over the picture, so that it keeps the whole screen. */
+#stage:fullscreen .controls { position: absolute; inset: auto 0 0 0; visibility: hidden; }
+#stage:fullscreen.awake .controls { visibility: visible; }
+#stage:fullscreen video, #stage:fullscreen video:not([controls]), #stage:fullscreen img { width: 100%; height: 100%; min-height: 0; max-height: none; object-fit: contain; }
+#stage video:not([controls]) { max-height: calc(94vh - 8.5rem); }
 .problem { padding: 2rem 1rem 0; text-align: center; max-width: 32rem; }
 #stage .action { margin-bottom: 2rem; }
 

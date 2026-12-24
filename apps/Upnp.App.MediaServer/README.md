@@ -21,6 +21,7 @@ Settings (`appsettings.json`, section `MediaServer`, or the command line):
 | `Port` | HTTP port, 8290 in `appsettings.json`; 0 picks a free one on every address, different at each start. |
 | `WebPage` | `true` (default) serves the web page, `false` switches it off. |
 | `WebPort` | A port of its own for the web page; 0 (default) shares `Port`. |
+| `FFmpegPath` | The ffmpeg that converts for the web page; empty (default) searches for one. |
 | `StateDirectory` | Where the device ID and the tag cache (`metadata.json`) are kept. |
 | `RescanInterval` | `hh:mm:ss` between full rescans, default `01:00:00`; `00:00:00` for never. |
 
@@ -35,7 +36,7 @@ if a tag editor kept both the size and the time of a file, so that the old tags 
 The extension decides what is published; the type announced follows the file's first bytes where they are clear, so
 a FLAC file named `.mp3` is served as FLAC. Published: audio (MP3, FLAC, M4A, AAC, OGG, Opus, WAV, AIFF, WMA, APE, WavPack, DSD, AC3, DTS and more),
 video (MP4, MKV, WebM, AVI, DivX, MOV, MPEG, TS, M2TS, VOB, WMV, FLV, 3GP, OGV) and images (JPEG, PNG, GIF, BMP,
-WebP, TIFF, HEIC, AVIF). The server does not convert: the player has to support the format itself. Subtitle files,
+WebP, TIFF, HEIC, AVIF). UPnP players get each file as it is and have to support the format themselves; only the web page can convert. Subtitle files,
 playlists and disc images are not published. Links and hidden or system files are not published.
 
 ## Command line
@@ -46,7 +47,8 @@ Quote an argument that holds spaces.
 ```
 Upnp.App.MediaServer "--MediaServer:Folders:0=<media-folder>" "--MediaServer:Folders:1=<media-folder>"
     "--MediaServer:Interfaces:0=<adapter>" "--MediaServer:FriendlyName=<name>" --MediaServer:Port=8290
-    --MediaServer:WebPage=true --MediaServer:WebPort=8080 "--MediaServer:StateDirectory=<state-folder>"
+    --MediaServer:WebPage=true --MediaServer:WebPort=8080 "--MediaServer:FFmpegPath=<ffmpeg>"
+    "--MediaServer:StateDirectory=<state-folder>"
     --MediaServer:RescanInterval=00:30:00 --Logging:LogLevel:Default=Debug
 ```
 
@@ -63,10 +65,32 @@ port, the server logs a warning and tries again every few seconds; it is not on 
 
 The page lists the folders, plays or shows what the browser can, and downloads every file. Previews can be switched off
 on the page: a picture's preview is the picture itself, so large photo folders load slowly with them. Video previews
-need a format the browser plays; otherwise, and for music without a cover, an icon for the type is shown. Formats such
-as AVI, MKV or TS often cannot be played in a browser: download them.
+are taken by the browser, or by ffmpeg (below) where it cannot read the file; without either, and for music without a
+cover, an icon for the type is shown. A double click on a preview opens the file in full screen, another one leaves it. There a click shows the controls of
+a converted video; they go two seconds after the last action. The page turns with the phone as long as the phone's
+rotation is on; in full screen Android may turn it even when rotation is locked, iPhone and iPad do not. Formats such
+as AVI, MPEG-2, HEVC or WMV cannot be played in most browsers, and AC3 or DTS sound stays silent: the server converts
+these with ffmpeg (below), else download them.
 
 Everyone in the network who reaches the server can use the page, as with UPnP itself.
+
+## Conversion with ffmpeg
+
+With [ffmpeg](https://ffmpeg.org/download.html) installed, the web page plays files the browser cannot: they are
+converted to H.264 and AAC while they play, and nothing is stored. A picture that is H.264 already is only copied.
+ffmpeg is not part of SharpUPnP; it needs libx264, which the usual builds have (Debian, Raspberry Pi OS:
+`sudo apt install ffmpeg`).
+
+The server looks once at start: at `FFmpegPath` if set, else for `ffmpeg` (`ffmpeg.exe`) beside the program, then on
+the `PATH`. It runs `ffmpeg -version` and logs the answer. A wrong `FFmpegPath` stops the start; without any ffmpeg the
+page works as before. That check shows that the program calls itself ffmpeg, not where it comes from: the server runs
+whatever it finds there, so only administrators should be able to write to these places.
+
+At most two conversions run at a time, each using a good part of a small computer: a further viewer is told to try
+later. Encoding HD video in real time is likely too much for a Raspberry Pi; sound alone and H.264 pictures are cheap.
+A converted file has the page's own position bar. Where the picture is only copied, a jump starts at the key frame
+before it, so the bar can be ahead of the picture by a few seconds. Stopping the server ends the conversions. A stream that is paused for long is dropped and started again on
+playing.
 
 ## MediaInfoLib
 
