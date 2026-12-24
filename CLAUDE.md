@@ -72,6 +72,18 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - Keep [TODO.md](TODO.md) up to date.
 - Documents and artifacts are stored as local files in the project; do not publish them online.
 - Design: [ARCHITECTURE.md](ARCHITECTURE.md). Delivery order: [ROADMAP.md](ROADMAP.md).
+- General UPnP functionality belongs in the library modules (`src/`); only application and UI go into `apps/`.
+- Commit and push only when asked.
+
+## Working on the code
+
+- The apps consume the libraries as NuGet packages: after a change in `src/` run `bash build-packages.sh` (or
+  `./build-packages.ps1`) before building or testing the apps.
+- Tests: `dotnet test --solution Upnp.Libraries.slnx --filter-not-trait "Category=Network"` and
+  `dotnet test --solution Upnp.Apps.slnx`. Warnings are errors.
+- MediaInfo and ffmpeg tests are skipped where the library or program is missing.
+- A running app locks its `bin` folder; leave the user's processes alone and build elsewhere with `-o <folder>`.
+- The web page (`apps/Upnp.App.MediaServer/web`) is embedded in the program: rebuild and restart to see a change.
 
 ## Agents
 

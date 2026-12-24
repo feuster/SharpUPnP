@@ -187,6 +187,14 @@ media server app bundles the library (`MediaInfo.targets`): official MediaArea d
 with `-p:BundleMediaInfo=false`. A library installed by the distribution is used where none lies beside the program. The NuGet package `MediaInfo.Core.Native` is not used: its publisher is not MediaArea, and its Windows
 binaries are unsigned.
 
+**Web interface.** With `WebPages` set, the server answers browsers below `web/` and on `localhost`. The library
+serves the data, the application the page: `api/browse` lists a folder as JSON. With a `Converter` there are also
+`api/info` (length, whether to convert), `api/stream` (MP4 in fragments from a start time, made while it is sent) and
+`api/thumb` (a JPEG of a video the browser cannot read). Such a stream is a `WebContent` with `Open` instead of a
+body: not opened for HEAD, 503 when none is free. Seeking is a new stream; a viewer's new one replaces its old one.
+`MediaServerDevice.Dispose` ends what runs. Nothing converted is stored, thumbnails are kept in memory only.
+UPnP devices always get the file as it is.
+
 ### 3.6 Upnp.Client (MediaRenderer)
 
 Despite the name, this package is the **renderer device** that is controlled remotely.

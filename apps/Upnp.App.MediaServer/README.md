@@ -132,6 +132,10 @@ sc.exe start SharpUPnPMediaServer
 
 Set `MediaServer:Folders` in `appsettings.json` beside the program before starting the service.
 
+Such a service runs as LocalSystem, with all rights. `<install-dir>` and the folder of an ffmpeg named in `FFmpegPath`
+must be writable by administrators only: whoever can replace a program there gets those rights. A folder created
+directly on a drive, such as `C:\<folder>`, can usually be written to by every user.
+
 A service account may not see your own folders, and never sees mapped drives: use paths it can read, or UNC paths
 with an account that has access. A missing folder is logged and picked up once it appears.
 

@@ -9,7 +9,7 @@ The project is before release 1.0: the libraries and apps work, hardening is sti
 
 | App | What it does |
 |---|---|
-| [Media server](apps/Upnp.App.MediaServer/README.md) | Publishes folders of audio, video and images, also as a web page. Runs as a Windows service or systemd unit. |
+| [Media server](apps/Upnp.App.MediaServer/README.md) | Publishes folders of audio, video and images, also as a web page, which plays more with an installed [ffmpeg](apps/Upnp.App.MediaServer/README.md#conversion-with-ffmpeg). Runs as a Windows service or systemd unit. |
 | [Media player](apps/Upnp.App.MediaPlayer/README.md) | A renderer with a window, which can also browse media servers by itself. |
 | [Controller](apps/Upnp.App.Controller/README.md) | Command line control point: find devices, browse, play. |
 
@@ -21,7 +21,7 @@ The project is before release 1.0: the libraries and apps work, hardening is sti
 | `Upnp.Ssdp` | Discovery and announcement |
 | `Upnp.WebServer` | HTTP server with media streaming and event endpoints |
 | `Upnp.Hosting` | Puts a device on the network |
-| `Upnp.Server` | MediaServer device and folder library |
+| `Upnp.Server` | MediaServer device, folder library, web interface and conversion with ffmpeg |
 | `Upnp.Server.MediaInfo` | Optional: duration and resolution for more containers through MediaInfoLib |
 | `Upnp.Client` | MediaRenderer device with a replaceable playback backend |
 | `Upnp.Controller` | Control point |
@@ -71,6 +71,8 @@ dotnet run --project apps/Upnp.App.Controller
 
 Replace `<media-folder>` with a folder to publish. The first build of the server downloads MediaInfoLib; see its
 [README](apps/Upnp.App.MediaServer/README.md#mediainfolib) to build without it.
+
+ffmpeg is optional and not part of SharpUPnP; without it, its tests are skipped.
 
 On Linux, the player needs VLC's libraries; see its [README](apps/Upnp.App.MediaPlayer/README.md).
 

@@ -86,10 +86,16 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] Web page: tried on Android Chrome only, not on iPhone, Safari or Firefox; image previews load the whole picture (no thumbnails);
       no search
 - [x] Web page: play what browsers cannot with an installed ffmpeg, converted while playing, two at most
+- [x] Web page: previews from the server, full screen by double click, controls that hide, rotation with the phone
+      (checked by the user on Android)
 - [ ] Web page conversion: not tried on a Raspberry Pi, iPhone, Safari (may refuse a stream without ranges) or
       Firefox; no subtitles or choice of audio track for converted files; HD is not scaled down
-- [ ] Media server: an AVI showed 2:28:55 instead of 1:28:55 (cached metadata; ffmpeg reads it right)
-- [ ] Web page: not tried as Windows service, systemd unit or from a release archive
+- [x] Media server: AVI files of an hour or more showed too long a duration (MetadataExtractor counts full hours
+      twice; corrected, and the tag cache is read again)
+- [x] Media server: systemd unit tried in Debian (WSL): start, web page, stop, restart after a kill; without
+      MediaInfo (`libpsl5` missing there) and without ffmpeg
+- [x] Media server: Windows service checked by the user
+- [ ] Media server: not tried from a release archive; conversion not tried under systemd
 
 ## Phase 8 notes
 
