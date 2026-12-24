@@ -171,12 +171,12 @@ internal sealed class HttpInput : MediaInput
         _length = response.Content.Headers.ContentLength;
 
         // Every time the start is read: LibVLC picks the format by it, and a playlist would lead it anywhere.
-        var head = new byte[HeadLength];
+        var head = new byte[MediaSignature.HeadLength];
         var read = await stream.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, ct)
             .ConfigureAwait(false);
         var type = response.Content.Headers.ContentType?.MediaType ?? "";
         var radio = -1;
-        if (!IsMedia(head.AsSpan(0, read)))
+        if (!MediaSignature.IsMedia(head.AsSpan(0, read)))
         {
             // Internet radio starts wherever the broadcast is.
             if (type == "audio/mpeg")
@@ -242,34 +242,5 @@ internal sealed class HttpInput : MediaInput
             : [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
         var rate = new[] { 44100, 48000, 32000 }[rateIndex] >> (first ? 0 : version == 2 ? 1 : 2);
         return (first ? 144 : 72) * bitrates[bitrateIndex] * 1000 / rate + ((h[2] >> 1) & 1);
-    }
-
-    // One transport stream packet and the start of the next.
-    private const int HeadLength = 197;
-
-    // Binary signatures only. Playlists, which refer to other files, are text.
-    private static bool IsMedia(ReadOnlySpan<byte> head)
-    {
-        if (head.Length < 12) return false;
-        ReadOnlySpan<byte> at4 = head[4..8];
-        return head.StartsWith("ID3"u8) || head.StartsWith("fLaC"u8) || head.StartsWith("OggS"u8)
-            || head.StartsWith("RIFF"u8) || head.StartsWith("FORM"u8) || head.StartsWith("FLV\u0001"u8)
-            || head.StartsWith("MAC "u8) || head.StartsWith("wvpk"u8) || head.StartsWith("DSD "u8)
-            || head.StartsWith("GIF8"u8) || head.StartsWith("BM"u8)
-            || head.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47])
-            || head.StartsWith((ReadOnlySpan<byte>)[0x30, 0x26, 0xB2, 0x75]) // ASF, WMA, WMV
-            || head.StartsWith((ReadOnlySpan<byte>)[0x1A, 0x45, 0xDF, 0xA3]) // Matroska, WebM
-            || head.StartsWith((ReadOnlySpan<byte>)[0x00, 0x00, 0x01, 0xBA]) // MPEG program stream
-            || head.StartsWith((ReadOnlySpan<byte>)[0x00, 0x00, 0x01, 0xB3]) // MPEG video
-            || head.StartsWith((ReadOnlySpan<byte>)[0x0B, 0x77]) // AC-3
-            || head.StartsWith((ReadOnlySpan<byte>)[0x7F, 0xFE, 0x80, 0x01]) // DTS
-            // MPEG audio, AAC and JPEG; FF FE is the byte order mark of a text.
-            || (head[0] == 0xFF && head[1] != 0xFE && (head[1] >= 0xE0 || head[1] == 0xD8))
-            // MP4, QuickTime, 3GP
-            || at4.SequenceEqual("ftyp"u8) || at4.SequenceEqual("moov"u8) || at4.SequenceEqual("mdat"u8)
-            || at4.SequenceEqual("wide"u8) || at4.SequenceEqual("free"u8) || at4.SequenceEqual("skip"u8)
-            // Transport streams, plain and with time codes.
-            || (head.Length > 188 && head[0] == 0x47 && head[188] == 0x47)
-            || (head.Length > 196 && head[4] == 0x47 && head[196] == 0x47);
     }
 }

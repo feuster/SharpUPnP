@@ -33,10 +33,11 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
     TimeSpan cacheInterval = default)
 {
     private const int MaxDepth = 32;
+    private const string Song = "object.item.audioItem.musicTrack";
 
     private Snapshot _previous = new();
     private Snapshot _next = new();
-    private readonly List<(DidlItem Item, MediaKind Kind)> _songs = [];
+    private readonly List<DidlItem> _songs = [];
     private readonly Dictionary<string, string> _albumArtists = new(StringComparer.Ordinal);
 
     public Snapshot Scan(Snapshot previous, CancellationToken ct)
@@ -163,9 +164,9 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
                 else if (entry is FileInfo file && MediaFormats.TryGet(file.Name, out var format)
                     && !covers.Contains(file))
                 {
-                    var item = Item(root, file, id, format.Mime, format.Kind, cover);
+                    var item = Item(root, file, id, format.Mime, cover);
                     Add(id, item);
-                    if (format.Kind == MediaKind.Audio) _songs.Add((item, format.Kind));
+                    if (item.UpnpClass == Song) _songs.Add(item);
                 }
             }
             // Whatever one entry does, the others are still published.
@@ -181,7 +182,7 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
         return null;
     }
 
-    private DidlItem Item(string root, FileInfo file, string parent, string mime, MediaKind kind, FileInfo? cover)
+    private DidlItem Item(string root, FileInfo file, string parent, string mime, FileInfo? cover)
     {
         var (size, written) = (file.Length, file.LastWriteTimeUtc);
         var metadata = _previous.Files.TryGetValue(file.FullName, out var known)
@@ -190,10 +191,12 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
                 : cache?.Find(file.FullName, size, written);
         if (metadata is null)
         {
-            metadata = MediaMetadata.Read(file.FullName, kind, mime);
+            metadata = MediaMetadata.Read(file.FullName, mime);
             if (!metadata.Failed) cache?.Add(new(file.FullName, size, written, metadata), cacheInterval);
         }
         _next.Files[file.FullName] = (size, written, metadata);
+        mime = metadata.Mime ?? mime;
+        var kind = MediaFormats.KindOf(mime);
         // Once per file, not at every rescan.
         if (metadata.Failed && !(known.Metadata?.Failed ?? false))
             logger.LogWarning("The tags of {Path} cannot be read", file.FullName);
@@ -215,7 +218,7 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
         var item = new DidlItem(key, parent, metadata.Title ?? Path.GetFileNameWithoutExtension(file.Name),
             kind switch
             {
-                MediaKind.Audio => "object.item.audioItem.musicTrack",
+                MediaKind.Audio => Song,
                 MediaKind.Video => "object.item.videoItem",
                 _ => "object.item.imageItem.photo",
             }, [resource])
@@ -236,14 +239,14 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
     private void Group(DidlContainer parent, string kind, string upnpClass, Func<DidlItem, string?> key,
         Func<DidlItem, string?>? by = null)
     {
-        foreach (var group in _songs.Where(s => key(s.Item) is not null)
-            .GroupBy(s => (Name: key(s.Item)!.ToUpperInvariant(), By: by?.Invoke(s.Item)?.ToUpperInvariant())))
+        foreach (var group in _songs.Where(s => key(s) is not null)
+            .GroupBy(s => (Name: key(s)!.ToUpperInvariant(), By: by?.Invoke(s)?.ToUpperInvariant())))
         {
             var suffix = group.Key.By is { } other ? $"|{other}" : "";
-            var container = Container(Hash($"{kind}|{group.Key.Name}{suffix}"), parent.Id, key(group.First().Item)!,
+            var container = Container(Hash($"{kind}|{group.Key.Name}{suffix}"), parent.Id, key(group.First())!,
                 upnpClass);
             Add(parent.Id, container);
-            foreach (var (song, _) in group)
+            foreach (var song in group)
             {
                 // The same file under another parent needs an id of its own.
                 var copy = song with { Id = Hash($"{container.Id}|{song.Id}"), ParentId = container.Id };

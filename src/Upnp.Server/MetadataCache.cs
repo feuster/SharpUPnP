@@ -18,7 +18,7 @@ internal sealed partial class CacheJson : JsonSerializerContext;
 /// <summary>Keeps metadata across restarts in a JSON file. Losing the file costs only time.</summary>
 internal sealed class MetadataCache(string file, ILogger logger)
 {
-    private const int Version = 2;
+    private const int Version = 3;
 
     private Dictionary<string, CachedFile> _files = new(StringComparer.Ordinal);
     private bool _loaded, _unsaved;

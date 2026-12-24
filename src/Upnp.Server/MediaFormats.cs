@@ -7,7 +7,8 @@ internal enum MediaKind
     Image,
 }
 
-/// <summary>The files a folder library publishes, by extension.</summary>
+/// <summary>The files a folder library publishes, chosen by extension. Their content has the last word on the
+/// type.</summary>
 internal static class MediaFormats
 {
     private static readonly Dictionary<string, (string Mime, MediaKind Kind)> Formats =
@@ -68,6 +69,11 @@ internal static class MediaFormats
         };
 
     public static IReadOnlyList<string> MimeTypes { get; } = [.. Formats.Values.Select(f => f.Mime).Distinct()];
+
+    public static MediaKind KindOf(string mimeType) =>
+        mimeType.StartsWith("audio/", StringComparison.Ordinal) ? MediaKind.Audio
+        : mimeType.StartsWith("video/", StringComparison.Ordinal) ? MediaKind.Video
+        : MediaKind.Image;
 
     public static bool TryGet(string path, out (string Mime, MediaKind Kind) format) =>
         Formats.TryGetValue(Path.GetExtension(path), out format);

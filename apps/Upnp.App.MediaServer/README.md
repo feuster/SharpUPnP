@@ -25,7 +25,8 @@ cannot be read, a locked one for example, is tried again after 5 minutes, then a
 The tag cache holds file paths and tags. It only saves time at the next start and may be deleted. Delete it too
 if a tag editor kept both the size and the time of a file, so that the old tags stay.
 
-Published by extension: audio (MP3, FLAC, M4A, AAC, OGG, Opus, WAV, AIFF, WMA, APE, WavPack, DSD, AC3, DTS and more),
+The extension decides what is published; the type announced follows the file's first bytes where they are clear, so
+a FLAC file named `.mp3` is served as FLAC. Published: audio (MP3, FLAC, M4A, AAC, OGG, Opus, WAV, AIFF, WMA, APE, WavPack, DSD, AC3, DTS and more),
 video (MP4, MKV, WebM, AVI, DivX, MOV, MPEG, TS, M2TS, VOB, WMV, FLV, 3GP, OGV) and images (JPEG, PNG, GIF, BMP,
 WebP, TIFF, HEIC, AVIF). The server does not convert: the player has to support the format itself. Subtitle files,
 playlists and disc images are not published. Links and hidden or system files are not published.

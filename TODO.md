@@ -65,9 +65,8 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 
 ## Media format detection
 
-- [ ] Server: detect the format by the file signature, not by the extension alone: move the player's signature check to
-      `Upnp.Core` and map it to MIME types; no new dependency. The extension stays the hint where the signature is
-      ambiguous (MP4 and Ogg with sound or video)
+- [x] Server: the announced type follows the file signature (`MediaSignature` in `Upnp.Core`, shared with the player);
+      the extension still decides what is published and is the hint where the signature is ambiguous
 - [ ] Optional: duration, resolution and codecs for all containers with
       [MediaInfoLib](https://github.com/MediaArea/MediaInfoLib) (BSD-2-Clause) in a separate add-on package, so that
       `Upnp.Server` stays free of native code. To check first: publisher of `MediaInfo.Core.Native` (26.10.0, win and

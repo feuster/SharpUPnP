@@ -1,5 +1,6 @@
 using System.Globalization;
 using MetadataExtractor;
+using Upnp.Core;
 using MetadataExtractor.Formats.Avi;
 using MetadataExtractor.Formats.Exif;
 using MetadataExtractor.Formats.QuickTime;
@@ -10,20 +11,26 @@ namespace Upnp.Server;
 /// <summary>What a file says about itself. Everything is optional.</summary>
 internal sealed record MediaMetadata(string? Title = null, string? Artist = null, string? Album = null,
     string? Genre = null, int? Track = null, string? Date = null, TimeSpan? Duration = null,
-    string? Resolution = null, bool HasPicture = false, bool Failed = false, string? AlbumArtist = null)
+    string? Resolution = null, bool HasPicture = false, bool Failed = false, string? AlbumArtist = null, string? Mime = null)
 {
     // Tags can be huge, and a page of 500 objects has to stay readable.
     private const int MaxText = 256;
     private const int MaxPicture = 10 * 1024 * 1024;
 
     /// <summary>Never throws: a broken or half-copied file just has no metadata.</summary>
-    public static MediaMetadata Read(string path, MediaKind kind, string mimeType)
+    /// <remarks>The type is the one the extension stands for; <see cref="Mime"/> is set when the content is of
+    /// another.</remarks>
+    public static MediaMetadata Read(string path, string mimeType)
     {
         try
         {
             // Opened by us: others may go on writing, renaming and deleting.
             using var stream = Open(path);
-            return Read(stream, kind, mimeType);
+            var head = new byte[MediaSignature.HeadLength];
+            var length = stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+            stream.Position = 0;
+            var found = MediaSignature.MimeType(head.AsSpan(0, length), mimeType) ?? mimeType;
+            return Read(stream, MediaFormats.KindOf(found), found) with { Mime = found == mimeType ? null : found };
         }
         catch (Exception e)
         {

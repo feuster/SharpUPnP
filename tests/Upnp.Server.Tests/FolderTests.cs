@@ -87,6 +87,23 @@ public sealed class FolderTests : IDisposable
         Assert.Equal([1, 2], albums.Cast<DidlContainer>().Select(a => a.ChildCount!.Value).Order());
     }
 
+    [Fact]
+    public async Task A_wrong_extension_does_not_decide_the_type_also_from_the_cache()
+    {
+        _folder.File("sound.jpg", MediaFolder.Wav());
+        _folder.File("picture.mp3", MediaFolder.Png());
+        var cache = Path.Combine(_folder.Outside, "cache.json");
+        for (var start = 0; start < 2; start++)
+        {
+            var library = await Scan(new(new() { Folders = { _folder.Root }, CacheFile = cache }));
+            var items = (await All(library)).DistinctBy(i => i.Title).ToDictionary(i => i.Title);
+            Assert.Equal("audio/wav", items["sound"].Resources[0].ProtocolInfo.ContentFormat);
+            Assert.Equal("object.item.audioItem.musicTrack", items["sound"].UpnpClass);
+            Assert.Equal("image/png", items["picture"].Resources[0].ProtocolInfo.ContentFormat);
+            Assert.Equal("object.item.imageItem.photo", items["picture"].UpnpClass);
+        }
+    }
+
     // Windows allows half a surrogate pair in a name; UTF-8 would make them all alike.
     [Fact]
     public void Names_that_differ_in_broken_characters_only_get_ids_of_their_own()

@@ -200,8 +200,8 @@ public sealed class CacheTests : IDisposable
     [InlineData("not json {")]
     [InlineData("null")]
     [InlineData("{\"Version\":999,\"Files\":[]}")]
-    [InlineData("{\"Version\":2,\"Files\":null}")]
-    [InlineData("{\"Version\":2,\"Files\":[null]}")]
+    [InlineData("{\"Version\":3,\"Files\":null}")]
+    [InlineData("{\"Version\":3,\"Files\":[null]}")]
     public async Task A_useless_cache_is_replaced(string content)
     {
         File.WriteAllText(Cache, content);
