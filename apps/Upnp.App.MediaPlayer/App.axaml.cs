@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using Upnp.App.MediaPlayer.Services;
 using Upnp.App.MediaPlayer.ViewModels;
@@ -23,6 +24,7 @@ public sealed class App : Application
         Title = "SharpUPnP Media Player",
         Width = 520,
         Height = 160,
+        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Upnp.App.MediaPlayer/Assets/icon.ico"))),
         Content = new TextBlock { Text = error, Margin = new(24), TextWrapping = TextWrapping.Wrap },
     };
 

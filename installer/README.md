@@ -1,7 +1,7 @@
 # Setups
 
 `./publish-release.ps1` builds them with the release archives into `artifacts/release/<version>`; `-NoSetup` leaves the
-Windows setup out. Nothing is signed.
+Windows setup and the AppImage out. Nothing is signed.
 
 ## Windows (`SharpUPnP-<version>-win-<arch>.msi`)
 
@@ -28,6 +28,19 @@ sudo ./install.sh --uninstall
 It adds `sharpupnp-server`, `sharpupnp-controller` and `sharpupnp-player` to `/usr/local/bin` and a menu entry for the
 player. macOS has no setup.
 
+## Linux player (`SharpUPnP-Player-<version>-<arch>.AppImage`)
+
+```
+chmod +x SharpUPnP-Player-<version>-x86_64.AppImage
+./SharpUPnP-Player-<version>-x86_64.AppImage
+```
+
+An AppImage mounts itself with FUSE (`fusermount`); without it, start it with `--appimage-extract-and-run`.
+
+It holds the player only. VLC and the desktop libraries come from the system, as the
+[player's README](../apps/Upnp.App.MediaPlayer/README.md) lists. `build-appimage.ps1` builds it on Linux or, on Windows,
+in WSL (`-NoSetup` leaves it out), with a pinned `appimagetool` and runtime.
+
 ## Icons and pictures
 
 `py -3.13 assets/make-assets.py` (needs Pillow) draws them from the "Triad" design; the vector originals are in
@@ -44,5 +57,4 @@ player. macOS has no setup.
 | `assets/setup/banner.bmp` | 493×58, 24 bit | head of the other pages; text on the left |
 
 The player's windows use the player icon, the web page shows the server's, and UPnP apps get `<program>-48.png` and
-`-120.png` as the device icon. Not done yet:
-a Linux AppImage of the player.
+`-120.png` as the device icon.

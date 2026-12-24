@@ -2,7 +2,7 @@
 <#
 .SYNOPSIS
 Builds the self-contained release archives into artifacts/release/<version>, each program as a single file,
-and for Windows a setup (.msi) beside each. Nothing is uploaded or tagged.
+for Windows a setup (.msi) beside each and for Linux an AppImage of the player. Nothing is uploaded or tagged.
 .EXAMPLE
 ./publish-release.ps1
 ./publish-release.ps1 -Rid linux-arm64 -NoMediaInfo
@@ -88,6 +88,11 @@ foreach ($target in $Rid) {
             if (Test-Path $icon) { Copy-Item $icon (Join-Path $folder 'sharpupnp-player.png') }
         }
         New-TarGz $folder (Join-Path $release "$name.tar.gz")
+        if ($target.StartsWith('linux') -and -not $NoSetup) {
+            $arch = $target.EndsWith('arm64') ? 'aarch64' : 'x86_64'
+            ./installer/build-appimage.ps1 -Staging $folder -Arch $arch -Version $version `
+                -Output (Join-Path $release "SharpUPnP-Player-$version-$arch$suffix.AppImage")
+        }
     }
 }
 
