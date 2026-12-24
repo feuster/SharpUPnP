@@ -58,6 +58,16 @@ internal sealed class PickyBackend : IMediaPlaybackBackend
 public sealed class ViewModelTests : IAsyncDisposable
 {
     [Fact]
+    public void An_error_that_a_library_logged_is_not_listed_again()
+    {
+        var log = new LogBuffer();
+        var error = new IOException("no socket");
+        log.CreateLogger("Upnp.Ssdp.SsdpPublisher").LogWarning(error, "No SSDP socket");
+        log.Report(error);
+        Assert.Single(log.Lines);
+    }
+
+    [Fact]
     public async Task Only_media_that_stopped_is_called_unplayable()
     {
         var ct = TestContext.Current.CancellationToken;

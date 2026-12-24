@@ -38,8 +38,12 @@ internal sealed class SearchResponder(IReadOnlyList<(string Type, UniqueServiceN
         var now = time.GetTimestamp();
         if (!_sources.TryGetValue(source, out var seen) || time.GetElapsedTime(seen.Start, now) >= Window)
         {
-            // Spoofed sources must not grow the table without end.
-            if (_sources.Count >= MaxSources) _sources.Clear();
+            // Spoofed sources must not grow the table without end. One that is done or has asked least makes
+            // room, so that a flood does not free a source that is over its limit.
+            if (_sources.Count >= MaxSources && !_sources.ContainsKey(source))
+                _sources.Remove(_sources.MinBy(s => time.GetElapsedTime(s.Value.Start, now) >= Window
+                    ? 0
+                    : s.Value.Count).Key);
             seen = (now, 0);
         }
         _sources[source] = (seen.Start, seen.Count + 1);

@@ -27,7 +27,7 @@ public sealed class SsdpDiscovery : ISsdpDiscovery
     /// <summary>Uses UDP sockets on the given interfaces.</summary>
     public SsdpDiscovery(INetworkInterfaceProvider interfaces, ILogger<SsdpDiscovery>? logger = null,
         SsdpOptions? options = null)
-        : this(interfaces, new UdpChannelFactory((options ?? new()).Ttl), logger)
+        : this(interfaces, new UdpChannelFactory((options ?? new()).Ttl, logger), logger)
     {
     }
 

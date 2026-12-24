@@ -69,6 +69,8 @@ public sealed class LogBuffer(int capacity = 500) : ILoggerProvider
             Func<TState, Exception?, string> formatter)
         {
             var message = formatter(state, exception);
+            // Libraries log an error and report it too.
+            if (exception is not null) buffer._reported.TryAdd(exception, buffer);
             buffer.Add(source, exception is null ? message : $"{message} ({Describe(exception)})");
         }
     }

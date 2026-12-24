@@ -43,9 +43,9 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] ARM64 playback: needs test hardware
 - [ ] Real Linux desktop: playback, audio, `VideoView.Content` overlay
 - [x] Discovery between two machines (phase 2): Windows and Debian, both directions, IPv4 and IPv6, 2026-12-23
-- [ ] SSDP minor: a second network change during `ssdp:update` can leave `BOOTID` behind; a unique local /128
-      address accepts nothing; unicast search to a second address of one subnet is dropped; reply limit can be
-      reset by 256 spoofed sources; 100 ms pause after receive errors; socket errors are not logged, only recorded
+- [x] SSDP minor: a change during `ssdp:update` keeps the announced `BOOTID`; unicast search to a second address of one
+      subnet is answered; a flood of spoofed sources no longer resets the reply limit of a busy one; no pause after
+      errors of a single datagram; socket errors are logged (the /128 case was fixed before)
 - [ ] Web server, minor: unlimited callback URLs per subscription (phase 4 should try only the first few); a
       resource stream is not disposed if reading its length throws; a non-ASCII `Server` option gives 500 on every
       request; a failed bind needs a new instance; transfers and handlers can outlive `DisposeAsync` briefly; an IPv6

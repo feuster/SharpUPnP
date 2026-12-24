@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Upnp.Core;
 
 namespace Upnp.Ssdp;
@@ -44,10 +46,10 @@ internal static class SsdpGroup
     }
 }
 
-internal sealed class UdpChannelFactory(int ttl) : ISsdpChannelFactory
+internal sealed class UdpChannelFactory(int ttl, ILogger? logger = null) : ISsdpChannelFactory
 {
     public ISsdpChannel Open(IReadOnlyList<LocalEndpointInfo> endpoints, bool listen) =>
-        new UdpChannel(endpoints, listen, ttl);
+        new UdpChannel(endpoints, listen, ttl, logger ?? NullLogger.Instance);
 }
 
 /// <summary>
@@ -59,12 +61,15 @@ internal sealed class UdpChannel : ISsdpChannel
     private readonly List<(Socket Socket, LocalEndpointInfo? Owner)> _receivers = [];
     private readonly IReadOnlyList<LocalEndpointInfo> _endpoints;
 
-    public UdpChannel(IReadOnlyList<LocalEndpointInfo> endpoints, bool listen, int ttl)
+    private readonly ILogger _logger;
+
+    public UdpChannel(IReadOnlyList<LocalEndpointInfo> endpoints, bool listen, int ttl, ILogger logger)
     {
         _endpoints = endpoints;
+        _logger = logger;
         foreach (var endpoint in _endpoints)
         {
-            var socket = TryOpen(() => Sender(endpoint, ttl));
+            var socket = TryOpen(() => Sender(endpoint, ttl), endpoint.Address);
             if (socket is null) continue;
             _senders[endpoint] = socket;
             if (!listen) _receivers.Add((socket, endpoint));
@@ -73,11 +78,11 @@ internal sealed class UdpChannel : ISsdpChannel
         if (!listen) return;
         foreach (var family in _endpoints.Select(e => e.Address.AddressFamily).Distinct())
         {
-            if (TryOpen(() => Listener(family)) is { } shared) _receivers.Add((shared, null));
+            if (TryOpen(() => Listener(family), family) is { } shared) _receivers.Add((shared, null));
         }
     }
 
-    private static Socket? TryOpen(Func<Socket> open)
+    private Socket? TryOpen(Func<Socket> open, object what)
     {
         try
         {
@@ -85,6 +90,7 @@ internal sealed class UdpChannel : ISsdpChannel
         }
         catch (SocketException e)
         {
+            _logger.LogWarning(e, "No SSDP socket for {Address}", what);
             UpnpDiagnostics.Report(e);
             return null;
         }
@@ -135,6 +141,7 @@ internal sealed class UdpChannel : ISsdpChannel
                     }
                     catch (SocketException e)
                     {
+                        _logger.LogWarning(e, "Cannot join {Group} on interface {Interface}", group, index);
                         UpnpDiagnostics.Report(e);
                     }
                 }
@@ -184,13 +191,9 @@ internal sealed class UdpChannel : ISsdpChannel
                         .ConfigureAwait(false);
                     var source = (IPEndPoint)result.RemoteEndPoint;
                     var info = result.PacketInformation;
-                    // Linux also delivers groups other sockets joined, so check where it was meant to go.
-                    var endpoint = _endpoints.Where(e => e.InterfaceIndex == info.Interface
-                            && e.Address.AddressFamily == socket.AddressFamily)
-                        .OrderByDescending(e => e.Contains(source.Address)).FirstOrDefault();
-                    var multicast = SsdpGroup.V6.Any(g => SameAddress(g, info.Address)) || info.Address.Equals(SsdpGroup.V4);
-                    if (endpoint is not null && (multicast || SameAddress(info.Address, endpoint.Address)))
-                        writer.TryWrite(new(buffer[..result.ReceivedBytes], source, endpoint, multicast));
+                    if (Arrival(_endpoints, info.Interface, source.Address, info.Address) is { } arrival)
+                        writer.TryWrite(new(buffer[..result.ReceivedBytes], source, arrival.Endpoint,
+                            arrival.Multicast));
                 }
                 else
                 {
@@ -204,11 +207,30 @@ internal sealed class UdpChannel : ISsdpChannel
             }
             catch (SocketException e)
             {
-                // Windows reports ConnectionReset after a send to a closed port; keep receiving.
+                _logger.LogDebug(e, "SSDP receive failed");
                 UpnpDiagnostics.Report(e);
-                await Task.Delay(100, CancellationToken.None).ConfigureAwait(false);
+                // Errors of one datagram, such as Windows reporting a send to a closed port, must not slow down
+                // the next: anyone could cause them. Anything else might repeat at once.
+                if (e.SocketErrorCode is not (SocketError.ConnectionReset or SocketError.MessageSize))
+                    await Task.Delay(100, CancellationToken.None).ConfigureAwait(false);
             }
         }
+    }
+
+    /// <summary>The endpoint a datagram on port 1900 is for, null when it is for none.</summary>
+    internal static (LocalEndpointInfo Endpoint, bool Multicast)? Arrival(
+        IReadOnlyList<LocalEndpointInfo> endpoints, int interfaceIndex, IPAddress source, IPAddress destination)
+    {
+        // Linux also delivers groups other sockets joined, so check where it was meant to go.
+        var multicast = SsdpGroup.V6.Any(g => SameAddress(g, destination)) || destination.Equals(SsdpGroup.V4);
+        // An interface can have several addresses in one subnet: the one asked for comes first.
+        var endpoint = endpoints.Where(e => e.InterfaceIndex == interfaceIndex
+                && e.Address.AddressFamily == source.AddressFamily)
+            .OrderByDescending(e => SameAddress(destination, e.Address))
+            .ThenByDescending(e => e.Contains(source)).FirstOrDefault();
+        return endpoint is not null && (multicast || SameAddress(destination, endpoint.Address))
+            ? (endpoint, multicast)
+            : null;
     }
 
     // IPAddress.Equals also compares the scope ID, which the two sides set differently.
@@ -225,6 +247,8 @@ internal sealed class UdpChannel : ISsdpChannel
         }
         catch (SocketException e)
         {
+            // Not louder: an unreachable network fails for every datagram of an announcement.
+            _logger.LogDebug(e, "SSDP send to {Destination} failed", destination);
             UpnpDiagnostics.Report(e);
         }
     }

@@ -29,7 +29,7 @@ public sealed class SsdpPublisher : ISsdpPublisher
     /// <summary>Uses UDP sockets on the given interfaces.</summary>
     public SsdpPublisher(INetworkInterfaceProvider interfaces, ILogger<SsdpPublisher>? logger = null,
         SsdpOptions? options = null)
-        : this(interfaces, new UdpChannelFactory((options ?? new()).Ttl), logger, Task.Delay)
+        : this(interfaces, new UdpChannelFactory((options ?? new()).Ttl, logger), logger, Task.Delay)
     {
     }
 
@@ -155,9 +155,16 @@ public sealed class SsdpPublisher : ISsdpPublisher
                 {
                     // UDA 1.1: tell the unaffected interfaces the new BOOTID before anything uses it.
                     var next = Math.Max(DateTimeOffset.UtcNow.ToUnixTimeSeconds(), _bootId + 1);
-                    await NotifyAsync(channel, endpoints.Intersect(previous), "ssdp:update", next, ct)
-                        .ConfigureAwait(false);
-                    _bootId = next;
+                    try
+                    {
+                        await NotifyAsync(channel, endpoints.Intersect(previous), "ssdp:update", next, ct)
+                            .ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        // Also when another change cuts this short: some have heard of the new one already.
+                        _bootId = next;
+                    }
                 }
 
                 receiving = ReceiveAsync(channel, round.Token);

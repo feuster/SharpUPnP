@@ -47,6 +47,8 @@ internal sealed class FakeNetwork : ISsdpChannelFactory
 
     public int SendsAfterDispose;
 
+    public Action<Sent>? OnSend { get; set; }
+
     /// <summary>Makes receiving end once the queued packets are read.</summary>
     public void Complete() => _incoming.Writer.TryComplete();
 
@@ -76,7 +78,9 @@ internal sealed class FakeNetwork : ISsdpChannelFactory
             }
             ct.ThrowIfCancellationRequested();
             if (!SsdpDatagram.TryParse(data.Span, out var datagram)) throw new SocketException();
-            lock (network._sent) network._sent.Add(new(datagram, destination, via));
+            var sent = new Sent(datagram, destination, via);
+            lock (network._sent) network._sent.Add(sent);
+            network.OnSend?.Invoke(sent);
             return ValueTask.CompletedTask;
         }
 
