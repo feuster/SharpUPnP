@@ -53,6 +53,18 @@ public sealed class ConnectTests : IDisposable
         Assert.Null(device.Service("urn:schemas-upnp-org:service:AVTransport:1"));
     }
 
+    // A device names its link-local address without the zone we reach it by.
+    [Theory]
+    [InlineData("http://[fe80::1]:80/control", "http://[fe80::1%5]:80/control")]
+    [InlineData("http://[fe80::2]:80/control", null)]
+    [InlineData("http://[fe80::1%6]:80/control", null)]
+    [InlineData("http://192.168.0.2/control", null)]
+    public void A_link_local_device_may_name_itself_without_the_zone(string named, string? reached)
+    {
+        var found = ControlPoint.OnDevice(new("http://[fe80::1%5]:80/d.xml"), new(named));
+        Assert.Equal(reached is null ? null : new Uri(reached).DnsSafeHost, found?.DnsSafeHost);
+    }
+
     [Theory]
     [InlineData("http://192.168.99.99/control")]
     [InlineData("file:///c:/windows/win.ini")]

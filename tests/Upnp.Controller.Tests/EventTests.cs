@@ -24,11 +24,30 @@ public sealed class EventTests : IDisposable
         _client.Dispose();
     }
 
+    [Fact]
+    public async Task Events_end_with_an_error_when_the_local_address_goes()
+    {
+        var (_, first) = await Subscribe("Second-1800");
+        await Task.Delay(200, Ct);
+        _interfaces.Leave();
+        await Assert.ThrowsAsync<HttpRequestException>(() => first.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+    }
+
     private sealed class Interfaces : INetworkInterfaceProvider
     {
-        public event EventHandler? Changed { add { } remove { } }
-        public IReadOnlyList<LocalEndpointInfo> GetEligibleInterfaces() => [new(IPAddress.Loopback, 8, 1, "lo")];
+        private bool _gone;
+        public event EventHandler? Changed;
+        public IReadOnlyList<LocalEndpointInfo> GetEligibleInterfaces() =>
+            _gone ? [] : [new(IPAddress.Loopback, 8, 1, "lo")];
+
+        public void Leave()
+        {
+            _gone = true;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
     }
+
+    private readonly Interfaces _interfaces = new();
 
     private async Task<(IAsyncEnumerator<ServiceEvent> Events, Task<bool> First)> Subscribe(string timeout)
     {
@@ -43,7 +62,7 @@ public sealed class EventTests : IDisposable
             return (request.Method == "SUBSCRIBE" && renewal ? _renewStatus : 200, new string('x', 3000));
         };
         var service = (await _point.ConnectAsync(_device.Location, Ct)).Service(StubDevice.Cds)!;
-        var events = new EventSubscriber(new Interfaces()).SubscribeAsync(service, _stop.Token)
+        var events = new EventSubscriber(_interfaces).SubscribeAsync(service, _stop.Token)
             .GetAsyncEnumerator(_stop.Token);
         var first = events.MoveNextAsync().AsTask();
         await WaitAsync(() => Subscriptions().Any());

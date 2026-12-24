@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using Upnp.Core;
 using Upnp.Ssdp;
@@ -105,9 +106,18 @@ public sealed class ControlPoint(ControlPointOptions? options = null) : IDisposa
     private static Uri Own(DeviceDescription description, Uri location, Uri url)
     {
         var target = description.Resolve(location, url);
-        return IsWeb(target) && string.Equals(target.IdnHost, location.IdnHost, StringComparison.OrdinalIgnoreCase)
-            ? target
-            : throw Refused(target);
+        return (IsWeb(target) ? OnDevice(location, target) : null) ?? throw Refused(target);
+    }
+
+    // Null for another host. A device cannot know the zone we reach its link-local address by.
+    internal static Uri? OnDevice(Uri location, Uri target)
+    {
+        if (string.Equals(target.IdnHost, location.IdnHost, StringComparison.OrdinalIgnoreCase)) return target;
+        if (!IPAddress.TryParse(location.DnsSafeHost, out var ours) || !ours.IsIPv6LinkLocal
+            || !IPAddress.TryParse(target.DnsSafeHost, out var theirs) || !theirs.IsIPv6LinkLocal || theirs.ScopeId != 0
+            || !theirs.GetAddressBytes().AsSpan().SequenceEqual(ours.GetAddressBytes())) return null;
+        return new(string.Create(CultureInfo.InvariantCulture,
+            $"{target.Scheme}://[{ours}]:{target.Port}{target.PathAndQuery}"));
     }
 
     private static bool IsWeb(Uri url) => url.IsAbsoluteUri && url.Scheme is "http" or "https";

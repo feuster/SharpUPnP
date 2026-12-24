@@ -116,11 +116,14 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 
 ## Phase 6 review, deferred
 
+- [x] Controller: absolute URLs of an IPv6 link-local device are accepted; control characters and direction marks are
+      removed from titles; events end with an error when the local address changes; fewer large events are queued
 - [ ] Controller: the watcher can be filled by 256 invented devices; LOCATION may point at another host of the subnet;
-      IPv6 link-local descriptions are refused; folder titles are not cleaned in the menu header; Ctrl+C at a menu;
-      events stop silently when the local address changes; volume assumes 0 to 100; up to 256 large events can queue
-- [ ] Controller: media URLs may name any web host (internet radio needs it)
-- [ ] DIGITRADIO 143 answers Pause with NO_MEDIA_PRESENT: check with a second control point; seek not tried on a device
+      volume assumes 0 to 100; needs real devices, as stricter rules may lock some of them out
+- [ ] Controller: Ctrl+C at a menu; the prompts get the cancellation token, to check by hand
+- [x] Controller: media URLs may name any web host: intended (internet radio needs it)
+- [ ] DIGITRADIO 143 answers Pause with NO_MEDIA_PRESENT: check with a second control point; seek not tried on a device;
+      needs hardware
 
 ## Phase 5 review, deferred
 

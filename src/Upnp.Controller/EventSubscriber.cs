@@ -30,7 +30,8 @@ public interface IEventSubscriber
 public sealed class EventSubscriber(INetworkInterfaceProvider interfaces, ILoggerFactory? logging = null)
     : IEventSubscriber
 {
-    private const int QueueLength = 256;
+    // Each may be large.
+    private const int QueueLength = 32;
     private static readonly TimeSpan Requested = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan ShortestRenewal = TimeSpan.FromMilliseconds(500);
     private readonly ILoggerFactory _logging = logging ?? NullLoggerFactory.Instance;
@@ -85,7 +86,15 @@ public sealed class EventSubscriber(INetworkInterfaceProvider interfaces, ILogge
         await server.StartAsync([new(local.Address, local.PrefixLength)], ct).ConfigureAwait(false);
         var callback = new Uri(server.BaseAddresses[0], $"callback/{token}");
 
+        // The device would go on sending to an address that is gone, and nothing would ever arrive.
+        void OnAddresses(object? sender, EventArgs e)
+        {
+            if (!interfaces.GetEligibleInterfaces().Any(i => i.Address.Equals(local.Address)))
+                sink.Events.Writer.TryComplete(new HttpRequestException("The local address changed; subscribe again."));
+        }
+
         var granted = await SubscribeAsync(service, url, callback, sink, ct).ConfigureAwait(false);
+        interfaces.Changed += OnAddresses;
         using var end = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var renewing = RenewAsync(service, url, callback, sink, granted, end.Token);
         try
@@ -95,6 +104,7 @@ public sealed class EventSubscriber(INetworkInterfaceProvider interfaces, ILogge
         }
         finally
         {
+            interfaces.Changed -= OnAddresses;
             await end.CancelAsync().ConfigureAwait(false);
             await renewing.ConfigureAwait(false);
             await UnsubscribeAsync(service, url, sink).ConfigureAwait(false);

@@ -83,7 +83,9 @@ static bool IsExpected(Exception e) => e is UpnpException or UpnpParseException 
     or TimeoutException or InvalidOperationException or UriFormatException;
 
 // Names come from the network: no control characters may reach the terminal.
-static string Clean(string text) => string.Concat(text.Where(c => !char.IsControl(c)));
+static string Clean(string text) => string.Concat(text.Where(c => !char.IsControl(c)
+    // Direction marks could turn a line around.
+    && char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format));
 
 static string Name(RemoteDevice device) => Clean(device.Description.Device.FriendlyName);
 

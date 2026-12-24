@@ -6,4 +6,7 @@
     <PackageReference Include="Upnp.WebServer" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Upnp.Controller.Tests" />
+  </ItemGroup>
 </Project>
