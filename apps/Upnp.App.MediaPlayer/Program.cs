@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
@@ -13,10 +14,23 @@ using Upnp.Ssdp;
 
 internal static class Program
 {
+    [DllImport("kernel32.dll")]
+    private static extern bool AttachConsole(int processId);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool FreeConsole();
+
     [STAThread]
     private static int Main(string[] args)
     {
+        // A window program has no terminal of its own on Windows: it writes into the one it was started from.
+        if (OperatingSystem.IsWindows()) AttachConsole(-1);
+        var banner = Banner.Line("Media Player");
+        Console.WriteLine(banner);
+        // Let go again: Ctrl+C typed at the prompt, or closing the terminal, must not end the player.
+        if (OperatingSystem.IsWindows()) FreeConsole();
         var log = new LogBuffer();
+        log.Add("Player", banner);
         var builder = Host.CreateApplicationBuilder(args);
         builder.Logging.ClearProviders();
         builder.Logging.AddProvider(log);

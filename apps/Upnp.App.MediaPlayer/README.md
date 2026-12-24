@@ -10,7 +10,8 @@ The player has no arguments of its own. The .NET host settings work, for example
 `--Logging:LogLevel:Default=Debug` for more in the log.
 
 On Linux, install VLC's libraries first (Ubuntu: `libvlc5`, `vlc-plugin-base`, `vlc-plugin-video-output`). The video
-needs X11 or XWayland. macOS is not supported yet.
+needs X11 or XWayland. A desktop system has the other libraries the window needs; a minimal one may lack them
+(Debian, Ubuntu: `libice6`, `libsm6`, `libfontconfig1`). macOS is not supported yet.
 
 Keys: Space plays or pauses, Ctrl+M mutes, Ctrl+Up and Ctrl+Down change the volume. A focused button or list keeps the
 keys it uses itself. In a narrow window the library and the log take turns.

@@ -1,11 +1,12 @@
 # Third-party notices
 
 SharpUPnP is under the MIT license (`LICENSE`). The release archives also contain these components, each under its
-own license.
+own license. Their full texts are in `licenses` of the archive (MediaInfoLib and LibVLC have their own folders, named
+below).
 
 | Component | License | In |
 |---|---|---|
-| [.NET and ASP.NET Core runtime](https://github.com/dotnet/dotnet) | MIT | all apps |
+| [.NET and ASP.NET Core runtime](https://github.com/dotnet/dotnet) | MIT; in the Windows programs under the [.NET Library License](https://dotnet.microsoft.com/dotnet_library_license.htm) ([details](https://github.com/dotnet/core/blob/main/license-information-windows.md)) | all apps |
 | [MediaInfoLib](https://mediaarea.net/en/MediaInfo) 26.12, Copyright MediaArea.net SARL | BSD-2-Clause; the Linux build also holds curl, OpenSSL (Apache-2.0) and Brotli (MIT). Texts in `media-server/licenses/MediaInfo` | media server |
 | [MetadataExtractor](https://github.com/drewnoakes/metadata-extractor-dotnet) | Apache-2.0 | media server |
 | [XmpCore](https://github.com/drewnoakes/xmp-core-dotnet) | BSD-3-Clause (Adobe XMP) | media server |
@@ -17,14 +18,17 @@ own license.
 | [ANGLE](https://chromium.googlesource.com/angle/angle) | BSD-3-Clause | player (Windows) |
 | [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) | MIT | player |
 | [LibVLCSharp](https://code.videolan.org/videolan/LibVLCSharp) | LGPL-2.1-or-later | player |
-| [LibVLC](https://code.videolan.org/videolan/vlc) 3.0.24, Copyright VideoLAN | LGPL-2.1-or-later; some plugins GPL-2.0-or-later | player (Windows) |
+| [LibVLC](https://code.videolan.org/videolan/vlc) 3.0.24, Copyright VideoLAN | LGPL-2.1-or-later | player (Windows) |
 
-LibVLC and LibVLCSharp are used unmodified and linked dynamically; their libraries can be replaced. Sources are at the
-links above; those of LibVLC 3.0.24 are also at <https://download.videolan.org/vlc/3.0.24/>. The LGPL-2.1 and GPL-2.0
-texts are in `media-player/licenses/LibVLC` of the archives with a player.
+Each program is a single file that holds these components and unpacks them when it starts. LibVLC and LibVLCSharp
+are used unmodified and linked dynamically. To use a changed one, build the player from its source (MIT) with that
+library; the unpacked files are otherwise written again. Sources are at the links above; those of LibVLC 3.0.24 are
+also at <https://download.videolan.org/vlc/3.0.24/>. The LGPL-2.1 and GPL-2.0 texts are in
+`media-player/licenses/LibVLC` of the archives with a player.
 
-VideoLAN publishes the bundled LibVLC package (`VideoLAN.LibVLC.Windows`) as LGPL-2.1-or-later and its GPL plugins
-in a package of their own. Four plugins in it nevertheless state in their licence string that they are under the GNU
-General Public License, version 2 or later: `audio_filter/libdolby_surround_decoder`,
-`audio_filter/libheadphone_channel_mixer`, `codec/libx26410b` and `lua/liblua` (each `_plugin.dll` under
-`media-player`). Passing the Windows player on with them is likely subject to the GPL.
+The bundled LibVLC comes from the `VideoLAN.LibVLC.Windows` package, which VideoLAN publishes as LGPL-2.1-or-later.
+Four of its plugins nevertheless state that they are under the GNU General Public License; the releases leave them out:
+`codec/libx26410b`, `audio_filter/libdolby_surround_decoder`, `audio_filter/libheadphone_channel_mixer` and
+`lua/liblua` (with the `lua` scripts).
+
+ffmpeg is not part of any release.

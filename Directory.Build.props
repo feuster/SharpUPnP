@@ -7,11 +7,14 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <UpnpVersion>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</UpnpVersion>
     <Version>$(UpnpVersion)</Version>
-    <Authors>SharpUPnP Contributors</Authors>
+    <Authors>Alexander Feuster</Authors>
+    <Copyright>Copyright (c) 2026 Alexander Feuster</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <DebugType>embedded</DebugType>
     <EmbedAllSources>true</EmbedAllSources>
     <IsPackable>false</IsPackable>
+    <!-- The icon of an app, once there is one (installer/README.md). -->
+    <ApplicationIcon Condition="Exists('$(MSBuildThisFileDirectory)assets/icons/$(MSBuildProjectName).ico')">$(MSBuildThisFileDirectory)assets/icons/$(MSBuildProjectName).ico</ApplicationIcon>
   </PropertyGroup>
   <!-- Libraries are Upnp.*; apps (Upnp.App.*) and test projects (*.Tests) are not packed. -->
   <PropertyGroup Condition="$(MSBuildProjectName.StartsWith('Upnp.')) and !$(MSBuildProjectName.StartsWith('Upnp.App.')) and !$(MSBuildProjectName.EndsWith('.Tests'))">
@@ -19,4 +22,7 @@
     <IsAotCompatible>true</IsAotCompatible>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
+  <ItemGroup Condition="$(MSBuildProjectName.StartsWith('Upnp.App.')) and !$(MSBuildProjectName.EndsWith('.Tests'))">
+    <Compile Include="$(MSBuildThisFileDirectory)apps/Shared/Banner.cs" Link="Banner.cs" />
+  </ItemGroup>
 </Project>

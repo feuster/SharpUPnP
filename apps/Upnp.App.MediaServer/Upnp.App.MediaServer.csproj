@@ -16,13 +16,18 @@
 
   <ItemGroup>
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="upnp-mediaserver.service" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Upnp.App.MediaServer.Tests" />
   </ItemGroup>
 
   <Import Project="MediaInfo.targets" />
 
   <ItemGroup>
     <EmbeddedResource Include="web\*" LogicalName="web/%(Filename)%(Extension)" />
+    <!-- "service install" writes it with its own ExecStart line. -->
+    <EmbeddedResource Include="upnp-mediaserver.service" LogicalName="upnp-mediaserver.service" />
   </ItemGroup>
 
 </Project>

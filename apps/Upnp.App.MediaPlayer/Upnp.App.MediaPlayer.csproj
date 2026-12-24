@@ -8,6 +8,22 @@
     <NoWarn>$(NoWarn);AVLN3001</NoWarn>
   </PropertyGroup>
 
+  <!-- LibVLC: one architecture only, and without the plugins that name the GPL (THIRD-PARTY-NOTICES.md). -->
+  <PropertyGroup>
+    <_VlcRid>$(RuntimeIdentifier)</_VlcRid>
+    <_VlcRid Condition="'$(_VlcRid)' == ''">$(NETCoreSdkPortableRuntimeIdentifier)</_VlcRid>
+    <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
+    <VlcWindowsX64Enabled>false</VlcWindowsX64Enabled>
+    <VlcWindowsX64Enabled Condition="'$(_VlcRid)' == 'win-x64'">true</VlcWindowsX64Enabled>
+    <VlcWindowsArm64Enabled>false</VlcWindowsArm64Enabled>
+    <VlcWindowsArm64Enabled Condition="'$(_VlcRid)' == 'win-arm64'">true</VlcWindowsArm64Enabled>
+    <_VlcLeftOut>libvlc.lib;libvlccore.lib;lua\%2A%2A;plugins\lua\%2A%2A;plugins\codec\libx26410b_plugin.dll;plugins\audio_filter\libdolby_surround_decoder_plugin.dll;plugins\audio_filter\libheadphone_channel_mixer_plugin.dll</_VlcLeftOut>
+  </PropertyGroup>
+  <ItemGroup>
+    <VlcWindowsX64ExcludeFiles Include="$(_VlcLeftOut)" />
+    <VlcWindowsArm64ExcludeFiles Include="$(_VlcLeftOut)" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Upnp.Client" />
     <PackageReference Include="Upnp.Controller" />

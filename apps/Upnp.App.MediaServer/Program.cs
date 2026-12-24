@@ -8,6 +8,20 @@ using Upnp.Hosting;
 using Upnp.Server;
 using Upnp.Ssdp;
 
+Console.WriteLine(Banner.Line("Media Server"));
+string? verb = null;
+if (args is ["service", ..])
+{
+    if (args.Length < 2 || !ServiceCommand.IsVerb(args[1]))
+    {
+        Console.Error.WriteLine(ServiceCommand.Usage);
+        return 2;
+    }
+    (verb, args) = (args[1], args[2..]);
+    // Only installing needs the settings.
+    if (verb != "install") return ServiceCommand.Run(verb, []);
+}
+
 // A Windows service starts in System32, so the settings are looked for beside the program.
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
 {
@@ -39,7 +53,7 @@ if (settings["RescanInterval"] is { Length: > 0 } text)
     }
     folders.RescanInterval = every;
 }
-int? port = null;
+int? port = 8290;
 if (settings["Port"] is { Length: > 0 } number)
 {
     if (!ushort.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed))
@@ -89,6 +103,8 @@ if (web)
         return 1;
     }
 }
+// The settings have been checked: a service with wrong ones is not installed.
+if (verb is not null) return ServiceCommand.Run(verb, args);
 // systemd sets STATE_DIRECTORY for a unit with StateDirectory=.
 var state = settings["StateDirectory"] is { Length: > 0 } directory
     ? directory

@@ -59,7 +59,9 @@ public sealed unsafe class MediaInfoProbe : IMediaProbe
             nint library;
             try
             {
-                library = NativeLibrary.Load(candidate);
+                // Asked for on behalf of this assembly, a bare name is also found among what a single-file
+                // program unpacked; on Linux nothing else names that folder.
+                library = NativeLibrary.Load(candidate, typeof(MediaInfoProbe).Assembly, null);
             }
             catch (Exception e) when (e is DllNotFoundException or BadImageFormatException)
             {
@@ -68,6 +70,9 @@ public sealed unsafe class MediaInfoProbe : IMediaProbe
                 if (File.Exists(candidate))
                     problem = $"{candidate} does not load: it is for another processor, or a library it needs is missing"
                         + (OperatingSystem.IsLinux() ? $" (see: ldd \"{candidate}\"). " : ". ") + e.Message;
+                // A library unpacked from a single file has no path to look at: the loader's message has to do.
+                else if (!OperatingSystem.IsWindows() && MissingDependency(e.Message) is { } needed)
+                    problem = $"MediaInfoLib needs {needed}, which is missing.";
                 continue;
             }
             try
@@ -83,12 +88,24 @@ public sealed unsafe class MediaInfoProbe : IMediaProbe
         return null;
     }
 
+    // The library the loader could not find for another one, as dlopen words it.
+    internal static string? MissingDependency(string message) => message.Split('\n')
+        .Select(line => line.Split(": cannot open shared object file"))
+        .Where(parts => parts.Length > 1)
+        .Select(parts => parts[0].Trim())
+        .FirstOrDefault(name => !name.Contains('/') && !name.Contains("mediainfo", StringComparison.OrdinalIgnoreCase));
+
     private static string[] Candidates()
     {
         // By full path on Windows: the search path must not decide what a service loads.
-        if (OperatingSystem.IsWindows()) return [Path.Combine(AppContext.BaseDirectory, "MediaInfo.dll")];
-        var name = OperatingSystem.IsMacOS() ? "libmediainfo.0.dylib" : "libmediainfo.so.0";
-        return [Path.Combine(AppContext.BaseDirectory, name), name];
+        var name = OperatingSystem.IsWindows() ? "MediaInfo.dll"
+            : OperatingSystem.IsMacOS() ? "libmediainfo.0.dylib" : "libmediainfo.so.0";
+        // A single-file program unpacks its libraries into a folder the runtime names here.
+        var unpacked = (AppContext.GetData("NATIVE_DLL_SEARCH_DIRECTORIES") as string ?? "")
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Where(Path.IsPathFullyQualified);
+        string[] files = [.. unpacked.Prepend(AppContext.BaseDirectory).Select(folder => Path.Combine(folder, name))];
+        return OperatingSystem.IsWindows() ? files : [.. files, name];
     }
 
     /// <inheritdoc/>

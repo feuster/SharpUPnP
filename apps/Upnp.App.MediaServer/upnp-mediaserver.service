@@ -8,6 +8,9 @@ Type=notify
 ExecStart=/opt/sharpupnp/Upnp.App.MediaServer --MediaServer:Folders:0=/srv/media
 DynamicUser=yes
 StateDirectory=sharpupnp
+# A single-file program unpacks its libraries; the service user has no home for that.
+CacheDirectory=sharpupnp
+Environment=DOTNET_BUNDLE_EXTRACT_BASE_DIR=/var/cache/sharpupnp
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=read-only

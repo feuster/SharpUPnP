@@ -4,6 +4,9 @@ using Upnp.Controller;
 using Upnp.Core;
 using Upnp.Ssdp;
 
+// To the error stream: what "discover" prints is read by scripts.
+Console.Error.WriteLine(Banner.Line("Controller"));
+
 const string MediaServer = "urn:schemas-upnp-org:device:MediaServer:1";
 const string MediaRenderer = "urn:schemas-upnp-org:device:MediaRenderer:1";
 const string ContentDirectory = "urn:schemas-upnp-org:service:ContentDirectory:1";

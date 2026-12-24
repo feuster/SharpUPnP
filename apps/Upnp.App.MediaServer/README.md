@@ -2,14 +2,72 @@
 
 A MediaServer:1 that publishes folders of audio, video and images, with a web page for browsers.
 
+The program is a single file and needs no .NET: take `Upnp.App.MediaServer` (on Windows `Upnp.App.MediaServer.exe`)
+from the `media-server` folder of a release archive. `appsettings.json` beside it is optional. There is also a
+[setup](../../installer/README.md), which can install the service too.
+
+In the commands below, replace `<media-folder>` with a folder to publish and `<install-dir>` with the folder the program
+is in.
+
+## Quick start
+
+Windows (PowerShell, in `<install-dir>`):
+
 ```
-Upnp.App.MediaServer "--MediaServer:Folders:0=<media-folder>"
+.\Upnp.App.MediaServer.exe "--MediaServer:Folders:0=<media-folder>"
 ```
 
-In the commands below, replace `<media-folder>` with a folder to publish, `<install-dir>` with the folder the server is
-installed in and `<rid>` with the target system, such as `win-x64` or `linux-arm64`. From the source tree, run
-`dotnet run --project apps/Upnp.App.MediaServer -- "--MediaServer:Folders:0=<media-folder>"` after
-[building](../../README.md#build).
+Linux and macOS (in `<install-dir>`):
+
+```
+./Upnp.App.MediaServer "--MediaServer:Folders:0=<media-folder>"
+```
+
+Then open `http://localhost:8290/`. `Ctrl+C` stops the server.
+
+Linux also needs the ICU library (`libicu`), which desktop systems have. macOS has not been tried; the programs are not
+notarized, remove the quarantine mark after unpacking with `xattr -dr com.apple.quarantine <folder>`.
+
+## Run as a service
+
+The program installs itself as a Windows service or a systemd unit that starts with the system. Put it where it is to
+stay first: the service runs it from there.
+
+Windows (terminal started as administrator):
+
+```
+.\Upnp.App.MediaServer.exe service install "--MediaServer:Folders:0=<media-folder>"
+.\Upnp.App.MediaServer.exe service start
+.\Upnp.App.MediaServer.exe service stop
+.\Upnp.App.MediaServer.exe service uninstall
+```
+
+Linux with systemd:
+
+```
+sudo ./Upnp.App.MediaServer service install "--MediaServer:Folders:0=<media-folder>"
+sudo ./Upnp.App.MediaServer service start
+sudo ./Upnp.App.MediaServer service stop
+sudo ./Upnp.App.MediaServer service uninstall
+```
+
+`install` takes the settings below as `--MediaServer:<name>=<value>` and keeps them in the service; relative paths are
+made absolute. To change them, uninstall and install again. macOS has no `service` command.
+
+On Windows the service is `SharpUPnPMediaServer` and runs as `NT AUTHORITY\LocalService`:
+
+- `<install-dir>` should be writable by administrators only, such as a folder under `C:\Program Files`. The same goes
+  for the folder of an ffmpeg named in `FFmpegPath`: whoever can replace a program there runs it as the service.
+- The service must be able to read the program and the media. It may not see your own folders, and never sees mapped
+  drives.
+- It unpacks the libraries inside the program into `<install-dir>\extract`.
+- `install` prints the firewall command; it does not change the firewall itself.
+- It does not have your `PATH`: name ffmpeg with `--MediaServer:FFmpegPath=<ffmpeg>` or put it beside the program.
+
+On Linux the unit is `upnp-mediaserver`, run by a user that systemd makes up for it: the program and the media must be
+readable by everyone, and cannot lie in a home folder that others may not enter. Logs: `journalctl -u upnp-mediaserver`.
+
+## Settings
 
 Settings (`appsettings.json`, section `MediaServer`, or the command line):
 
@@ -18,7 +76,7 @@ Settings (`appsettings.json`, section `MediaServer`, or the command line):
 | `Folders` | The media folders. Required. |
 | `Interfaces` | Network adapters to serve on, e.g. `LAN 1 (00:11:22:33:44:55)`; empty for all. The MAC address selects the adapter. The server logs the names at start. |
 | `FriendlyName` | Name shown by control points. |
-| `Port` | HTTP port, 8290 in `appsettings.json`; 0 picks a free one on every address, different at each start. |
+| `Port` | HTTP port, default 8290; 0 picks a free one on every address, different at each start. |
 | `WebPage` | `true` (default) serves the web page, `false` switches it off. |
 | `WebPort` | A port of its own for the web page; 0 (default) shares `Port`. |
 | `FFmpegPath` | The ffmpeg that converts for the web page; empty (default) searches for one. |
@@ -39,8 +97,6 @@ video (MP4, MKV, WebM, AVI, DivX, MOV, MPEG, TS, M2TS, VOB, WMV, FLV, 3GP, OGV) 
 WebP, TIFF, HEIC, AVIF). UPnP players get each file as it is and have to support the format themselves; only the web page can convert. Subtitle files,
 playlists and disc images are not published. Links and hidden or system files are not published.
 
-## Command line
-
 Every setting can be given on the command line as `--MediaServer:<name>=<value>`, which wins over `appsettings.json`.
 Quote an argument that holds spaces.
 
@@ -53,8 +109,8 @@ Upnp.App.MediaServer "--MediaServer:Folders:0=<media-folder>" "--MediaServer:Fol
 ```
 
 (One line in the shell; it is wrapped here only.) `Folders` and `Interfaces` are lists: count up from 0. Environment
-variables work too, with `__` for `:`, for example `MediaServer__Port`; the command line wins over them. There are no
-other arguments.
+variables work too, with `__` for `:`, for example `MediaServer__Port`; the command line wins over them. The only other
+argument is `service <install|start|stop|uninstall>`, as the first one.
 
 ## Web page
 
@@ -97,14 +153,8 @@ playing.
 
 The built-in readers know no duration or resolution for MKV, WebM, TS and several other containers.
 [MediaInfoLib](https://mediaarea.net/en/MediaInfo) (BSD-2-Clause) fills them in. Every build and release of the server
-holds it: the first build downloads it from [mediaarea.net](https://mediaarea.net/en/MediaInfo/Download) into
-`artifacts/mediainfo` and checks its hash. To build without it, offline for example:
-
-```
-dotnet publish apps/Upnp.App.MediaServer -p:BundleMediaInfo=false
-```
-
-Such a build still uses a library put beside the program, or on Linux and macOS one installed in the system.
+holds it, inside the program file. It comes from [mediaarea.net](https://mediaarea.net/en/MediaInfo/Download); the
+build checks its hash. A build made without it (see [Building from source](#building-from-source)) still uses a library put beside the program, or on Linux and macOS one installed in the system.
 
 On Linux the bundled library needs `libpsl` (Debian, Ubuntu, Raspberry Pi OS: `sudo apt install libpsl5`). Without it
 the distribution's `libmediainfo` is used if installed. The library beside the program gets no updates from the
@@ -114,48 +164,30 @@ The server logs at start whether it found the library. Adding, removing or updat
 The library runs inside the server process: a file that crashes it takes the server down, so keep it up to date.
 A service that restarts would meet the same file again: then remove the library, or the file.
 
-## Release archives
-
-`./publish-release.ps1` (PowerShell 7.4) builds self-contained archives with the server, the controller and the player
-into `artifacts/release/<version>`, for Windows, Linux (x64 and ARM64, so a Raspberry Pi needs a 64-bit system) and
-macOS (without the player). `-Rid linux-arm64` builds one of them, `-NoMediaInfo` leaves the library out.
-
-Linux also needs the ICU library (`libicu`), which desktop systems have. On macOS the programs are not notarized:
-remove the quarantine mark after unpacking with `xattr -dr com.apple.quarantine <folder>`.
-
-## Windows service
-
-```
-dotnet publish apps/Upnp.App.MediaServer -c Release -r <rid> --self-contained -o "<install-dir>"
-sc.exe create SharpUPnPMediaServer binPath= "<install-dir>\Upnp.App.MediaServer.exe" start= auto
-sc.exe start SharpUPnPMediaServer
-```
-
-Set `MediaServer:Folders` in `appsettings.json` beside the program before starting the service.
-
-Such a service runs as LocalSystem, with all rights. `<install-dir>` and the folder of an ffmpeg named in `FFmpegPath`
-must be writable by administrators only: whoever can replace a program there gets those rights. A folder created
-directly on a drive, such as `C:\<folder>`, can usually be written to by every user.
-
-A service account may not see your own folders, and never sees mapped drives: use paths it can read, or UNC paths
-with an account that has access. A missing folder is logged and picked up once it appears.
-
-## systemd
-
-Publish for `linux-x64` or `linux-arm64` (or take the `media-server` folder of a release archive) into `<install-dir>`.
-In `upnp-mediaserver.service`, set the program and media folder of the `ExecStart` line, then:
-
-```
-sudo cp upnp-mediaserver.service /etc/systemd/system/
-sudo systemctl enable --now upnp-mediaserver
-```
-
 ## Firewall
 
-Other devices need inbound UDP 1900 (discovery) and inbound TCP to the server's port. On Windows allow the program:
+Other devices need inbound UDP 1900 (discovery) and inbound TCP to the server's port. On Windows allow the program,
+in a terminal started as administrator:
 
 ```
 netsh advfirewall firewall add rule name="SharpUPnP Media Server" dir=in action=allow program="<install-dir>\Upnp.App.MediaServer.exe" profile=private
 ```
 
+and remove the rule with `netsh advfirewall firewall delete rule name="SharpUPnP Media Server"`.
+
 The server has no authentication, as UPnP has none: run it only in a network you trust.
+
+## Building from source
+
+This needs the .NET 10 SDK; see [the project README](../../README.md#build).
+
+```
+dotnet run --project apps/Upnp.App.MediaServer -- "--MediaServer:Folders:0=<media-folder>"
+dotnet publish apps/Upnp.App.MediaServer -p:BundleMediaInfo=false
+./publish-release.ps1
+```
+
+The second line builds without MediaInfoLib, offline for example. `./publish-release.ps1` (PowerShell 7.4) builds the
+release archives into `artifacts/release/<version>`, for Windows, Linux (x64 and ARM64, so a Raspberry Pi needs a
+64-bit system) and macOS (without the player). `-Rid linux-arm64` builds one of them, `-NoMediaInfo` leaves the library
+out.

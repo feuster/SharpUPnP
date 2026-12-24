@@ -43,7 +43,10 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend
     {
         try
         {
-            LibVLCSharp.Shared.Core.Initialize();
+            // Named: a single-file program has no assembly folder to search from.
+            var shipped = Path.Combine(AppContext.BaseDirectory, "libvlc",
+                "win-" + RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant());
+            LibVLCSharp.Shared.Core.Initialize(Directory.Exists(shipped) ? shipped : null);
             // A picture stays until something else is played.
             _vlc = new(["--image-duration=-1", "--no-video-title-show", .. options]);
         }

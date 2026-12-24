@@ -1,7 +1,8 @@
 #Requires -Version 7.4
 <#
 .SYNOPSIS
-Builds the self-contained release archives into artifacts/release/<version>. Nothing is uploaded or tagged.
+Builds the self-contained release archives into artifacts/release/<version>, each program as a single file.
+Nothing is uploaded or tagged.
 .EXAMPLE
 ./publish-release.ps1
 ./publish-release.ps1 -Rid linux-arm64 -NoMediaInfo
@@ -54,12 +55,21 @@ foreach ($target in $Rid) {
     # The player is set up for the LibVLC of Windows and Linux only.
     if (-not $target.StartsWith('osx')) { $apps['media-player'] = 'MediaPlayer' }
     foreach ($app in $apps.GetEnumerator()) {
+        # LibVLC looks for its plugins in folders: the Windows player unpacks all it holds, the others only native code.
+        $unpack = $app.Value -eq 'MediaPlayer' -and $target.StartsWith('win') ?
+            'IncludeAllContentForSelfExtract' : 'IncludeNativeLibrariesForSelfExtract'
         dotnet publish "apps/Upnp.App.$($app.Value)" -c Release -r $target --self-contained `
-            -o (Join-Path $folder $app.Key) "-p:BundleMediaInfo=$bundle"
+            -o (Join-Path $folder $app.Key) "-p:BundleMediaInfo=$bundle" `
+            -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true "-p:$unpack=true"
     }
     Copy-Item LICENSE, THIRD-PARTY-NOTICES.md $folder
     # The player holds LibVLCSharp everywhere, and on Windows LibVLC too.
-    if ($apps.Contains('media-player')) { Copy-Item licenses (Join-Path $folder 'media-player') -Recurse }
+    if ($apps.Contains('media-player')) {
+        New-Item -ItemType Directory (Join-Path $folder 'media-player/licenses') -Force | Out-Null
+        Copy-Item licenses/LibVLC (Join-Path $folder 'media-player/licenses') -Recurse
+    }
+    # The full texts of what else is inside the programs (THIRD-PARTY-NOTICES.md).
+    Copy-Item licenses/components (Join-Path $folder 'licenses') -Recurse
 
     if ($target.StartsWith('win')) {
         $archive = Join-Path $release "$name.zip"

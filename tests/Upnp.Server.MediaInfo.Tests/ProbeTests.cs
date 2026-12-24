@@ -4,6 +4,15 @@ namespace Upnp.Server.Tests;
 
 public sealed class ProbeTests
 {
+    [Theory]
+    [InlineData("libpsl.so.5: cannot open shared object file: No such file or directory", "libpsl.so.5")]
+    [InlineData("libmediainfo.so.0: cannot open shared object file: No such file or directory", null)]
+    [InlineData("/lib/libmediainfo.so.0: cannot open shared object file\nlibpsl.so.5: cannot open shared object file", "libpsl.so.5")]
+    public void A_missing_dependency_is_named_from_the_loaders_message(string message, string? missing)
+    {
+        Assert.Equal(missing, MediaInfoProbe.MissingDependency(message));
+    }
+
     // Skipped unless the library is installed; on Windows put MediaInfo.dll into the test's output folder.
     private static MediaInfoProbe Library()
     {
