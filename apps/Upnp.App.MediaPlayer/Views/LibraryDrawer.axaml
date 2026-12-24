@@ -10,10 +10,13 @@
         <Button Content="Back" Command="{Binding Library.BackCommand}" IsEnabled="{Binding Library.CanGoBack}" />
         <Button Name="Refresh" Content="Refresh" Command="{Binding Library.RefreshCommand}" />
       </StackPanel>
-      <TextBlock Text="{Binding Library.Path}" TextTrimming="CharacterEllipsis" Opacity="0.7" />
+      <TextBlock Text="{Binding Library.Path}" TextTrimming="CharacterEllipsis" Opacity="0.7"
+                 IsVisible="{Binding Library.Path, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding Library.IsBusy}" AutomationProperties.Name="Loading" />
-      <TextBlock Text="{Binding Library.Message}" TextWrapping="Wrap" MaxLines="4" Foreground="OrangeRed" />
     </StackPanel>
+    <!-- Below the list and never hidden: a screen reader announces it, and empty it opens no gap at the top. -->
+    <TextBlock DockPanel.Dock="Bottom" Margin="8,0" Text="{Binding Library.Message}" TextWrapping="Wrap" MaxLines="4"
+               Foreground="{DynamicResource ErrorBrush}" AutomationProperties.LiveSetting="Polite" />
     <ListBox Name="Entries" Focusable="True" ItemsSource="{Binding Library.Entries}" AutomationProperties.Name="Library">
       <ListBox.Styles>
         <!-- On the item itself: a screen reader would otherwise read the folder mark. -->

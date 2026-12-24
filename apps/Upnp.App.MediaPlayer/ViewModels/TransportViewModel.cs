@@ -77,8 +77,12 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
             if (!SetProperty(ref _duration, value)) return;
             OnPropertyChanged(nameof(Time));
             OnPropertyChanged(nameof(CanSeek));
+            OnPropertyChanged(nameof(SeekMaximum));
         }
     }
+
+    /// <summary>The end of the seek slider. Without a length a day, which playback does not reach.</summary>
+    public double SeekMaximum => Duration > 0 ? Duration : TimeSpan.FromDays(1).TotalSeconds;
 
     public string Time => $"{Format(Position)} / {(Duration > 0 ? Format(Duration) : "--:--")}";
 

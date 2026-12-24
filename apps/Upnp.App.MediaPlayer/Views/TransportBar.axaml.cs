@@ -19,7 +19,8 @@ public sealed partial class TransportBar : UserControl
         seek.AddHandler(Thumb.DragCompletedEvent, (_, _) => _ = Transport?.EndSeekAsync(), handledEventsToo: true);
         seek.AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (Moves(e.Key)) Transport?.BeginSeek();
+            // With a modifier the key is a shortcut, not a move of the slider.
+            if (e.KeyModifiers == KeyModifiers.None && Moves(e.Key)) Transport?.BeginSeek();
         }, RoutingStrategies.Tunnel);
         seek.AddHandler(KeyUpEvent, (_, e) =>
         {

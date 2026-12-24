@@ -15,6 +15,14 @@
         <Button Content="Settings" Click="OnSettings" />
       </StackPanel>
       <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+        <!-- In full where the window is too narrow for the line. -->
+        <ToolTip.Tip>
+          <StackPanel>
+            <TextBlock Text="{Binding Network.Name}" />
+            <TextBlock Text="{Binding Network.Address}" />
+            <TextBlock Text="{Binding Network.Controllers}" />
+          </StackPanel>
+        </ToolTip.Tip>
         <Run Text="{Binding Network.Name}" />
         <Run Text="·" />
         <Run Text="{Binding Network.Address}" />
@@ -27,7 +35,8 @@
       <TextBlock Text="{Binding NowPlaying.Title}" FontSize="18" FontWeight="SemiBold"
                  TextTrimming="CharacterEllipsis" />
       <TextBlock Text="{Binding NowPlaying.Details}" TextTrimming="CharacterEllipsis" />
-      <SelectableTextBlock Text="{Binding NowPlaying.Address}" Opacity="0.7" />
+      <SelectableTextBlock Text="{Binding NowPlaying.Address}" Opacity="0.7"
+                           IsVisible="{Binding NowPlaying.Address, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     </StackPanel>
     <views:LibraryDrawer DockPanel.Dock="Left" Width="320" IsVisible="{Binding #LibraryButton.IsChecked}" />
     <views:LogDrawer DockPanel.Dock="Right" Width="380" IsVisible="{Binding #LogButton.IsChecked}" />

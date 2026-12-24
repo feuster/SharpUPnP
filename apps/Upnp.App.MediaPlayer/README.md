@@ -9,6 +9,9 @@ dotnet run --project apps/Upnp.App.MediaPlayer
 On Linux, install VLC's libraries first (Ubuntu: `libvlc5`, `vlc-plugin-base`, `vlc-plugin-video-output`). The video
 needs X11 or XWayland. macOS is not supported yet.
 
+Keys: Space plays or pauses, Ctrl+M mutes, Ctrl+Up and Ctrl+Down change the volume. A focused button or list keeps the
+keys it uses itself. In a narrow window the library and the log take turns.
+
 **Library** browses the media servers on the network and plays a file without any controller: Enter or a double
 click opens a folder or plays a file.
 

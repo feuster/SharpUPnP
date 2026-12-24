@@ -5,5 +5,12 @@ namespace Upnp.App.MediaPlayer.Views;
 
 public sealed partial class MiniPlayerWindow : Window
 {
-    public MiniPlayerWindow() => AvaloniaXamlLoader.Load(this);
+    public MiniPlayerWindow()
+    {
+        AvaloniaXamlLoader.Load(this);
+        KeyDown += (_, e) =>
+        {
+            if (DataContext is Screen screen) e.Handled = Shortcuts.Handle(e.Key, e.KeyModifiers, screen.Transport);
+        };
+    }
 }

@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media.Imaging;
@@ -21,6 +22,9 @@ public sealed partial class MainWindow : Window
     private const long MaxArtPixels = 40_000_000;
     private const int ArtWidth = 600;
 
+    // Below this, library and log beside each other leave no room for the picture.
+    private const double TwoDrawers = 900;
+
     private readonly IMediaRendererControl _control;
     private readonly Func<Task> _leave;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
@@ -34,6 +38,18 @@ public sealed partial class MainWindow : Window
         _leave = leave;
         AvaloniaXamlLoader.Load(this);
         var video = this.FindControl<VideoView>("Video")!;
+        var library = this.FindControl<ToggleButton>("LibraryButton")!;
+        var log = this.FindControl<ToggleButton>("LogButton")!;
+        // The one opened last stays.
+        library.IsCheckedChanged += (_, _) => MakeRoom(library, log);
+        log.IsCheckedChanged += (_, _) => MakeRoom(log, library);
+        SizeChanged += (_, _) => MakeRoom(library, log);
+        KeyDown += (_, e) =>
+        {
+            // The lists leave Space unmarked although it selects in them.
+            if (e is { Key: Key.Space, Source: ListBox or ListBoxItem }) return;
+            if (Screen is { } screen) e.Handled = Shortcuts.Handle(e.Key, e.KeyModifiers, screen.Transport);
+        };
         // Only an open window has something to draw into.
         Opened += (_, _) =>
         {
@@ -50,6 +66,11 @@ public sealed partial class MainWindow : Window
     }
 
     private Screen? Screen => DataContext as Screen;
+
+    private void MakeRoom(ToggleButton keep, ToggleButton other)
+    {
+        if (Bounds.Width < TwoDrawers && keep.IsChecked == true) other.IsChecked = false;
+    }
 
     protected override async void OnClosing(WindowClosingEventArgs e)
     {

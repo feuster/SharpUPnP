@@ -93,6 +93,9 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       log it)
 - [ ] Player: setting the seek slider through accessibility tools does not seek (mouse and keys do)
 - [ ] Player: seeking and the settings window are not checked by hand
+- [x] Player: UI review fixes (idle seek slider, narrow window, keyboard shortcuts, announced errors, theme error colour)
+- [ ] Player: idle screen that tells how to play something (proposed by the UI review, not decided)
+- [ ] Player: screen reader support on Linux needs Avalonia 12 (the player uses 11.3)
 
 ## Phase 8 review, deferred
 
