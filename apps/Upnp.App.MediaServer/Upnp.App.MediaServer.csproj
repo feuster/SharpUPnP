@@ -26,6 +26,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="web\*" LogicalName="web/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\assets\icons\svg\server.svg" LogicalName="web/favicon.svg" />
+    <EmbeddedResource Include="..\..\assets\icons\Upnp.App.MediaServer-48.png" LogicalName="icon/48.png" />
+    <EmbeddedResource Include="..\..\assets\icons\Upnp.App.MediaServer-120.png" LogicalName="icon/120.png" />
     <!-- "service install" writes it with its own ExecStart line. -->
     <EmbeddedResource Include="upnp-mediaserver.service" LogicalName="upnp-mediaserver.service" />
   </ItemGroup>

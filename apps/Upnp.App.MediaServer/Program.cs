@@ -126,6 +126,7 @@ builder.Services.AddUpnpMediaServer<FolderLibrary>(o =>
     o.StateDirectory = state;
     if (web) o.WebPages = new WebPages();
     o.Converter = converter;
+    o.Icons = AppIcons.Of(typeof(WebPages).Assembly);
 });
 
 var app = builder.Build();

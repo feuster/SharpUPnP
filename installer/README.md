@@ -30,7 +30,8 @@ player. macOS has no setup.
 
 ## Icons and pictures
 
-Each is used once the file is there; without it the build works as before.
+`py -3.13 assets/make-assets.py` (needs Pillow) draws them from the "Triad" design; the vector originals are in
+`assets/icons/svg`. Each is used when the file is there.
 
 | File | Size | Used for |
 |---|---|---|
@@ -42,5 +43,6 @@ Each is used once the file is there; without it the build works as before.
 | `assets/setup/dialog.bmp` | 493×312, 24 bit | welcome and last page of the Windows setup; text starts at x = 164 |
 | `assets/setup/banner.bmp` | 493×58, 24 bit | head of the other pages; text on the left |
 
-Not wired up yet: the player's windows, the icon of the web page, the device icon shown by UPnP apps, and a Linux
-AppImage of the player.
+The player's windows use the player icon, the web page shows the server's, and UPnP apps get `<program>-48.png` and
+`-120.png` as the device icon. Not done yet:
+a Linux AppImage of the player.

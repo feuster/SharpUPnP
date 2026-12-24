@@ -4,7 +4,7 @@
         xmlns:views="using:Upnp.App.MediaPlayer.Views"
         x:Class="Upnp.App.MediaPlayer.Views.MiniPlayerWindow"
         x:DataType="vm:Screen"
-        Title="SharpUPnP Mini Player" Width="520" SizeToContent="Height" Topmost="True" CanResize="False">
+        Title="SharpUPnP Mini Player" Icon="/Assets/icon.ico" Width="520" SizeToContent="Height" Topmost="True" CanResize="False">
   <StackPanel>
     <TextBlock Text="{Binding NowPlaying.Title}" Margin="12,8,12,0" TextTrimming="CharacterEllipsis" />
     <views:TransportBar />

@@ -84,8 +84,9 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] `service` commands on Windows: need an administrator, not run yet
 - [x] Windows setup (MSI) with optional service and firewall rules; Linux `install.sh`, tried in Debian (WSL)
 - [ ] Windows setup: install, change and uninstall not run yet (only built, validated and unpacked)
-- [ ] Icons and setup pictures: choose a proposal, then add the files named in `installer/README.md`
-- [ ] After choosing icons: player windows, web page icon, UPnP device icon, Linux AppImage of the player
+- [x] Icons and setup pictures ("Triad"): programs, player windows, web page and Windows setup
+- [x] UPnP device icons of server and player (`IUpnpDevice.Icons`)
+- [ ] Linux AppImage of the player
 - [ ] Setups are not signed
 - [ ] The Windows setup runs the server program as SYSTEM to install the service: it unpacks its
   libraries with GetTempPath2 (admin-only for SYSTEM on current Windows); not observed, older Windows 10 not checked

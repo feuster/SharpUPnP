@@ -42,6 +42,7 @@ internal static class Program
         builder.Services.AddUpnpMediaRenderer<LibVlcPlaybackBackend>(o =>
         {
             if (name is not null) o.FriendlyName = name;
+            o.Icons = AppIcons.Of(typeof(Program).Assembly);
         });
         builder.Services.AddUpnpController();
         var host = builder.Build();

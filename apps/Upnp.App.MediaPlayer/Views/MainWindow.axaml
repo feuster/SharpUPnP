@@ -5,7 +5,7 @@
         xmlns:vlc="using:LibVLCSharp.Avalonia"
         x:Class="Upnp.App.MediaPlayer.Views.MainWindow"
         x:DataType="vm:Screen"
-        Title="SharpUPnP Media Player" Width="900" Height="600" MinWidth="560" MinHeight="360">
+        Title="SharpUPnP Media Player" Icon="/Assets/icon.ico" Width="900" Height="600" MinWidth="560" MinHeight="360">
   <DockPanel>
     <DockPanel DockPanel.Dock="Bottom" Margin="12,4">
       <StackPanel Orientation="Horizontal" Spacing="8" DockPanel.Dock="Right">
