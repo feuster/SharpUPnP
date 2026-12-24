@@ -20,6 +20,8 @@ public sealed partial class LibraryDrawer : UserControl
         {
             if (change.Property == ItemsControl.ItemsSourceProperty) Dispatcher.UIThread.Post(Refocus);
         };
+        // Who presses it is at the button, not in the list.
+        this.FindControl<Button>("Refresh")!.Click += (_, _) => _refocus = false;
         entries.DoubleTapped += (_, e) =>
         {
             // Not the scroll bar or the empty space below the list.
@@ -42,8 +44,11 @@ public sealed partial class LibraryDrawer : UserControl
 
     private void Back()
     {
+        var library = (DataContext as Screen)?.Library;
+        // At the servers there is nowhere to go.
+        if (library is not { CanGoBack: true }) return;
         _refocus = true;
-        (DataContext as Screen)?.Library.BackCommand.Execute(null);
+        library.BackCommand.Execute(null);
     }
 
     private void Refocus()

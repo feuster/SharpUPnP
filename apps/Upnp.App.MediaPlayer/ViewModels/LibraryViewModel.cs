@@ -12,7 +12,7 @@ public sealed record LibraryServer(string Name,
 /// <summary>A line of the library: a server, a folder or a file.</summary>
 public sealed record LibraryEntry(string Title, bool IsFolder, LibraryServer Server, DidlObject? Object)
 {
-    public string Label => IsFolder ? "▸ " + Title : Title;
+    public string Label => (IsFolder ? "▸ " : "") + (string.IsNullOrWhiteSpace(Title) ? "(no title)" : Title);
 }
 
 /// <summary>Browses media servers and plays a file, without a controller.</summary>
@@ -47,6 +47,9 @@ public sealed class LibraryViewModel : ObservableObject
     public bool IsBusy { get => _isBusy; private set => SetProperty(ref _isBusy, value); }
     public string Message { get => _message; private set => SetProperty(ref _message, value); }
     public bool CanGoBack => _path.Count > 0;
+
+    /// <summary>How long a list may take, all its pages together.</summary>
+    public TimeSpan Limit { get; init; } = TimeSpan.FromMinutes(2);
     public string Path => string.Join(" / ", _path.Reverse().Select(e => e.Title));
 
     // Servers may send megabytes, which would freeze the window or push the list out of it.
@@ -110,6 +113,7 @@ public sealed class LibraryViewModel : ObservableObject
             // What was asked before is of no interest any more.
             await before.CancelAsync();
             if (listing != _listing) return;
+            listing.CancelAfter(Limit);
             var entries = await list(listing.Token);
             if (listing != _listing) return;
             Entries = entries;
@@ -120,7 +124,7 @@ public sealed class LibraryViewModel : ObservableObject
             // Whatever a server does: it ends as a line in the window.
             if (listing != _listing) return;
             UpnpDiagnostics.Report(e);
-            var why = Short(e.Message);
+            var why = e is OperationCanceledException ? "The server takes too long." : Short(e.Message);
             Message = why.Length > 0 ? why : "The server could not be read.";
         }
         finally

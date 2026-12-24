@@ -27,12 +27,13 @@ public sealed class App : Application
     };
 
     public App(IMediaRendererControl control, IUpnpMediaRenderer renderer, LibVlcPlaybackBackend backend,
-        LogBuffer log, Func<CancellationToken, Task<IReadOnlyList<LibraryServer>>> servers) => _window = () =>
+        LogBuffer log, Func<CancellationToken, Task<IReadOnlyList<LibraryServer>>> servers, Func<Task> leave) =>
+        _window = () =>
         {
             Action<Action> post = a => Dispatcher.UIThread.Post(a);
             var screen = new Screen(new(control, post), new(control, post), new(renderer, post), new(log, post),
                 new(servers, control));
-            return new MainWindow(control, backend.Player) { DataContext = screen };
+            return new MainWindow(control, backend.Player, leave) { DataContext = screen };
         };
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);

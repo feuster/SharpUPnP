@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Upnp.App.MediaPlayer.ViewModels;
 
@@ -34,6 +35,23 @@ public sealed class LogBuffer(int capacity = 500) : ILoggerProvider
         Added?.Invoke(this, line);
     }
 
+    // Those that are logged already: several layers report the same one.
+    private readonly ConditionalWeakTable<Exception, object> _reported = new();
+
+    /// <summary>Logs an error once, with what caused it.</summary>
+    public void Report(Exception error)
+    {
+        if (_reported.TryAdd(error, this)) Add("Error", Describe(error));
+    }
+
+    private static string Describe(Exception error)
+    {
+        var text = error.Message;
+        for (var cause = error.InnerException; cause is not null; cause = cause.InnerException)
+            text += " ← " + cause.Message;
+        return text;
+    }
+
     public ILogger CreateLogger(string categoryName) =>
         new Logger(this, categoryName[(categoryName.LastIndexOf('.') + 1)..]);
 
@@ -51,7 +69,7 @@ public sealed class LogBuffer(int capacity = 500) : ILoggerProvider
             Func<TState, Exception?, string> formatter)
         {
             var message = formatter(state, exception);
-            buffer.Add(source, exception is null ? message : $"{message} ({exception.Message})");
+            buffer.Add(source, exception is null ? message : $"{message} ({Describe(exception)})");
         }
     }
 }

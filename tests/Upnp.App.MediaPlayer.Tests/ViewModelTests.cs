@@ -56,6 +56,16 @@ internal sealed class PickyBackend : IMediaPlaybackBackend
 
 public sealed class ViewModelTests : IAsyncDisposable
 {
+    [Fact]
+    public void An_error_is_logged_once_and_with_its_cause()
+    {
+        var log = new LogBuffer();
+        var error = new IOException("outer", new InvalidOperationException("inner"));
+        log.Report(error);
+        log.Report(error);
+        Assert.Contains("outer ← inner", Assert.Single(log.Lines));
+    }
+
     private const string Metadata =
         """
         <DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/"

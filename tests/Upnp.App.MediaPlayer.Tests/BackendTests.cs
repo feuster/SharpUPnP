@@ -93,6 +93,18 @@ internal sealed class MediaStub : IDisposable
                         response.ContentLength64 = mp3.Length;
                         await response.OutputStream.WriteAsync(mp3);
                         break;
+                    // Radio: the broadcast is joined in the middle of a frame.
+                    case "/radio" or "/noise":
+                        var sound = await File.ReadAllBytesAsync(
+                            Path.Combine(AppContext.BaseDirectory, "Media", "silent.mp3"));
+                        var audio = 10 + (sound[6] << 21 | sound[7] << 14 | sound[8] << 7 | sound[9]);
+                        var live = context.Request.Url.AbsolutePath == "/radio"
+                            ? sound[(audio + 100)..]
+                            : System.Text.Encoding.UTF8.GetBytes(new string('x', 20_000));
+                        response.ContentType = "audio/mpeg";
+                        response.ContentLength64 = live.Length;
+                        await response.OutputStream.WriteAsync(live);
+                        break;
                     // A playlist behind an empty ID3 tag: LibVLC skips the tag before it picks a reader.
                     case "/tagged.m3u8":
                         byte[] tagged =
@@ -254,6 +266,28 @@ public sealed class BackendTests : IAsyncLifetime
         Assert.Equal(given, LibVlcPlaybackBackend.VlcVolume(percent));
         var wanted = percent == 0 ? 0 : Math.Pow(10, 10 * Math.Log2(percent / 100.0) / 20);
         Assert.Equal(wanted, Math.Pow(given / 100.0, 3), 0.01);
+    }
+
+    [Fact]
+    public async Task Radio_joined_inside_a_frame_plays()
+    {
+        await StartAsync("radio");
+        await WaitAsync(() => _backend!.Position > TimeSpan.FromSeconds(1));
+        Assert.False(Has(PlaybackState.Failed));
+    }
+
+    [Fact]
+    public async Task Text_called_mpeg_is_refused() =>
+        await Assert.ThrowsAsync<IOException>(() => StartAsync("noise"));
+
+    [Fact]
+    public async Task Play_right_after_pause_goes_on()
+    {
+        await StartAsync("a.wav");
+        await WaitAsync(() => _backend!.Position > TimeSpan.FromSeconds(1));
+        await _backend!.PauseAsync(Ct);
+        await _backend.PlayAsync(Ct).WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        Assert.True(_backend.Position >= TimeSpan.FromSeconds(1));
     }
 
     [Fact]

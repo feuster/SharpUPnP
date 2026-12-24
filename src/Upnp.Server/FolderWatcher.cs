@@ -26,8 +26,8 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
     private readonly Dictionary<string, FileSystemWatcher> _watchers = new(StringComparer.Ordinal);
     // Folders of which parts are not watched.
     private readonly ConcurrentDictionary<string, bool> _partial = new(StringComparer.Ordinal);
-    // Of each watched folder, to notice one that was deleted and made anew: its watcher hears nothing.
-    private readonly Dictionary<string, DateTime> _made = new(StringComparer.Ordinal);
+    // A folder deleted and made anew leaves its own watcher deaf without a word, so the parent is watched too.
+    private readonly Dictionary<string, FileSystemWatcher> _parents = new(StringComparer.Ordinal);
     private bool _renew;
     private readonly ConcurrentDictionary<string, bool> _dead = new(StringComparer.Ordinal);
 
@@ -62,8 +62,9 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
 
     public void Dispose()
     {
-        foreach (var watcher in _watchers.Values) watcher.Dispose();
+        foreach (var watcher in _watchers.Values.Concat(_parents.Values)) watcher.Dispose();
         _watchers.Clear();
+        _parents.Clear();
     }
 
     private IEnumerable<string> Roots => library.Options.Folders.Select(Path.GetFullPath).Distinct();
@@ -132,18 +133,17 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
             if (!Directory.Exists(root))
             {
                 if (_watchers.Remove(root, out var gone)) gone.Dispose();
+                if (_parents.Remove(root, out var above)) above.Dispose();
                 continue;
             }
-            var made = Directory.GetCreationTimeUtc(root);
             if (_watchers.TryGetValue(root, out var old))
             {
-                // On Windows a quickly recreated folder may keep the old time; there the watcher reports an error.
-                if (_made.GetValueOrDefault(root) == made && !_dead.ContainsKey(root)) continue;
+                if (!_dead.TryRemove(root, out _)) continue;
                 _watchers.Remove(root);
                 old.Dispose();
-                _dead.TryRemove(root, out _);
             }
-            _made[root] = made;
+            _dead.TryRemove(root, out _);
+            WatchParent(root);
             FileSystemWatcher? watcher = null;
             try
             {
@@ -160,12 +160,6 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
                     if (!told) logger.LogWarning(error, "Watching {Folder} has gaps", root);
                     told = true;
                     if (Deafens(error)) _partial[root] = true;
-                    // The folder itself is gone or was replaced: Windows calls that access denied.
-                    if (enabled && error is UnauthorizedAccessException && !StillWatching(watcher))
-                    {
-                        _dead[root] = true;
-                        _changes.Writer.TryWrite(true);
-                    }
                     // Lost events are found by a scan. Gaps found while starting get one anyway.
                     if (enabled && error is not UnauthorizedAccessException) _changes.Writer.TryWrite(true);
                 };
@@ -183,15 +177,31 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
         }
     }
 
-    private static bool StillWatching(FileSystemWatcher watcher)
+    private void WatchParent(string root)
     {
+        if (_parents.ContainsKey(root)) return;
+        var path = Path.TrimEndingDirectorySeparator(root);
+        if (Path.GetDirectoryName(path) is not { } parent) return;
+        FileSystemWatcher? watcher = null;
         try
         {
-            return watcher.EnableRaisingEvents;
+            watcher = new(parent, Path.GetFileName(path)) { NotifyFilter = NotifyFilters.DirectoryName };
+            FileSystemEventHandler replaced = (_, _) =>
+            {
+                _dead[root] = true;
+                _changes.Writer.TryWrite(true);
+            };
+            watcher.Created += replaced;
+            watcher.Deleted += replaced;
+            watcher.Renamed += (sender, e) => replaced(sender, e);
+            watcher.EnableRaisingEvents = true;
+            _parents.Add(root, watcher);
         }
-        catch (ObjectDisposedException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            return false;
+            // The rescan remains.
+            logger.LogDebug(e, "{Folder} cannot be watched", parent);
+            watcher?.Dispose();
         }
     }
 

@@ -31,6 +31,8 @@ internal sealed class HttpInput : MediaInput
     // The checked first bytes that LibVLC has not had yet.
     private ReadOnlyMemory<byte> _head;
     private long? _length;
+    // Bytes before the first frame of a radio stream, which LibVLC is not given.
+    private int _skip;
     private long _offset;
 
     private HttpInput(Uri uri) => _uri = uri;
@@ -151,7 +153,7 @@ internal sealed class HttpInput : MediaInput
     private async Task RequestAsync(long offset, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, _uri);
-        if (offset > 0) request.Headers.Range = new RangeHeaderValue(offset, null);
+        if (offset > 0) request.Headers.Range = new RangeHeaderValue(offset + _skip, null);
         var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct)
             .ConfigureAwait(false);
         if (!response.IsSuccessStatusCode || (offset > 0 && response.StatusCode != HttpStatusCode.PartialContent))
@@ -172,19 +174,36 @@ internal sealed class HttpInput : MediaInput
         var head = new byte[HeadLength];
         var read = await stream.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, ct)
             .ConfigureAwait(false);
+        var type = response.Content.Headers.ContentType?.MediaType ?? "";
+        var radio = -1;
         if (!IsMedia(head.AsSpan(0, read)))
         {
-            response.Dispose();
-            throw new IOException("The content is not a known media format.");
+            // Internet radio starts wherever the broadcast is.
+            if (type == "audio/mpeg")
+            {
+                Array.Resize(ref head, RadioHeadLength);
+                read += await stream.ReadAtLeastAsync(head.AsMemory(read), head.Length - read,
+                    throwOnEndOfStream: false, ct).ConfigureAwait(false);
+                radio = FirstMpegFrame(head.AsSpan(0, read));
+            }
+            if (radio < 0)
+            {
+                response.Dispose();
+                throw new IOException("The content is not a known media format.");
+            }
         }
+        _skip = Math.Max(0, radio);
+        _length -= _skip;
         Take(response, stream, 0);
-        _head = head.AsMemory(0, read);
-        var type = response.Content.Headers.ContentType?.MediaType ?? "";
+        _head = head.AsMemory(_skip, read - _skip);
         // LibVLC skips an ID3 tag and then picks a reader, also one for playlists: it must not choose.
-        if (head.AsSpan().StartsWith("ID3"u8))
+        if (radio >= 0)
+            Demux = "es";
+        else if (head.AsSpan().StartsWith("ID3"u8))
             Demux = type.Contains("flac", StringComparison.Ordinal) ? "flac" : "es";
         // LibVLC's own MP4 reader reports no time for sound that does not come from a file.
-        else if (head.AsSpan(4, 4).SequenceEqual("ftyp"u8) && type.StartsWith("audio/", StringComparison.Ordinal))
+        else if (head.AsSpan(4, 4).SequenceEqual("ftyp"u8) && (type.StartsWith("audio/", StringComparison.Ordinal)
+            || head.AsSpan(8, 4).SequenceEqual("M4A "u8) || head.AsSpan(8, 4).SequenceEqual("M4B "u8)))
             Demux = "avformat";
     }
 
@@ -193,6 +212,36 @@ internal sealed class HttpInput : MediaInput
         _response?.Dispose();
         (_response, _stream, _head, _offset) = (response, stream, default, offset);
         Broken = false;
+    }
+
+    // Room for a partial frame and two whole ones.
+    private const int RadioHeadLength = 6000;
+
+    // Where two MPEG audio frames (layer III) follow each other, each where the header before says; -1 if nowhere.
+    private static int FirstMpegFrame(ReadOnlySpan<byte> data)
+    {
+        for (var start = 0; start < data.Length - 4; start++)
+        {
+            var length = FrameLength(data[start..]);
+            if (length > 0 && start + length + 4 <= data.Length && FrameLength(data[(start + length)..]) > 0)
+                return start;
+        }
+        return -1;
+    }
+
+    // 0 when this is no frame header.
+    private static int FrameLength(ReadOnlySpan<byte> h)
+    {
+        if (h.Length < 4 || h[0] != 0xFF || (h[1] & 0xE0) != 0xE0) return 0;
+        var version = (h[1] >> 3) & 3;
+        int bitrateIndex = h[2] >> 4, rateIndex = (h[2] >> 2) & 3;
+        if (version == 1 || ((h[1] >> 1) & 3) != 1 || bitrateIndex is 0 or 15 || rateIndex == 3) return 0;
+        var first = version == 3;
+        ReadOnlySpan<int> bitrates = first
+            ? [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320]
+            : [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+        var rate = new[] { 44100, 48000, 32000 }[rateIndex] >> (first ? 0 : version == 2 ? 1 : 2);
+        return (first ? 144 : 72) * bitrates[bitrateIndex] * 1000 / rate + ((h[2] >> 1) & 1);
     }
 
     // One transport stream packet and the start of the next.

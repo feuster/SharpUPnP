@@ -143,7 +143,8 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             var media = _media ?? throw new InvalidOperationException("Nothing is loaded.");
-            if (_started && Player.State == VLCState.Paused)
+            // Right after a pause LibVLC may still say that it plays: only what is over starts anew.
+            if (_started && Player.State is not (VLCState.Ended or VLCState.Stopped or VLCState.Error))
             {
                 Player.SetPause(false);
                 return;

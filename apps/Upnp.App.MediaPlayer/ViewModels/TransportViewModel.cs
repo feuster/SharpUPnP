@@ -32,8 +32,27 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
     public IAsyncRelayCommand StopCommand { get; }
     public IAsyncRelayCommand MuteCommand { get; }
 
-    public bool HasMedia { get => _hasMedia; private set => SetProperty(ref _hasMedia, value); }
-    public bool IsPlaying { get => _isPlaying; private set => SetProperty(ref _isPlaying, value); }
+    public bool HasMedia
+    {
+        get => _hasMedia;
+        private set
+        {
+            if (SetProperty(ref _hasMedia, value)) OnPropertyChanged(nameof(CanSeek));
+        }
+    }
+    public bool IsPlaying
+    {
+        get => _isPlaying;
+        private set
+        {
+            if (SetProperty(ref _isPlaying, value)) OnPropertyChanged(nameof(PlayLabel));
+        }
+    }
+
+    public string PlayLabel => IsPlaying ? "Pause" : "Play";
+
+    /// <summary>Without a length there is nowhere to jump to.</summary>
+    public bool CanSeek => HasMedia && Duration > 0;
     public bool IsMuted { get => _isMuted; private set => SetProperty(ref _isMuted, value); }
 
     /// <summary>Why the last command did not work; empty when it did.</summary>
@@ -55,7 +74,9 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
         get => _duration;
         private set
         {
-            if (SetProperty(ref _duration, value)) OnPropertyChanged(nameof(Time));
+            if (!SetProperty(ref _duration, value)) return;
+            OnPropertyChanged(nameof(Time));
+            OnPropertyChanged(nameof(CanSeek));
         }
     }
 
@@ -78,8 +99,14 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
     {
         if (!_seeking) return;
         var target = TimeSpan.FromSeconds(Position);
-        await RunAsync(ct => _control.SeekAsync(target, ct));
-        _seeking = false;
+        try
+        {
+            await RunAsync(ct => _control.SeekAsync(target, ct));
+        }
+        finally
+        {
+            _seeking = false;
+        }
     }
 
     /// <summary>Called by the view a few times a second.</summary>

@@ -31,7 +31,8 @@ internal static class Program
         });
         builder.Services.AddUpnpController();
         var host = builder.Build();
-        UpnpDiagnostics.ErrorOccurred += (_, e) => log.Add("Error", e.Exception.Message);
+        UpnpDiagnostics.ErrorOccurred += (_, e) => log.Report(e.Exception);
+        var code = 0;
 
         try
         {
@@ -45,7 +46,7 @@ internal static class Program
                 var renderer = host.Services.GetRequiredService<IUpnpMediaRenderer>();
                 var servers = Servers.Finder(host.Services.GetRequiredService<ControlPoint>(),
                     host.Services.GetRequiredService<ISsdpDiscovery>());
-                app = () => new App(control, renderer, backend, log, servers);
+                app = () => new App(control, renderer, backend, log, servers, () => host.StopAsync());
                 // Ctrl+C and SIGTERM reach the host only: the window has to be told.
                 host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(() =>
                     Dispatcher.UIThread.Post(() => (Application.Current?.ApplicationLifetime
@@ -58,14 +59,19 @@ internal static class Program
                 var message = e.Message;
                 app = () => new App(message);
             }
-            var code = AppBuilder.Configure(app).UsePlatformDetect().StartWithClassicDesktopLifetime(args);
-            // Says goodbye on the network.
-            host.StopAsync().GetAwaiter().GetResult();
-            return code;
+            code = AppBuilder.Configure(app).UsePlatformDetect().StartWithClassicDesktopLifetime(args);
         }
         finally
         {
-            ((IAsyncDisposable)host).DisposeAsync().AsTask().GetAwaiter().GetResult();
+            // LibVLC can hang while it stops: the process must end all the same.
+            var shutdown = Task.Run(async () =>
+            {
+                // Says goodbye on the network, unless the window has done so.
+                await host.StopAsync();
+                await ((IAsyncDisposable)host).DisposeAsync();
+            });
+            if (!shutdown.Wait(TimeSpan.FromSeconds(10))) Environment.Exit(code);
         }
+        return code;
     }
 }

@@ -8,7 +8,7 @@
     <StackPanel DockPanel.Dock="Top" Margin="8" Spacing="6">
       <StackPanel Orientation="Horizontal" Spacing="8">
         <Button Content="Back" Command="{Binding Library.BackCommand}" IsEnabled="{Binding Library.CanGoBack}" />
-        <Button Content="Refresh" Command="{Binding Library.RefreshCommand}" />
+        <Button Name="Refresh" Content="Refresh" Command="{Binding Library.RefreshCommand}" />
       </StackPanel>
       <TextBlock Text="{Binding Library.Path}" TextTrimming="CharacterEllipsis" Opacity="0.7" />
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding Library.IsBusy}" AutomationProperties.Name="Loading" />

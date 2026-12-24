@@ -138,6 +138,25 @@ public sealed class LibraryViewModelTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_server_that_takes_too_long_is_given_up()
+    {
+        var library = new LibraryViewModel(_ => Task.FromResult<IReadOnlyList<LibraryServer>>(
+            [Server(async (_, ct) =>
+            {
+                await Task.Delay(Timeout.Infinite, ct);
+                return [];
+            })]), _control) { Limit = TimeSpan.FromMilliseconds(100) };
+        await library.RefreshCommand.ExecuteAsync(null);
+        await library.OpenCommand.ExecuteAsync(library.Entries[0]).WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        Assert.Contains("too long", library.Message);
+        Assert.False(library.IsBusy);
+    }
+
+    [Fact]
+    public void An_entry_without_a_title_is_not_blank() =>
+        Assert.Equal("(no title)", new LibraryEntry("", false, Server((_, _) => Answer()), null).Label);
+
+    [Fact]
     public async Task A_failure_without_words_still_says_something()
     {
         var library = Library(Server((_, _) => Task.FromException<IReadOnlyList<DidlObject>>(
