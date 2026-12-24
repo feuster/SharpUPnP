@@ -20,4 +20,11 @@ own license.
 | [LibVLC](https://code.videolan.org/videolan/vlc) 3.0.24, Copyright VideoLAN | LGPL-2.1-or-later; some plugins GPL-2.0-or-later | player (Windows) |
 
 LibVLC and LibVLCSharp are used unmodified and linked dynamically; their libraries can be replaced. Sources are at the
-links above, the license texts at [gnu.org](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html).
+links above; those of LibVLC 3.0.24 are also at <https://download.videolan.org/vlc/3.0.24/>. The LGPL-2.1 and GPL-2.0
+texts are in `media-player/licenses/LibVLC` of the archives with a player.
+
+VideoLAN publishes the bundled LibVLC package (`VideoLAN.LibVLC.Windows`) as LGPL-2.1-or-later and its GPL plugins
+in a package of their own. Four plugins in it nevertheless state in their licence string that they are under the GNU
+General Public License, version 2 or later: `audio_filter/libdolby_surround_decoder`,
+`audio_filter/libheadphone_channel_mixer`, `codec/libx26410b` and `lua/liblua` (each `_plugin.dll` under
+`media-player`). Passing the Windows player on with them is likely subject to the GPL.

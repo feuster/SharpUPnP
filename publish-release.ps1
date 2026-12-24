@@ -58,6 +58,8 @@ foreach ($target in $Rid) {
             -o (Join-Path $folder $app.Key) "-p:BundleMediaInfo=$bundle"
     }
     Copy-Item LICENSE, THIRD-PARTY-NOTICES.md $folder
+    # The player holds LibVLCSharp everywhere, and on Windows LibVLC too.
+    if ($apps.Contains('media-player')) { Copy-Item licenses (Join-Path $folder 'media-player') -Recurse }
 
     if ($target.StartsWith('win')) {
         $archive = Join-Path $release "$name.zip"

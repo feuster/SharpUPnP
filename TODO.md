@@ -46,20 +46,18 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] SSDP minor: a change during `ssdp:update` keeps the announced `BOOTID`; unicast search to a second address of one
       subnet is answered; a flood of spoofed sources no longer resets the reply limit of a busy one; no pause after
       errors of a single datagram; socket errors are logged (the /128 case was fixed before)
-- [ ] Web server, minor: unlimited callback URLs per subscription (phase 4 should try only the first few); a
-      resource stream is not disposed if reading its length throws; a non-ASCII `Server` option gives 500 on every
-      request; a failed bind needs a new instance; transfers and handlers can outlive `DisposeAsync` briefly; an IPv6
-      host with many addresses evades the limit per source
-- [ ] Searches for a lower device or service version than announced are not answered (only `:1` so far)
+- [x] Web server, minor: four callback URLs per subscription at most; a content stream is always disposed; a non-ASCII
+      `Server` option no longer gives 500; a failed bind can be tried again; `DisposeAsync` waits for running handlers
+- [ ] Web server: an IPv6 host with many addresses evades the limit per source; left open on purpose, grouping by /64
+      would count a whole home network as one
+- [x] Searches and actions that name a lower device or service version than announced are answered
 - [x] Phase 6: page `Browse` by `NumberReturned`, not by parsed object count (broken objects are skipped)
 - [x] Phase 7: the renderer fetches only `http`/`https`; media URLs on other hosts stay allowed (internet radio)
-- [ ] Core, minor: duration can lose 1 ms or be dropped with 10+ fraction digits; negative `res` size passes;
-      garbage numbers read as 0; foreign elements can shadow `dc:title`; strict SCPD; `Channel` capitalisation
-- [ ] Hosting, minor: a hanging first callback uses up the 30 s for all of them; teardown has no try/finally; a
-      missing out argument is not logged; an action right after server start can get 501; a failing
-      `GetEventedState` sends an empty initial event; SUBSCRIBE to an unknown service gets 503, not 404; after an
-      error in the change loop the publisher may not be told again; the same link-local address on two interfaces is
-      served once; expiry follows the wall clock; `DeviceIdentity` also throws `UnauthorizedAccessException`
+- [x] Core, minor: duration precision, negative `res` size, unreadable numbers, foreign `title` elements, broken SCPD
+      entries, `channel` spelled either way
+- [x] Hosting, minor: hanging callbacks, teardown, missing out arguments, early actions, failing `GetEventedState`,
+      404 for an unknown service, publisher not told again, expiry by elapsed time, `DeviceIdentity` errors
+- [ ] Hosting: the same link-local address on two interfaces is served once; needs such interfaces to test
 - [ ] Hosting, to check: listener after sleep/resume with an unchanged address; link-local callbacks on real
       interfaces; a control point on a second machine
 
@@ -78,33 +76,35 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] `publish-release.ps1`: self-contained archives for six RIDs, notices and checksums
 - [ ] Run the archives on macOS, Windows ARM64 and a Raspberry Pi
 - [ ] Player for macOS (LibVLC is set up for Windows and Linux only)
-- [ ] Before the Windows player is distributed: add the LGPL text, review the GPL plugins of the bundled LibVLC
+- [x] LGPL and GPL texts are in the archives with a player; bundled LibVLC plugins that name the GPL are listed in
+      THIRD-PARTY-NOTICES.md
+- [ ] Decide before distributing the Windows player: pass it on under the GPL, or leave out the four plugins that name it
+- [x] Archives run here: win-x64 (server, controller, player), linux-x64 in Debian (server as service, controller)
 
 ## Web access
 
 - [x] Web page for the shared files: browse, play or download them in a browser; open to the local network like UPnP
-- [ ] Web page: tried on Android Chrome only, not on iPhone, Safari or Firefox; image previews load the whole picture (no thumbnails);
-      no search
+- [x] Web page: search by title, small previews of photos, choice of the sound track, HD converted to 1080p at most
+- [ ] Web page: tried on Android Chrome and desktop Chrome only, not on iPhone, Safari or Firefox
 - [x] Web page: play what browsers cannot with an installed ffmpeg, converted while playing, two at most
 - [x] Web page: previews from the server, full screen by double click, controls that hide, rotation with the phone
       (checked by the user on Android)
 - [ ] Web page conversion: not tried on a Raspberry Pi, iPhone, Safari (may refuse a stream without ranges) or
-      Firefox; no subtitles or choice of audio track for converted files; HD is not scaled down
+      Firefox; no subtitles
 - [x] Media server: AVI files of an hour or more showed too long a duration (MetadataExtractor counts full hours
       twice; corrected, and the tag cache is read again)
 - [x] Media server: systemd unit tried in Debian (WSL): start, web page, stop, restart after a kill; without
       MediaInfo (`libpsl5` missing there) and without ffmpeg
 - [x] Media server: Windows service checked by the user
-- [ ] Media server: not tried from a release archive; conversion not tried under systemd
+- [x] Media server: linux-x64 release archive run as systemd service, with conversion, thumbnail and clean stop
 
 ## Phase 8 notes
 
 - [x] Renderer control takes duration, volume and media details from the backend's events
 - [ ] Player: media formats without a known binary signature are refused; playlists and HLS streams do not play
-- [ ] Player: the log shows renderer states, warnings and errors, but no SOAP or GENA traffic (the libraries do not
-      log it)
-- [ ] Player: setting the seek slider through accessibility tools does not seek (mouse and keys do)
-- [ ] Player: seeking and the settings window are not checked by hand
+- [x] Player: the log shows SOAP actions and GENA traffic
+- [x] Player: accessibility tools can seek with the position slider
+- [x] Player: seeking (through UI Automation) and the settings window checked
 - [x] Player: UI review fixes (idle seek slider, narrow window, keyboard shortcuts, announced errors, theme error colour)
 - [ ] Player: idle screen that tells how to play something (proposed by the UI review, not decided)
 - [ ] Player: screen reader support on Linux needs Avalonia 12 (the player uses 11.3)
@@ -181,7 +181,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] A folder is shown page by page; the list only grows, so that the chosen entry can stay selected
 - [x] A device that does not answer is listed as such in the window
 - [x] A device that does not answer no longer delays the server list, which fills as devices answer
-- [ ] Growing lists: selection and focus not checked by hand in the window
+- [x] Growing lists: selection and focus stay while a folder of 20 000 entries loads
 - [x] Closing the drawer no longer starts a search
 - [x] Backspace at the server list, or an empty folder, no longer moves the focus at a later Refresh
 - [x] An entry without a title says so
