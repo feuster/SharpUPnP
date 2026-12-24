@@ -177,7 +177,7 @@ return 0;
 ### Your own content
 
 A web interface is optional: give the server your pages, and they are served below `web/` and on `localhost`. They get
-the library's content as JSON from `api/browse?id=&start=`. Everyone who reaches the server can use them.
+the library's content as JSON from `api/browse?id=&start=` and `api/search?q=&start=`. Everyone who reaches the server can use them.
 
 ```csharp
 builder.Services.AddUpnpMediaServer<FolderLibrary>(o => o.WebPages = new Pages());

@@ -47,6 +47,28 @@ public class WebLibraryTests
         Assert.NotNull(await web.GetAsync("api/browse", new Dictionary<string, string>(), Ct));
     }
 
+    [Fact]
+    public async Task Titles_are_searched_in_every_folder()
+    {
+        using var folder = new MediaFolder();
+        folder.Song("music/a.wav", "Night \"Song\" \\ one", "Artist", "Album", 1);
+        folder.Song("other/b.wav", "Daylight", "Artist", "Album", 2);
+        var library = new FolderLibrary(new() { Folders = { folder.Root } });
+        await library.ScanAsync(Ct);
+        var web = new WebLibrary(library, new NoPages());
+
+        async Task<string[]> Find(string text)
+        {
+            var content = await web.GetAsync("api/search", new Dictionary<string, string> { ["q"] = text }, Ct);
+            return [.. JsonDocument.Parse(content!.Body).RootElement.GetProperty("items").EnumerateArray()
+                .Select(i => i.GetProperty("title").GetString()!)];
+        }
+
+        Assert.Equal(["Night \"Song\" \\ one"], await Find("night \"song\" \\"));
+        Assert.Empty(await Find("nothing"));
+        Assert.Empty(await Find("  "));
+    }
+
     [Theory]
     [InlineData("image/JPG", "image/jpeg")]
     [InlineData("image/png", "image/png")]

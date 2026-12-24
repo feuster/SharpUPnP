@@ -188,9 +188,10 @@ with `-p:BundleMediaInfo=false`. A library installed by the distribution is used
 binaries are unsigned.
 
 **Web interface.** With `WebPages` set, the server answers browsers below `web/` and on `localhost`. The library
-serves the data, the application the page: `api/browse` lists a folder as JSON. With a `Converter` there are also
-`api/info` (length, whether to convert), `api/stream` (MP4 in fragments from a start time, made while it is sent) and
-`api/thumb` (a JPEG of a video the browser cannot read). Such a stream is a `WebContent` with `Open` instead of a
+serves the data, the application the page: `api/browse` lists a folder as JSON and `api/search` what has the text
+in its title. With a `Converter` there are also `api/info` (length, whether to convert, sound tracks), `api/stream`
+(MP4 in fragments from a start time and with a chosen sound track, 1080p at most, made while it is sent) and
+`api/thumb` (a small JPEG of a photo, or of a video the browser cannot read). Such a stream is a `WebContent` with `Open` instead of a
 body: not opened for HEAD, 503 when none is free. Seeking is a new stream; a viewer's new one replaces its old one.
 `MediaServerDevice.Dispose` ends what runs. Nothing converted is stored, thumbnails are kept in memory only.
 UPnP devices always get the file as it is.
@@ -497,11 +498,11 @@ Also usable with plain commands for scripts and headless hosts; `watch <renderer
   ([CVE-2020-12695, CallStranger](https://nvd.nist.gov/vuln/detail/CVE-2020-12695)). Cap subscriptions.
 - Validate the `Host` header against own addresses (DNS rebinding); `localhost` only on loopback.
 - Web page (media server, on unless switched off): read-only, open to the local network like UPnP itself. Pages and
-  `api/browse` below `web/`, with a Content-Security-Policy of `'self'`. Also served on 127.0.0.1 and ::1, where only
+  `api/browse` and `api/search` below `web/`, with a Content-Security-Policy of `'self'`. Also served on 127.0.0.1 and ::1, where only
   page, media and artwork are mapped; loopback is never announced.
 - Conversion for the web page runs an installed ffmpeg (`Upnp.Server`): looked for at the configured path, beside the
-  program and in absolute PATH entries, never by bare name. It reads local files of known container formats only
-  (no playlists), gets the path from the library, is started with separate arguments, runs twice at most and dies
+  program and in absolute PATH entries, never by bare name. It reads local files of known container and picture formats
+  only (no playlists), gets the path from the library, is started with separate arguments, runs twice at most and dies
   with its request; a request unread for ten minutes ends.
 - Rate-limit SSDP replies (amplification).
 - Media is served by opaque ID only, inside configured roots, without following links out of them.

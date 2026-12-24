@@ -141,14 +141,21 @@ const visible = new IntersectionObserver(entries => {
 function preview(item) {
   const kind = kindOf(item);
   const image = element('img', { alt: '', loading: 'lazy', className: 'placeholder', src: placeholder(kind) });
-  const show = url => {
+  // One address after the other, the icon when none of them gives a picture.
+  const show = (url, ...others) => {
     image.classList.remove('placeholder');
-    image.onerror = () => { image.onerror = null; image.classList.add('placeholder'); image.src = placeholder(kind); };
+    image.onerror = () => {
+      if (others.length) return show(...others);
+      image.onerror = null;
+      image.classList.add('placeholder');
+      image.src = placeholder(kind);
+    };
     image.src = url;
   };
   if (previews.checked && !item.folder) {
     if (item.art) show(link(item.art));
-    else if (kind === 'image') show(link(item.url));
+    // A small one from the server if it can make one, else the photo itself.
+    else if (kind === 'image') show('api/thumb?id=' + encodeURIComponent(item.id), link(item.url));
     else if (kind === 'video') { Object.assign(image.dataset, { video: link(item.url), id: item.id }); visible.observe(image); }
   }
   const art = element('div', { className: 'art ' + kind }, image);
@@ -243,14 +250,19 @@ document.addEventListener('fullscreenchange', () => {
 
 // A converted stream has no length and cannot be sought in: the page keeps the time and asks for a new
 // stream from wherever the viewer wants to be. It returns the controls for that.
-function converted(media, item, seconds, box, fail) {
-  let from = 0;
+function converted(media, item, about, box, fail) {
+  const seconds = about.seconds;
+  let from = 0, track = 0;
   const playing = element('button', { type: 'button', textContent: 'Pause' });
   const bar = element('input', { type: 'range', min: 0, max: Math.floor(seconds), value: 0, ariaLabel: 'Position' });
   const time = element('span', { className: 'time' });
   const volume = element('input', { type: 'range', className: 'volume', min: 0, max: 1, step: .05,
     value: media.volume, ariaLabel: 'Volume' });
   const controls = element('div', { className: 'controls' }, playing, bar, time, volume);
+  const tracks = about.tracks?.length > 1 ? element('select', { ariaLabel: 'Audio track' },
+    ...about.tracks.map((language, i) => element('option', { value: i,
+      textContent: 'Audio ' + (i + 1) + (language ? ' (' + language + ')' : '') }))) : null;
+  if (tracks) controls.append(tracks);
   if (box) {
     const full = element('button', { type: 'button', className: 'full', textContent: 'Full screen',
       ariaPressed: String(!!document.fullscreenElement) });
@@ -261,7 +273,7 @@ function converted(media, item, seconds, box, fail) {
   const tell = at => { time.textContent = duration(Math.floor(at)) + ' / ' + duration(Math.floor(seconds)); };
   const go = at => {
     from = Math.max(0, Math.min(at, seconds - 1));
-    media.src = 'api/stream?id=' + encodeURIComponent(item.id) + '&viewer=' + viewerId + '&start=' + from.toFixed(1);
+    media.src = 'api/stream?id=' + encodeURIComponent(item.id) + '&viewer=' + viewerId + '&audio=' + track + '&start=' + from.toFixed(1);
     media.play().catch(() => {});
     tell(from);
   };
@@ -270,6 +282,7 @@ function converted(media, item, seconds, box, fail) {
   // Only on release: every new position is a new conversion.
   bar.onchange = () => { dragging = false; go(Number(bar.value)); };
   volume.oninput = () => { media.volume = Number(volume.value); };
+  if (tracks) tracks.onchange = () => { track = Number(tracks.value); go(position()); };
   playing.onclick = () => media.paused ? media.play().catch(() => go(position())) : media.pause();
   media.onplay = () => { playing.textContent = 'Pause'; };
   media.onpause = () => { playing.textContent = 'Play'; };
@@ -326,7 +339,7 @@ async function watch(item) {
     // A converted file without a picture would ask to be converted again.
     video.onloadedmetadata = null;
     video.controls = false;
-    stage.append(converted(video, item, about.seconds, stage, text => failed(stage, item, text)));
+    stage.append(converted(video, item, about, stage, text => failed(stage, item, text)));
   };
   if (about?.convert) return convert();
   video.onerror = () => about ? convert() : failed(stage, item);
@@ -353,7 +366,7 @@ async function listen(item) {
   };
   const convert = () => {
     audio.controls = false;
-    $('dock-close').before(converted(audio, item, about.seconds, null, fail));
+    $('dock-close').before(converted(audio, item, about, null, fail));
   };
   if (about?.convert) return convert();
   audio.onerror = () => about ? convert() : fail();
@@ -385,8 +398,10 @@ async function load() {
   const request = ++wanted;
   more.hidden = true;
   status.textContent = 'Loading…';
+  const searched = folder.startsWith('search=') ? folder.slice(7) : null;
   try {
-    const response = await fetch('api/browse?id=' + encodeURIComponent(folder) + '&start=' + shown);
+    const response = await fetch((searched === null ? 'api/browse?id=' + encodeURIComponent(folder)
+      : 'api/search?q=' + encodeURIComponent(searched)) + '&start=' + shown);
     if (request !== wanted) return;
     if (!response.ok) {
       status.textContent = response.status === 404
@@ -398,7 +413,8 @@ async function load() {
     const page = await response.json();
     if (request !== wanted) return;
     if (shown === 0) {
-      $('path').replaceChildren(...page.path.map((part, i) => element('li', {}, i === page.path.length - 1
+      const trail = searched === null ? page.path : [{ id: '0' }, { title: 'Search results' }];
+      $('path').replaceChildren(...trail.map((part, i) => element('li', {}, i === trail.length - 1
         ? element('h1', { textContent: i === 0 ? 'Media library' : part.title })
         : element('a', { href: '#' + encodeURIComponent(part.id), textContent: i === 0 ? 'Media library' : part.title }))));
       items.replaceChildren();
@@ -406,14 +422,33 @@ async function load() {
     items.append(...page.items.map(card));
     shown += page.items.length;
     more.hidden = page.items.length === 0 || shown >= page.total;
-    status.textContent = page.total === 0 ? 'Nothing here yet. The server may still be reading its folders.' : '';
+    status.textContent = page.total > 0 ? ''
+      : searched === null ? 'Nothing here yet. The server may still be reading its folders.' : 'No title contains this.';
   } catch {
     if (request === wanted) status.textContent = 'The server does not answer. Reload the page to try again.';
   }
 }
 
+// The folder to return to when the search is emptied.
+let before = '#0', typing = 0;
+$('search').oninput = () => {
+  clearTimeout(typing);
+  // Not at every letter.
+  typing = setTimeout(() => {
+    const text = $('search').value.trim();
+    const searching = folder.startsWith('search=');
+    if (!text) { if (searching) location.hash = before; return; }
+    const hash = '#' + encodeURIComponent('search=' + text);
+    // One entry in the history for a search, however long it is typed.
+    if (searching) location.replace(hash);
+    else { before = location.hash || '#0'; location.hash = hash; }
+  }, 300);
+};
+
 function show() {
   folder = decodeURIComponent(location.hash.slice(1)) || '0';
+  const searched = folder.startsWith('search=') ? folder.slice(7) : '';
+  if ($('search').value.trim() !== searched) $('search').value = searched;
   shown = 0;
   visible.disconnect();
   if (framing) framing();

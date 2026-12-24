@@ -12,6 +12,9 @@ namespace Upnp.Server;
 /// <param name="AudioCodec">Null without sound.</param>
 internal sealed record ConversionSource(double Seconds, string? VideoCodec, string? PixelFormat, string? AudioCodec)
 {
+    /// <summary>One entry for each sound track, empty when the file does not say.</summary>
+    public IReadOnlyList<string> Languages { get; init; } = [];
+
     // Browsers play the picture and stay silent, without an error to react to.
     // With a picture, only sound known to work is left alone; sound on its own raises an error when it fails.
     public bool SilentInBrowsers => VideoCodec is null
@@ -108,10 +111,16 @@ public sealed partial class FFmpegConverter
     internal static ConversionSource? Parse(string description)
     {
         string? video = null, pixels = null, audio = null;
+        var languages = new List<string>();
         foreach (Match stream in StreamLine().Matches(description))
         {
             if (stream.Value.Contains("(attached pic)", StringComparison.Ordinal)) continue;
-            if (stream.Groups["kind"].Value == "Audio") audio ??= stream.Groups["codec"].Value;
+            if (stream.Groups["kind"].Value == "Audio")
+            {
+                audio ??= stream.Groups["codec"].Value;
+                var language = stream.Groups["language"].Value;
+                languages.Add(language == "und" ? "" : language);
+            }
             else if (video is null)
             {
                 video = stream.Groups["codec"].Value;
@@ -122,7 +131,7 @@ public sealed partial class FFmpegConverter
         var seconds = DurationLine().Match(description) is { Success: true } d
             && TimeSpan.TryParse(d.Groups[1].Value, CultureInfo.InvariantCulture, out var length)
             ? length.TotalSeconds : 0;
-        return new(seconds, video, pixels, audio);
+        return new(seconds, video, pixels, audio) { Languages = languages };
     }
 
     /// <summary>A small JPEG of a video, a tenth into it; null when ffmpeg finds no picture.</summary>
@@ -146,17 +155,41 @@ public sealed partial class FFmpegConverter
         }
     }
 
-    /// <summary>Starts a conversion from <paramref name="start"/> seconds on: MP4 in fragments on the output.</summary>
-    internal Process Convert(string file, ConversionSource source, double start)
+    /// <summary>A small JPEG of a picture, turned as the camera held it; null when ffmpeg cannot read it.</summary>
+    internal async Task<byte[]?> PhotoThumbnailAsync(string file, string mimeType, CancellationToken ct)
     {
-        var process = Start(Path, Arguments(file, source, start));
+        // Named, not guessed: by its extension ffmpeg would take a "%" in a name for a sequence of files.
+        var format = mimeType switch
+        {
+            "image/jpeg" => "jpeg_pipe", "image/png" => "png_pipe", "image/gif" => "gif", "image/bmp" => "bmp_pipe",
+            "image/webp" => "webp_pipe", "image/tiff" => "tiff_pipe", _ => null,
+        };
+        if (format is null) return null;
+        await _thumbnails.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var (exit, picture, _) = await Run(Path, ["-v", "error", "-nostdin", "-f", format,
+                "-protocol_whitelist", "file", "-i", file, "-frames:v", "1", "-vf", "scale='min(400,iw)':-2",
+                "-f", "mjpeg", "pipe:1"], ct).ConfigureAwait(false);
+            return exit == 0 && picture.Length > 0 ? picture : null;
+        }
+        finally
+        {
+            _thumbnails.Release();
+        }
+    }
+
+    /// <summary>Starts a conversion from <paramref name="start"/> seconds on: MP4 in fragments on the output.</summary>
+    internal Process Convert(string file, ConversionSource source, double start, int track = 0)
+    {
+        var process = Start(Path, Arguments(file, source, start, track));
         // Read away, or ffmpeg stops when the pipe is full.
         process.ErrorDataReceived += static (_, _) => { };
         process.BeginErrorReadLine();
         return process;
     }
 
-    internal static List<string> Arguments(string file, ConversionSource source, double start)
+    internal static List<string> Arguments(string file, ConversionSource source, double start, int track = 0)
     {
         // Such a picture is taken as it is, which costs next to nothing.
         var copy = source is { VideoCodec: "h264", PixelFormat: "yuv420p" };
@@ -175,12 +208,16 @@ public sealed partial class FFmpegConverter
             arguments.AddRange(copy
                 ? ["-c:v", "copy"]
                 : ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
-                   "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-g", "50"]);
+                   "-vf", Scale, "-g", "50"]);
         }
-        arguments.AddRange(["-map", "0:a:0?", "-c:a", "aac", "-ac", "2", "-b:a", "160k",
+        arguments.AddRange(["-map", $"0:a:{track.ToString(CultureInfo.InvariantCulture)}?", "-c:a", "aac", "-ac", "2", "-b:a", "160k",
             "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1"]);
         return arguments;
     }
+
+    // Full HD at most, upright or lying: more costs time a viewer waits for. Even sides, as H.264 wants them.
+    private const string Scale = "scale=w='min(iw,if(gt(iw,ih),1920,1080))':h='min(ih,if(gt(iw,ih),1080,1920))'"
+        + ":force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2";
 
     private static string[] Input(string file) =>
         ["-protocol_whitelist", "file", "-format_whitelist", Formats, "-i", file];
@@ -234,7 +271,7 @@ public sealed partial class FFmpegConverter
         }
     }
 
-    [GeneratedRegex(@"^\s*Stream #0:\d+.*?: (?<kind>Video|Audio): (?<codec>[a-z0-9_]+).*$", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^\s*Stream #0:\d+(\[0x[0-9a-f]+\])?(\((?<language>[a-z]{2,3})\))?.*?: (?<kind>Video|Audio): (?<codec>[a-z0-9_]+).*$", RegexOptions.Multiline)]
     private static partial Regex StreamLine();
 
     [GeneratedRegex(@"\b(yuvj?4\d\dp(\d\d(le|be))?|nv12|p010le)\b")]

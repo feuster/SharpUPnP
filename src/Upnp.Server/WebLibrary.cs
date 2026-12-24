@@ -7,24 +7,27 @@ using Upnp.WebServer;
 
 namespace Upnp.Server;
 
-/// <summary>A library for a browser: "api/browse?id=&amp;start=" lists a folder as JSON; the pages that show it
-/// come from the application.</summary>
+/// <summary>A library for a browser: "api/browse?id=&amp;start=" lists a folder as JSON and
+/// "api/search?q=&amp;start=" what has the text in its title; the pages that show them come from the
+/// application.</summary>
 internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pages,
     FFmpegConverter? converter = null) : IWebContentProvider
 {
     private const int PageSize = 100;
+    private const int MaxSearch = 200;
     // Parents are followed for the breadcrumbs; a library of others might go in circles.
     private const int MaxDepth = 64;
 
     public async ValueTask<WebContent?> GetAsync(string path, IReadOnlyDictionary<string, string> query,
         CancellationToken ct)
     {
-        if (path is "api/info" or "api/stream" or "api/thumb") return await ConvertAsync(path, query, ct).ConfigureAwait(false);
+        if (path is "api/info" or "api/stream" or "api/thumb")
+            return await ConvertAsync(path, query, ct).ConfigureAwait(false);
+        if (path == "api/search") return await SearchAsync(query, ct).ConfigureAwait(false);
         if (path != "api/browse") return await pages.GetAsync(path, query, ct).ConfigureAwait(false);
 
         var id = query.GetValueOrDefault("id") is { Length: > 0 } asked ? asked : "0";
-        _ = int.TryParse(query.GetValueOrDefault("start"), NumberStyles.None, CultureInfo.InvariantCulture,
-            out var start);
+        var start = Start(query);
         if (await library.GetAsync(id, ct).ConfigureAwait(false) is not DidlContainer folder) return null;
 
         var trail = new List<DidlObject> { folder };
@@ -33,6 +36,32 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
             trail.Add(parent);
         var page = await library.GetChildrenAsync(id, start, PageSize, [], ct).ConfigureAwait(false);
 
+        return Listing(trail, page);
+    }
+
+    private static int Start(IReadOnlyDictionary<string, string> query)
+    {
+        _ = int.TryParse(query.GetValueOrDefault("start"), NumberStyles.None, CultureInfo.InvariantCulture,
+            out var start);
+        return start;
+    }
+
+    private async ValueTask<WebContent?> SearchAsync(IReadOnlyDictionary<string, string> query, CancellationToken ct)
+    {
+        var text = query.GetValueOrDefault("q")?.Trim() ?? "";
+        if (text.Length > MaxSearch) text = text[..MaxSearch];
+        var page = new BrowseResult([], 0);
+        if (text.Length > 0)
+        {
+            var quoted = text.Replace("\\", "\\\\").Replace("\"", "\\\"");
+            page = await library.SearchAsync("0", SearchCriteria.Parse($"dc:title contains \"{quoted}\""),
+                Start(query), PageSize, [], ct).ConfigureAwait(false);
+        }
+        return Listing([], page);
+    }
+
+    private static WebContent Listing(IReadOnlyList<DidlObject> trail, BrowseResult page)
+    {
         var buffer = new ArrayBufferWriter<byte>();
         using (var json = new Utf8JsonWriter(buffer))
         {
@@ -87,7 +116,10 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
 
         using var until = CancellationTokenSource.CreateLinkedTokenSource(ct, _conversions.Ending);
         var version = $"{file}|{File.GetLastWriteTimeUtc(file).Ticks}";
-        if (!_sources.TryGetValue(version, out var source))
+        // A photo needs no description first.
+        var photo = path == "api/thumb" && resource.ProtocolInfo.ContentFormat.StartsWith("image/", StringComparison.Ordinal);
+        ConversionSource? source = null;
+        if (!photo && !_sources.TryGetValue(version, out source))
         {
             source = await converter.ProbeAsync(file, until.Token).ConfigureAwait(false);
             if (source is null) return null;
@@ -95,14 +127,24 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
             _sources[version] = source;
         }
 
+        if (photo)
+        {
+            if (!_thumbnails.TryGetValue(version, out var small))
+            {
+                small = await converter.PhotoThumbnailAsync(file, resource.ProtocolInfo.ContentFormat, until.Token)
+                    .ConfigureAwait(false) ?? [];
+                Remember(version, small);
+            }
+            return small.Length == 0 ? null : new(small, "image/jpeg");
+        }
+
         if (path == "api/thumb")
         {
             if (!_thumbnails.TryGetValue(version, out var picture))
             {
                 // Nothing found is remembered, too: trying again would cost as much.
-                picture = await converter.ThumbnailAsync(file, source, until.Token).ConfigureAwait(false) ?? [];
-                if (_thumbnails.Count >= 500) _thumbnails.Clear();
-                _thumbnails[version] = picture;
+                picture = await converter.ThumbnailAsync(file, source!, until.Token).ConfigureAwait(false) ?? [];
+                Remember(version, picture);
             }
             return picture.Length == 0 ? null : new(picture, "image/jpeg");
         }
@@ -114,9 +156,12 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
             using (var json = new Utf8JsonWriter(buffer))
             {
                 json.WriteStartObject();
-                json.WriteNumber("seconds", source.Seconds);
+                json.WriteNumber("seconds", source!.Seconds);
                 json.WriteBoolean("convert", source.SilentInBrowsers);
                 json.WriteBoolean("busy", _conversions.Busy(viewer));
+                json.WriteStartArray("tracks");
+                foreach (var language in source!.Languages) json.WriteStringValue(language);
+                json.WriteEndArray();
                 json.WriteEndObject();
             }
             return new(buffer.WrittenMemory, "application/json; charset=utf-8");
@@ -124,11 +169,20 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
 
         var start = double.TryParse(query.GetValueOrDefault("start"), NumberStyles.AllowDecimalPoint,
             CultureInfo.InvariantCulture, out var asked) && double.IsFinite(asked)
-            ? Math.Clamp(asked, 0, Math.Max(0, source.Seconds - 1)) : 0;
+            ? Math.Clamp(asked, 0, Math.Max(0, source!.Seconds - 1)) : 0;
+        _ = int.TryParse(query.GetValueOrDefault("audio"), NumberStyles.None, CultureInfo.InvariantCulture,
+            out var track);
+        track = Math.Clamp(track, 0, Math.Max(0, source!.Languages.Count - 1));
         return new(default, source.VideoCodec is null ? "audio/mp4" : "video/mp4")
         {
-            Open = _ => ValueTask.FromResult(_conversions.Start(viewer, () => converter.Convert(file, source, start))),
+            Open = _ => ValueTask.FromResult(_conversions.Start(viewer, () => converter.Convert(file, source, start, track))),
         };
+    }
+
+    private void Remember(string version, byte[] picture)
+    {
+        if (_thumbnails.Count >= 500) _thumbnails.Clear();
+        _thumbnails[version] = picture;
     }
 
     private static void Write(Utf8JsonWriter json, DidlObject entry)

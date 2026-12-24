@@ -63,10 +63,10 @@ network; with `WebPort` set, use that port. The server logs the addresses at sta
 are refused, so that web pages of others cannot reach the server through your browser. If another program holds the
 port, the server logs a warning and tries again every few seconds; it is not on the network until the port is free.
 
-The page lists the folders, plays or shows what the browser can, and downloads every file. Previews can be switched off
-on the page: a picture's preview is the picture itself, so large photo folders load slowly with them. Video previews
-are taken by the browser, or by ffmpeg (below) where it cannot read the file; without either, and for music without a
-cover, an icon for the type is shown. A double click on a preview opens the file in full screen, another one leaves it. There a click shows the controls of
+The page lists the folders, searches the titles, plays or shows what the browser can, and downloads every file.
+Previews can be switched off on the page. With ffmpeg (below) a picture's preview is a small copy; without it, it is the
+picture itself, so large photo folders load slowly. Video previews are taken by the browser, or by ffmpeg where it
+cannot read the file; without either, and for music without a cover, an icon for the type is shown. A double click on a preview opens the file in full screen, another one leaves it. There a click shows the controls of
 a converted video; they go two seconds after the last action. The page turns with the phone as long as the phone's
 rotation is on; in full screen Android may turn it even when rotation is locked, iPhone and iPad do not. Formats such
 as AVI, MPEG-2, HEVC or WMV cannot be played in most browsers, and AC3 or DTS sound stays silent: the server converts
@@ -77,7 +77,8 @@ Everyone in the network who reaches the server can use the page, as with UPnP it
 ## Conversion with ffmpeg
 
 With [ffmpeg](https://ffmpeg.org/download.html) installed, the web page plays files the browser cannot: they are
-converted to H.264 and AAC while they play, and nothing is stored. A picture that is H.264 already is only copied.
+converted to H.264 and AAC while they play, and nothing is stored. A picture that is H.264 already is only copied, a
+larger one than 1080p is scaled down, and a file with several sound tracks lets you choose one.
 ffmpeg is not part of SharpUPnP; it needs libx264, which the usual builds have (Debian, Raspberry Pi OS:
 `sudo apt install ffmpeg`).
 

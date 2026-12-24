@@ -67,7 +67,9 @@ public sealed class ConverterTests : IDisposable
               Stream #0:2: Video: png, rgba(pc), 100x100 (attached pic)
             """);
 
-        Assert.Equal(new ConversionSource(3723.5, "h264", "yuv420p", "ac3"), source);
+        Assert.Equal((3723.5, "h264", "yuv420p", "ac3"),
+            (source!.Seconds, source.VideoCodec, source.PixelFormat, source.AudioCodec));
+        Assert.Equal([""], source.Languages);
         Assert.True(source!.SilentInBrowsers);
         Assert.Null(FFmpegConverter.Parse("x: Invalid data found when processing input"));
     }
@@ -95,6 +97,69 @@ public sealed class ConverterTests : IDisposable
         Assert.DoesNotContain("-ss", encoded);
         Assert.DoesNotContain("0:V:0", sound);
         Assert.Contains("-protocol_whitelist", sound);
+    }
+
+    [Fact]
+    public void Every_sound_track_is_listed_and_the_chosen_one_is_converted()
+    {
+        var source = FFmpegConverter.Parse("""
+              Duration: 00:00:10.00, start: 0.000000
+              Stream #0:0: Video: h264, yuv420p, 640x480
+              Stream #0:1(ger): Audio: ac3, 48000 Hz
+              Stream #0:2[0x1100](eng): Audio: dts, 48000 Hz
+            """)!;
+
+        Assert.Equal(["ger", "eng"], source.Languages);
+        Assert.Contains("0:a:1?", FFmpegConverter.Arguments("f", source, 0, 1));
+    }
+
+    [Fact]
+    public async Task A_picture_larger_than_full_hd_is_scaled_down_when_encoded()
+    {
+        var converter = FFmpegConverter.TryFind(null, out _);
+        Assert.SkipWhen(converter is null, "No ffmpeg with libx264.");
+        foreach (var (made, expected) in new[] { ("2560x1440", "1920x1080"), ("1440x2560", "1080x1920"), ("322x242", "322x242") })
+        {
+            var file = await Make(converter!, $"{made}.avi", "-f", "lavfi", "-i", $"testsrc2=size={made}:duration=0.2",
+                "-c:v", "mpeg4");
+            var source = await converter!.ProbeAsync(file, Ct);
+            using var process = converter.Convert(file, source!, 0);
+            var converted = Path.Combine(_folder.Root, $"{made}.mp4");
+            await using (var target = System.IO.File.Create(converted))
+                await process.StandardOutput.BaseStream.CopyToAsync(target, Ct);
+
+            using var read = Process.Start(new ProcessStartInfo(converter.Path, ["-hide_banner", "-i", converted])
+                { RedirectStandardError = true })!;
+            Assert.Contains($" {expected}", await read.StandardError.ReadToEndAsync(Ct));
+        }
+    }
+
+    [Theory]
+    [InlineData("p.jpg", "image/jpeg")]
+    [InlineData("p.png", "image/png")]
+    [InlineData("p%03d.jpg", "image/jpeg")]
+    public async Task A_photo_has_a_small_picture_when_ffmpeg_is_installed(string name, string mime)
+    {
+        var converter = FFmpegConverter.TryFind(null, out _);
+        Assert.SkipWhen(converter is null, "No ffmpeg with libx264.");
+        var made = await Make(converter!, mime == "image/png" ? "made.png" : "made.jpg", "-f", "lavfi", "-i",
+            "testsrc2=size=1600x1200", "-frames:v", "1");
+        var file = Path.Combine(_folder.Root, name);
+        System.IO.File.Move(made, file);
+
+        var picture = await converter!.PhotoThumbnailAsync(file, mime, Ct);
+
+        Assert.Equal([0xFF, 0xD8], picture![..2]);
+        Assert.True(picture.Length < new FileInfo(file).Length);
+    }
+
+    private async Task<string> Make(FFmpegConverter converter, string name, params string[] arguments)
+    {
+        Directory.CreateDirectory(_folder.Root);
+        var file = Path.Combine(_folder.Root, name);
+        using var make = Process.Start(new ProcessStartInfo(converter.Path, ["-v", "error", "-y", .. arguments, file]))!;
+        await make.WaitForExitAsync(Ct);
+        return file;
     }
 
     [Fact]
