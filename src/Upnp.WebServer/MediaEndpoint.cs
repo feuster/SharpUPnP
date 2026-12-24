@@ -34,6 +34,8 @@ internal static class MediaEndpoint
         // A paused player stops reading for as long as it likes; Kestrel would cut a slow reader off.
         if (context.Features.Get<IHttpMinResponseDataRateFeature>() is { } rate) rate.MinDataRate = null;
 
+        // A browser must not take a file for something else than its type says.
+        context.Response.Headers.XContentTypeOptions = "nosniff";
         context.Response.Headers["transferMode.dlna.org"] = DlnaHeaders.TransferMode(resource.MimeType);
         if (context.Request.Headers["getcontentFeatures.dlna.org"] == "1")
             context.Response.Headers["contentFeatures.dlna.org"] = DlnaHeaders.ContentFeatures(resource.MimeType);

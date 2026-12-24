@@ -220,7 +220,7 @@ public class ServerTests
     [InlineData("[fe80::1]", "fe80::1%7", true)]
     [InlineData("192.168.1.2:80", "192.168.1.2", true)]
     [InlineData("192.168.1.3:80", "192.168.1.2", false)]
-    [InlineData("localhost:80", "127.0.0.1", false)]
+    [InlineData("localhost:80", "127.0.0.1", true)]
     [InlineData("", "127.0.0.1", false)]
     public void Host_header_must_name_the_local_address(string host, string local, bool own) =>
         Assert.Equal(own, RequestGuard.IsOwnHost(host, IPAddress.Parse(local), 80));

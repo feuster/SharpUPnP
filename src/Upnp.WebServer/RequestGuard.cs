@@ -40,6 +40,10 @@ internal static class RequestGuard
         // Clients do not send a zone (RFC 6874), and Kestrel refuses a Host header that has one.
         var name = (colon >= 0 ? host[..colon] : host).Trim('[', ']');
 
+        // Browsers resolve this name themselves, so no foreign name can stand behind it.
+        if (name.Equals("localhost", StringComparison.OrdinalIgnoreCase))
+            return requested == port && IPAddress.IsLoopback(local);
+
         return requested == port && IPAddress.TryParse(name, out var address)
             && address.GetAddressBytes().AsSpan().SequenceEqual(local.GetAddressBytes());
     }

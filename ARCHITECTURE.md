@@ -487,7 +487,10 @@ Also usable with plain commands for scripts and headless hosts; `watch <renderer
 - Bind only to private and link-local addresses; reject requests whose source is outside the local subnets.
 - GENA `CALLBACK` must be HTTP and resolve to the subscriber's own address
   ([CVE-2020-12695, CallStranger](https://nvd.nist.gov/vuln/detail/CVE-2020-12695)). Cap subscriptions.
-- Validate the `Host` header against own addresses (DNS rebinding).
+- Validate the `Host` header against own addresses (DNS rebinding); `localhost` only on loopback.
+- Web page (media server, on unless switched off): read-only, open to the local network like UPnP itself. Pages and
+  `api/browse` below `web/`, with a Content-Security-Policy of `'self'`. Also served on 127.0.0.1 and ::1, where only
+  page, media and artwork are mapped; loopback is never announced.
 - Rate-limit SSDP replies (amplification).
 - Media is served by opaque ID only, inside configured roots, without following links out of them.
 - The renderer fetches only `http`/`https` URIs; `file:` and other schemes are rejected.

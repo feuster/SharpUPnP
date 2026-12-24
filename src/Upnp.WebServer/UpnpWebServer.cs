@@ -242,6 +242,12 @@ public sealed class UpnpWebServer : IUpnpWebServer
             if (path.Length > key.Length && path[key.Length] == '/' && path.StartsWith(key, StringComparison.Ordinal))
                 return RouteAsync(context, routes, path[(key.Length + 1)..], local);
         }
+        // What a person types: the address alone.
+        if (path == "/" && _routes.FirstOrDefault(r => r.Value.Web is not null) is { Value: not null } page)
+        {
+            context.Response.Redirect(page.Key + "/web/");
+            return Task.CompletedTask;
+        }
         context.Response.StatusCode = StatusCodes.Status404NotFound;
         return Task.CompletedTask;
     }
@@ -264,9 +270,40 @@ public sealed class UpnpWebServer : IUpnpWebServer
             return MediaEndpoint.HandleAsync(context, media, rest["media/".Length..]);
         if (rest.StartsWith("art/", StringComparison.Ordinal) && routes.Art is { } art)
             return MediaEndpoint.HandleAsync(context, art, rest["art/".Length..]);
+        if (routes.Web is { } web)
+        {
+            if (rest.StartsWith("web/", StringComparison.Ordinal)) return PageAsync(context, web, rest["web/".Length..]);
+            // Relative links need the slash.
+            if (rest == "web")
+            {
+                context.Response.Redirect(context.Request.Path + "/");
+                return Task.CompletedTask;
+            }
+        }
 
         context.Response.StatusCode = StatusCodes.Status404NotFound;
         return Task.CompletedTask;
+    }
+
+    private static async Task PageAsync(HttpContext context, IWebContentProvider web, string path)
+    {
+        if (!RequestGuard.Allow(context, HttpMethods.Get, HttpMethods.Head)) return;
+        var response = context.Response;
+        var query = context.Request.Query.ToDictionary(q => q.Key, q => q.Value.ToString(), StringComparer.Ordinal);
+        if (await web.GetAsync(path, query, context.RequestAborted).ConfigureAwait(false) is not { } content)
+        {
+            response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+        // Titles and tags come from files: nothing may run that this server did not send as a script file.
+        response.Headers.ContentSecurityPolicy =
+            "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+        response.Headers.XContentTypeOptions = "nosniff";
+        response.Headers.CacheControl = "no-cache";
+        response.ContentType = content.ContentType;
+        response.ContentLength = content.Body.Length;
+        if (!HttpMethods.IsHead(context.Request.Method))
+            await response.Body.WriteAsync(content.Body, context.RequestAborted).ConfigureAwait(false);
     }
 
     private static Task DescribeAsync(HttpContext context, IDescriptionProvider descriptions, string path,

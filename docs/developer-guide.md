@@ -176,6 +176,21 @@ return 0;
 
 ### Your own content
 
+A web interface is optional: give the server your pages, and they are served below `web/` and on `localhost`. They get
+the library's content as JSON from `api/browse?id=&start=`. Everyone who reaches the server can use them.
+
+```csharp
+builder.Services.AddUpnpMediaServer<FolderLibrary>(o => o.WebPages = new Pages());
+
+internal sealed class Pages : IWebContentProvider
+{
+    public ValueTask<WebContent?> GetAsync(string path, IReadOnlyDictionary<string, string> query,
+        CancellationToken ct) => ValueTask.FromResult(path == ""
+            ? new WebContent("<!doctype html><title>Library</title>"u8.ToArray(), "text/html; charset=utf-8")
+            : null);
+}
+```
+
 Implement `IContentLibrary` to publish something other than folders. Object `"0"` is the root and its parent is
 `"-1"`. A resource URI such as `media/{id}` is resolved against the server's address and answered by
 `OpenMediaAsync`.

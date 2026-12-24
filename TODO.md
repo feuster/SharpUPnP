@@ -82,8 +82,10 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 
 ## Web access
 
-- [ ] Web page for the shared files: browse, play or download them in a browser, without a UPnP control point;
-      the function goes into a library, the server app uses it. To settle first: access rules (LAN only, no authentication yet)
+- [x] Web page for the shared files: browse, play or download them in a browser; open to the local network like UPnP
+- [ ] Web page: not tried on phones, Safari or Firefox; image previews load the whole picture (no thumbnails);
+      no search
+- [ ] Web page: not tried as Windows service, systemd unit or from a release archive
 
 ## Phase 8 notes
 

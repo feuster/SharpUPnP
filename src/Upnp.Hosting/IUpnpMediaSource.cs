@@ -11,4 +11,7 @@ public interface IUpnpMediaSource : IUpnpDevice
 
     /// <summary>Artwork.</summary>
     IMediaResourceProvider? Art { get; }
+
+    /// <summary>Pages for browsers, below "web/"; also served on this machine's own "localhost".</summary>
+    IWebContentProvider? Web => null;
 }

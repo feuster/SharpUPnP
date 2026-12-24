@@ -9,7 +9,7 @@ The project is before release 1.0: the libraries and apps work, hardening is sti
 
 | App | What it does |
 |---|---|
-| [Media server](apps/Upnp.App.MediaServer/README.md) | Publishes folders of audio, video and images. Runs as a Windows service or systemd unit. |
+| [Media server](apps/Upnp.App.MediaServer/README.md) | Publishes folders of audio, video and images, also as a web page. Runs as a Windows service or systemd unit. |
 | [Media player](apps/Upnp.App.MediaPlayer/README.md) | A renderer with a window, which can also browse media servers by itself. |
 | [Controller](apps/Upnp.App.Controller/README.md) | Command line control point: find devices, browse, play. |
 
@@ -89,4 +89,10 @@ The version of all libraries, packages and apps is in [VERSION](VERSION).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) Copyright © 2026 Alexander Feuster.
+
+## Note on the use of AI (voluntary)
+
+Parts of this project (source code, tests and documentation) were created with the assistance of AI language models:
+
+- Claude Sonnet 5.6 (Anthropic), used through Claude Code

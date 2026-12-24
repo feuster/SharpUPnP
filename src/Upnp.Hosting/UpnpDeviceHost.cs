@@ -16,6 +16,9 @@ public sealed class UpnpDeviceHostOptions
     /// time.</summary>
     public int Port { get; set; }
 
+    /// <summary>A port of its own for the device's web pages; null to serve them on <see cref="Port"/>.</summary>
+    public int? WebPort { get; set; }
+
     /// <summary>TTL of SSDP multicast datagrams.</summary>
     public int Ttl { get; set; } = 2;
 
@@ -33,6 +36,9 @@ public interface IHostedUpnpDevice : IAsyncDisposable
 {
     /// <summary>The description's address on every interface served now.</summary>
     IReadOnlyList<Uri> Locations { get; }
+
+    /// <summary>Where a browser finds the device's pages; empty when it has none.</summary>
+    IReadOnlyList<Uri> WebPages => [];
 
     /// <summary>The addresses of those who are subscribed to events.</summary>
     IReadOnlyList<System.Net.IPAddress> Subscribers { get; }

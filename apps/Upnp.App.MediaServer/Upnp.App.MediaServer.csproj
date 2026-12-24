@@ -21,4 +21,8 @@
 
   <Import Project="MediaInfo.targets" />
 
+  <ItemGroup>
+    <EmbeddedResource Include="web\*" LogicalName="web/%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

@@ -2,6 +2,8 @@ using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Upnp.WebServer;
 using Upnp.Core;
 using Upnp.Hosting;
 
@@ -15,6 +17,9 @@ public sealed class UpnpMediaServerOptions
 
     /// <summary>Where the device ID is kept; by default the user's application data.</summary>
     public string? StateDirectory { get; set; }
+
+    /// <summary>The pages of a web interface; null for none. Everyone who reaches the server can use it.</summary>
+    public IWebContentProvider? WebPages { get; set; }
 }
 
 /// <summary>Registration for dependency injection.</summary>
@@ -33,18 +38,21 @@ public static class ServiceCollectionExtensions
         services.AddUpnpDeviceHost();
         services.TryAddSingleton<TLibrary>();
         services.AddSingleton<IHostedService>(provider => new MediaServerService(
-            provider.GetRequiredService<IUpnpDeviceHost>(), provider.GetRequiredService<TLibrary>(), options));
+            provider.GetRequiredService<IUpnpDeviceHost>(), provider.GetRequiredService<TLibrary>(), options,
+            provider.GetService<ILogger<TLibrary>>()));
         return services;
     }
 
     private sealed class MediaServerService(IUpnpDeviceHost host, IContentLibrary library,
-        UpnpMediaServerOptions options) : BackgroundService
+        UpnpMediaServerOptions options, ILogger? logger) : BackgroundService
     {
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             var udn = DeviceIdentity.LoadOrCreate("mediaserver", options.StateDirectory);
-            var device = new MediaServerDevice(library, udn, options.FriendlyName);
+            var device = new MediaServerDevice(library, udn, options.FriendlyName, options.WebPages);
             await using var running = await host.StartAsync(device, stoppingToken).ConfigureAwait(false);
+            foreach (var page in running.WebPages)
+                logger?.LogInformation("Web page: {Url}", new Uri(page, "/"));
             // The first scan may take long; the server answers meanwhile.
             if (library is IRefreshingLibrary refreshing)
                 await refreshing.RunAsync(stoppingToken).ConfigureAwait(false);

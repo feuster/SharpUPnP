@@ -12,6 +12,9 @@ Upnp.App.Controller volume <renderer> [0-100]
 Upnp.App.Controller watch <renderer>        print its events
 ```
 
+These are all arguments. Anything else prints the usage and ends with exit code 2; an error ends with 1.
+`[id]` is the folder to list, the root by default; `volume` without a number only shows it.
+
 A search for devices takes a few seconds. `<server>` and `<renderer>` are the description URLs that `discover` prints.
 
 The renderer fetches the media from the server itself; the controller only tells it what to play. On Windows the

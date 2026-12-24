@@ -6,6 +6,9 @@ A UPnP media renderer with a window: controllers send it music, video and pictur
 dotnet run --project apps/Upnp.App.MediaPlayer
 ```
 
+The player has no arguments of its own. The .NET host settings work, for example
+`--Logging:LogLevel:Default=Debug` for more in the log.
+
 On Linux, install VLC's libraries first (Ubuntu: `libvlc5`, `vlc-plugin-base`, `vlc-plugin-video-output`). The video
 needs X11 or XWayland. macOS is not supported yet.
 

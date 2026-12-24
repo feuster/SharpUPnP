@@ -10,10 +10,11 @@ namespace Upnp.WebServer;
 /// <param name="Notifications">Serves callback/.</param>
 /// <param name="Media">Serves media/.</param>
 /// <param name="Art">Serves art/.</param>
+/// <param name="Web">Serves web/; "/" then leads there.</param>
 public sealed record UpnpRoutes(string BasePath, IDescriptionProvider? Descriptions = null,
     ISoapActionHandler? Actions = null, IEventSubscriptionHandler? Subscriptions = null,
     IEventNotificationSink? Notifications = null, IMediaResourceProvider? Media = null,
-    IMediaResourceProvider? Art = null);
+    IMediaResourceProvider? Art = null, IWebContentProvider? Web = null);
 
 /// <summary>Supplies device and service descriptions.</summary>
 public interface IDescriptionProvider

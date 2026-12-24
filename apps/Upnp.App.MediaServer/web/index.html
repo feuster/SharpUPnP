@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Media library</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <nav aria-label="Folder"><ol id="path"></ol></nav>
+    <label class="switch"><input type="checkbox" id="previews" checked> Previews</label>
+  </header>
+  <main>
+    <p id="status" role="status"></p>
+    <ul id="items"></ul>
+    <button id="more" type="button" hidden>Show more</button>
+  </main>
+
+  <dialog id="viewer" aria-labelledby="viewer-title">
+    <div class="bar">
+      <h2 id="viewer-title"></h2>
+      <a id="viewer-download" class="action">Download</a>
+      <button id="viewer-close" type="button">Close</button>
+    </div>
+    <div id="stage"></div>
+  </dialog>
+
+  <aside id="dock" aria-label="Music player" hidden>
+    <p id="dock-title"></p>
+    <audio id="audio" controls></audio>
+    <button id="dock-close" type="button">Close</button>
+  </aside>
+</body>
+</html>

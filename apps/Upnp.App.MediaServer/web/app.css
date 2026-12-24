@@ -1,0 +1,77 @@
+:root {
+  color-scheme: light dark;
+  --ground: #eef1f4; --surface: #fff; --ink: #14202b; --muted: #52616f; --line: #d5dce3; --accent: #1f5f99;
+  --audio: #5b3fa8; --video: #0d6470; --image: #9a4a14; --folder: #3d5a80; --file: #52616f;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ground: #10161d; --surface: #1a232d; --ink: #e6edf3; --muted: #9fb0bf; --line: #2c3946; --accent: #7db8ee; }
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body {
+  background: var(--ground); color: var(--ink); min-height: 100vh; padding-bottom: 7rem;
+  font: 1rem/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+header {
+  position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center;
+  justify-content: space-between; padding: .8rem clamp(1rem, 4vw, 2.5rem); background: var(--ground);
+  border-bottom: 1px solid var(--line);
+}
+#path { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .6rem; list-style: none; padding: 0; }
+#path li + li::before { content: "/"; color: var(--muted); margin-right: .6rem; }
+#path li { display: flex; align-items: baseline; }
+h1, h2 { font-family: Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif; font-weight: 600; }
+h1 { font-size: 1.7rem; line-height: 1.2; }
+h2 { font-size: 1.15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: auto; }
+.switch { display: flex; gap: .4rem; align-items: center; cursor: pointer; }
+
+main { padding: 1.5rem clamp(1rem, 4vw, 2.5rem); }
+#status { color: var(--muted); }
+#status:not(:empty) { margin-bottom: 1rem; }
+#items {
+  list-style: none; padding: 0; display: grid; gap: 1.5rem 1.1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr));
+}
+#items li { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.art { aspect-ratio: 4 / 3; overflow: hidden; border-radius: .7rem; margin-bottom: .35rem; background: var(--file); }
+.art.audio { background: var(--audio); aspect-ratio: 1; border-radius: .2rem; }
+.art.video { background: var(--video); }
+.art.image { background: var(--image); }
+/* A folder has the tab of one. */
+.art.folder { background: var(--folder); border-radius: 0 .7rem .7rem .7rem; clip-path: polygon(0 0, 38% 0, 46% 12%, 100% 12%, 100% 100%, 0 100%); }
+.art img, .art canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+.art img.placeholder { object-fit: contain; padding: 18%; }
+.title { font-weight: 600; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.info { color: var(--muted); font-size: .85rem; }
+.folder { color: inherit; text-decoration: none; display: block; border-radius: .7rem; }
+.folder:hover .title { text-decoration: underline; }
+.actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: auto; padding-top: .35rem; }
+
+button, .action {
+  font: inherit; font-size: .9rem; line-height: 1.2; padding: .5rem .85rem; border-radius: 2rem; cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none;
+}
+.action.primary { background: var(--accent); border-color: var(--accent); color: var(--ground); }
+button:hover, .action:hover { border-color: var(--accent); }
+#more { display: block; margin: 2rem auto 0; }
+
+dialog {
+  margin: auto; width: min(70rem, 96vw); max-height: 94vh; padding: 0; border: 1px solid var(--line);
+  border-radius: .8rem; background: var(--surface); color: var(--ink);
+}
+dialog::backdrop { background: rgb(0 0 0 / .75); }
+.bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .7rem 1rem; }
+#stage { display: grid; place-items: center; gap: 1rem; background: #000; color: #fff; min-height: 12rem; }
+#stage video, #stage img { max-width: 100%; max-height: calc(94vh - 4.5rem); }
+.problem { padding: 2rem 1rem 0; text-align: center; max-width: 32rem; }
+#stage .action { margin-bottom: 2rem; }
+
+#dock {
+  position: fixed; inset: auto 0 0 0; display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center;
+  padding: .8rem clamp(1rem, 4vw, 2.5rem); background: var(--surface); border-top: 3px solid var(--audio);
+}
+#dock-title { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+#audio { flex: 2 1 16rem; min-width: 0; }

@@ -1,6 +1,6 @@
 # SharpUPnP media server
 
-A MediaServer:1 that publishes folders of audio, video and images.
+A MediaServer:1 that publishes folders of audio, video and images, with a web page for browsers.
 
 ```
 Upnp.App.MediaServer "--MediaServer:Folders:0=<media-folder>"
@@ -18,7 +18,9 @@ Settings (`appsettings.json`, section `MediaServer`, or the command line):
 | `Folders` | The media folders. Required. |
 | `Interfaces` | Network adapters to serve on, e.g. `LAN 1 (00:11:22:33:44:55)`; empty for all. The MAC address selects the adapter. The server logs the names at start. |
 | `FriendlyName` | Name shown by control points. |
-| `Port` | HTTP port; 0 picks a free one on every address. Set a fixed one for firewall rules. |
+| `Port` | HTTP port, 8290 in `appsettings.json`; 0 picks a free one on every address, different at each start. |
+| `WebPage` | `true` (default) serves the web page, `false` switches it off. |
+| `WebPort` | A port of its own for the web page; 0 (default) shares `Port`. |
 | `StateDirectory` | Where the device ID and the tag cache (`metadata.json`) are kept. |
 | `RescanInterval` | `hh:mm:ss` between full rescans, default `01:00:00`; `00:00:00` for never. |
 
@@ -35,6 +37,36 @@ a FLAC file named `.mp3` is served as FLAC. Published: audio (MP3, FLAC, M4A, AA
 video (MP4, MKV, WebM, AVI, DivX, MOV, MPEG, TS, M2TS, VOB, WMV, FLV, 3GP, OGV) and images (JPEG, PNG, GIF, BMP,
 WebP, TIFF, HEIC, AVIF). The server does not convert: the player has to support the format itself. Subtitle files,
 playlists and disc images are not published. Links and hidden or system files are not published.
+
+## Command line
+
+Every setting can be given on the command line as `--MediaServer:<name>=<value>`, which wins over `appsettings.json`.
+Quote an argument that holds spaces.
+
+```
+Upnp.App.MediaServer "--MediaServer:Folders:0=<media-folder>" "--MediaServer:Folders:1=<media-folder>"
+    "--MediaServer:Interfaces:0=<adapter>" "--MediaServer:FriendlyName=<name>" --MediaServer:Port=8290
+    --MediaServer:WebPage=true --MediaServer:WebPort=8080 "--MediaServer:StateDirectory=<state-folder>"
+    --MediaServer:RescanInterval=00:30:00 --Logging:LogLevel:Default=Debug
+```
+
+(One line in the shell; it is wrapped here only.) `Folders` and `Interfaces` are lists: count up from 0. Environment
+variables work too, with `__` for `:`, for example `MediaServer__Port`; the command line wins over them. There are no
+other arguments.
+
+## Web page
+
+Open `http://localhost:8290/` on the server itself, or `http://<server-address>:8290/` from another device in the
+network; with `WebPort` set, use that port. The server logs the addresses at start. The address has to be an IP address or `localhost`: other host names
+are refused, so that web pages of others cannot reach the server through your browser. If another program holds the
+port, the server logs a warning and tries again every few seconds; it is not on the network until the port is free.
+
+The page lists the folders, plays or shows what the browser can, and downloads every file. Previews can be switched off
+on the page: a picture's preview is the picture itself, so large photo folders load slowly with them. Video previews
+need a format the browser plays; otherwise, and for music without a cover, an icon for the type is shown. Formats such
+as AVI, MKV or TS often cannot be played in a browser: download them.
+
+Everyone in the network who reaches the server can use the page, as with UPnP itself.
 
 ## MediaInfoLib
 

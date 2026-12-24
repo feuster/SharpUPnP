@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Upnp.App.MediaServer;
 using Upnp.Hosting;
 using Upnp.Server;
 using Upnp.Ssdp;
@@ -48,12 +49,30 @@ if (settings["Port"] is { Length: > 0 } number)
     }
     port = parsed;
 }
+int? webPort = null;
+if (settings["WebPort"] is { Length: > 0 } webNumber)
+{
+    if (!ushort.TryParse(webNumber, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed))
+    {
+        Console.Error.WriteLine("MediaServer:WebPort must be a number from 0 to 65535.");
+        return 1;
+    }
+    // 0: the page shares the port of the device.
+    if (parsed != 0) webPort = parsed;
+}
 var interfaces = settings.GetSection("Interfaces").GetChildren().Select(c => c.Value)
     .OfType<string>().Where(v => !string.IsNullOrWhiteSpace(v)).ToList();
 if (interfaces.FirstOrDefault(i => NetworkInterfaceProvider.MacOf(i) is null) is { } wrong)
 {
     Console.Error.WriteLine($"MediaServer:Interfaces: '{wrong}' holds no MAC address. Available:");
     foreach (var adapter in NetworkInterfaceProvider.GetAdapters()) Console.Error.WriteLine($"  {adapter.Name}");
+    return 1;
+}
+// On unless switched off: by UPnP the files are open to the whole network anyway.
+var web = true;
+if (settings["WebPage"] is { Length: > 0 } flag && !bool.TryParse(flag, out web))
+{
+    Console.Error.WriteLine("MediaServer:WebPage must be true or false.");
     return 1;
 }
 // systemd sets STATE_DIRECTORY for a unit with StateDirectory=.
@@ -68,12 +87,14 @@ builder.Services.AddSingleton(folders);
 builder.Services.AddUpnpDeviceHost(o =>
 {
     if (port is { } fixedPort) o.Port = fixedPort;
+    o.WebPort = webPort;
     foreach (var adapter in interfaces) o.Adapters.Add(adapter);
 });
 builder.Services.AddUpnpMediaServer<FolderLibrary>(o =>
 {
     if (settings["FriendlyName"] is { Length: > 0 } name) o.FriendlyName = name;
     o.StateDirectory = state;
+    if (web) o.WebPages = new WebPages();
 });
 
 var app = builder.Build();

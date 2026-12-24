@@ -88,14 +88,24 @@ internal sealed record MediaMetadata(string? Title = null, string? Artist = null
             using var stream = Open(path);
             var picture = new ATL.Track(stream, mimeType).EmbeddedPictures.FirstOrDefault();
             // A picture of this size is no cover, and it would be read for every request.
-            return picture is null || picture.PictureData.Length > MaxPicture
+            // The file names the type: only pictures, or a browser would be handed whatever it says.
+            return picture is null || picture.PictureData.Length > MaxPicture || RasterType(picture.MimeType) is not { } type
                 ? null
-                : (picture.PictureData, picture.MimeType);
+                : (picture.PictureData, type);
         }
         catch (Exception)
         {
             return null;
         }
+    }
+
+    // Null for anything that is not a picture made of pixels.
+    internal static string? RasterType(string mimeType)
+    {
+        var type = mimeType.ToLowerInvariant();
+        if (type is "image/jpg" or "image/pjpeg") return "image/jpeg";
+        return type is "image/jpeg" or "image/png" or "image/gif" or "image/bmp" or "image/webp" or "image/tiff"
+            ? type : null;
     }
 
     private static FileStream Open(string path) =>

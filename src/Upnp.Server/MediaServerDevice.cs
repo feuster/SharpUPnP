@@ -13,6 +13,15 @@ public sealed class MediaServerDevice : IUpnpMediaSource
     {
     }
 
+    /// <summary>A media server that browsers can use, too: the pages come from <paramref name="pages"/>, which
+    /// get the library's content from "api/browse". Everyone who reaches the server reaches them.</summary>
+    public MediaServerDevice(IContentLibrary library, UniqueDeviceName udn, string friendlyName,
+        IWebContentProvider? pages)
+        : this(library, udn, friendlyName)
+    {
+        if (pages is not null) Web = new WebLibrary(library, pages);
+    }
+
     internal MediaServerDevice(IContentLibrary library, UniqueDeviceName udn, string friendlyName,
         TimeSpan moderation)
     {
@@ -41,6 +50,8 @@ public sealed class MediaServerDevice : IUpnpMediaSource
     public IMediaResourceProvider? Media { get; }
     /// <inheritdoc/>
     public IMediaResourceProvider? Art { get; }
+    /// <inheritdoc/>
+    public IWebContentProvider? Web { get; }
 
     private sealed class Provider(Func<string, CancellationToken, ValueTask<MediaResource?>> open)
         : IMediaResourceProvider

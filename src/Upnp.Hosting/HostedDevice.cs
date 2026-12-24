@@ -27,6 +27,9 @@ internal sealed class HostedDevice : IHostedUpnpDevice
     private readonly CancellationTokenSource _stop = new();
     private readonly Lazy<Task> _disposal;
     private readonly Action? _stopped;
+    // Servers for the web pages alone: on the loopback addresses, and with a port of their own on every address.
+    // Never announced.
+    private readonly ConcurrentDictionary<IPAddress, UpnpWebServer> _pages = [];
     private IAsyncDisposable? _publication;
     private Task _run = Task.CompletedTask;
 
@@ -58,7 +61,63 @@ internal sealed class HostedDevice : IHostedUpnpDevice
         _publication = await publisher(_announced)
             .PublishAsync(new(_documents.Root, Location, _documents.ConfigId, _options.Server), ct)
             .ConfigureAwait(false);
+        failed |= await ServePagesAsync(ct).ConfigureAwait(false);
         _run = Task.Run(() => RunAsync(failed), CancellationToken.None);
+    }
+
+    private IUpnpMediaSource? Source => _documents.Root as IUpnpMediaSource;
+
+    private bool OwnWebPort => _options.WebPort is { } port && port != _options.Port;
+
+    public IReadOnlyList<Uri> WebPages => Source?.Web is null
+        ? []
+        : [.. (OwnWebPort ? [] : Locations).Concat(_pages.Values.Select(s => s.BaseAddresses[0]))
+            .Select(a => new Uri(a, $"{_documents.BasePath}/web/"))];
+
+    /// <summary>Matches the page servers to the addresses. True when a network address could not be served.</summary>
+    private async Task<bool> ServePagesAsync(CancellationToken ct)
+    {
+        if (Source is not { Web: { } web } source) return false;
+        var wanted = new Dictionary<IPAddress, int> { [IPAddress.Loopback] = 8, [IPAddress.IPv6Loopback] = 128 };
+        if (OwnWebPort)
+        {
+            foreach (var (address, served) in _servers) wanted[address] = served.Endpoint.PrefixLength;
+        }
+        else
+        {
+            foreach (var address in _servers.Keys) wanted.Remove(address);
+        }
+
+        foreach (var (address, server) in _pages)
+        {
+            if (wanted.ContainsKey(address)) continue;
+            _pages.TryRemove(address, out _);
+            await server.DisposeAsync().ConfigureAwait(false);
+        }
+
+        var failed = false;
+        var port = _options.WebPort ?? _options.Port;
+        foreach (var (address, prefix) in wanted)
+        {
+            if (_pages.ContainsKey(address)) continue;
+            var server = new UpnpWebServer(new(_options.Server, port), _logging.CreateLogger<UpnpWebServer>());
+            try
+            {
+                server.Map(new(_documents.BasePath, Media: source.Media, Art: source.Art, Web: web));
+                await server.StartAsync([new(address, prefix)], ct).ConfigureAwait(false);
+                _pages[address] = server;
+            }
+            catch (Exception e) when (!ct.IsCancellationRequested)
+            {
+                // Without IPv6, or with the port taken.
+                _logging.CreateLogger<HostedDevice>().LogWarning(e, "No web page on {Address}, port {Port}", address,
+                    port);
+                await server.DisposeAsync().ConfigureAwait(false);
+                // Loopback is not tried over and over: a machine may have none for IPv6.
+                failed |= !IPAddress.IsLoopback(address);
+            }
+        }
+        return failed;
     }
 
     public ValueTask DisposeAsync() => new(_disposal.Value);
@@ -92,8 +151,10 @@ internal sealed class HostedDevice : IHostedUpnpDevice
         await _run.ConfigureAwait(false);
         // Byebye first, while the descriptions are still served.
         if (_publication is not null) await _publication.DisposeAsync().ConfigureAwait(false);
-        await Task.WhenAll(_servers.Values.Select(s => s.Server.DisposeAsync().AsTask())).ConfigureAwait(false);
+        await Task.WhenAll(_servers.Values.Select(s => s.Server).Concat(_pages.Values)
+            .Select(s => s.DisposeAsync().AsTask())).ConfigureAwait(false);
         _servers.Clear();
+        _pages.Clear();
         await _subscriptions.DisposeAsync().ConfigureAwait(false);
         foreach (var (service, handler) in _handlers) service.StateChanged -= handler;
         _stopped?.Invoke();
@@ -136,6 +197,7 @@ internal sealed class HostedDevice : IHostedUpnpDevice
                     }
                 }
                 failed = await ApplyAsync(changed, stop).ConfigureAwait(false);
+                failed |= await ServePagesAsync(stop).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
             {
@@ -173,8 +235,8 @@ internal sealed class HostedDevice : IHostedUpnpDevice
             {
                 server.Map(new(_documents.BasePath, _documents,
                     new ActionDispatcher(_documents, () => new Uri(server.BaseAddresses[0], _documents.BasePath + "/")),
-                    _subscriptions, null, (_documents.Root as IUpnpMediaSource)?.Media,
-                    (_documents.Root as IUpnpMediaSource)?.Art));
+                    _subscriptions, null, Source?.Media, Source?.Art,
+                    OwnWebPort ? null : Source?.Web));
                 await server.StartAsync([new(endpoint.Address, endpoint.PrefixLength)], ct).ConfigureAwait(false);
                 _locations[address] = new Uri(server.BaseAddresses[0], $"{_documents.BasePath}/description.xml");
                 _servers[address] = (server, endpoint);
