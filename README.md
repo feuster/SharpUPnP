@@ -26,7 +26,8 @@ The project is before release 1.0: the libraries and apps work, hardening is sti
 | `Upnp.Client` | MediaRenderer device with a replaceable playback backend |
 | `Upnp.Controller` | Control point |
 
-The packages are not published on a feed; they are built into `artifacts/packages`.
+The packages are not published on a feed; they are built into `artifacts/packages`. The
+[developer guide](docs/developer-guide.md) shows how to use them, with examples.
 
 ## Release
 
@@ -79,6 +80,7 @@ UPnP has no authentication. Use these apps only in a network you trust, and do n
 
 ## Documentation
 
+- [Developer guide](docs/developer-guide.md): using the packages
 - [ARCHITECTURE.md](ARCHITECTURE.md): design
 - [ROADMAP.md](ROADMAP.md): delivery phases
 - [TODO.md](TODO.md): state and open points
