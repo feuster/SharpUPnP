@@ -8,6 +8,8 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Roadmap (ROADMAP.md)
 - [x] Agents, skills and project rules recorded in CLAUDE.md
 - [x] `git init`
+- [x] Central `VERSION` file, read by Directory.Build.props
+- [x] Root README
 
 ## Phase 0 (results in [docs/spikes.md](docs/spikes.md))
 
@@ -28,7 +30,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Phase 2: Upnp.Ssdp ([plan](docs/superpowers/plans/2026-12-23-phase-2-upnp-ssdp.md), 159 tests)
 - [x] Phase 3: Upnp.WebServer ([plan](docs/superpowers/plans/2026-12-23-phase-3-upnp-webserver.md), 238 tests)
 - [x] Phase 4: Upnp.Hosting ([plan](docs/superpowers/plans/2026-12-23-phase-4-upnp-hosting.md), 286 tests; Windows control point found and switched the test lamp)
-- [ ] Phase 5: Upnp.Server and MediaServer app ([plan](docs/superpowers/plans/2026-12-23-phase-5-upnp-server.md); VLC on Android checked; Kodi finds it, stutter on seek and file switch under investigation)
+- [x] Phase 5: Upnp.Server and MediaServer app ([plan](docs/superpowers/plans/2026-12-23-phase-5-upnp-server.md); VLC on Android checked; Kodi finds it)
 - [x] Phase 6: Upnp.Controller and Controller app ([plan](docs/superpowers/plans/2026-12-23-phase-6-upnp-controller.md); browsed our server and MiniDLNA, drove a DIGITRADIO, 379 tests)
 - [x] Phase 7: Upnp.Client ([plan](docs/superpowers/plans/2026-12-23-phase-7-upnp-client.md); our controller drives the headless renderer; final review done; checked with BubbleUPnP, 411 tests)
 - [x] Phase 8: MediaPlayer app ([plan](docs/superpowers/plans/2026-12-23-phase-8-mediaplayer.md), checked by the user)
@@ -50,7 +52,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       host with many addresses evades the limit per source
 - [ ] Searches for a lower device or service version than announced are not answered (only `:1` so far)
 - [x] Phase 6: page `Browse` by `NumberReturned`, not by parsed object count (broken objects are skipped)
-- [ ] Phase 7: reject `file:`, UNC and foreign-host URLs from parsed documents (ARCHITECTURE 7.1)
+- [x] Phase 7: the renderer fetches only `http`/`https`; media URLs on other hosts stay allowed (internet radio)
 - [ ] Core, minor: duration can lose 1 ms or be dropped with 10+ fraction digits; negative `res` size passes;
       garbage numbers read as 0; foreign elements can shadow `dc:title`; strict SCPD; `Channel` capitalisation
 - [ ] Hosting, minor: a hanging first callback uses up the 30 s for all of them; teardown has no try/finally; a
@@ -60,6 +62,21 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       served once; expiry follows the wall clock; `DeviceIdentity` also throws `UnauthorizedAccessException`
 - [ ] Hosting, to check: listener after sleep/resume with an unchanged address; link-local callbacks on real
       interfaces; a control point on a second machine
+
+## Media format detection
+
+- [ ] Server: detect the format by the file signature, not by the extension alone: move the player's signature check to
+      `Upnp.Core` and map it to MIME types; no new dependency. The extension stays the hint where the signature is
+      ambiguous (MP4 and Ogg with sound or video)
+- [ ] Optional: duration, resolution and codecs for all containers with
+      [MediaInfoLib](https://github.com/MediaArea/MediaInfoLib) (BSD-2-Clause) in a separate add-on package, so that
+      `Upnp.Server` stays free of native code. To check first: publisher of `MediaInfo.Core.Native` (26.10.0, win and
+      linux, x64 and arm64, about 64 MB), own P/Invoke layer, security updates
+
+## Web access
+
+- [ ] Web page for the shared files: browse, play or download them in a browser, without a UPnP control point;
+      the function goes into a library, the server app uses it. To settle first: access rules (LAN only, no authentication yet)
 
 ## Phase 8 notes
 
@@ -81,7 +98,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] Player: the log shows only the outer error message
 - [ ] Player: MP3 radio that starts inside a frame is refused; MP4 sound sent as video/mp4 shows no time
 - [ ] Renderer service: a throwing `Started` subscriber ends it
-- [ ] Docs: summary of `IHostedUpnpDevice`; `Volume` and `Mute` missing in ARCHITECTURE.md 3.6
+- [x] Docs: summary of `IHostedUpnpDevice`; `Volume` and `Mute` missing in ARCHITECTURE.md 3.6
 
 ## Test devices
 
@@ -120,12 +137,12 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 
 ## Tag cache review, deferred
 
-- [ ] The tag cache is written only after a complete scan; an interrupted first scan starts over
-- [ ] A kill while saving leaves a temporary file beside the cache
-- [ ] A cancelled `ScanAsync` can publish without raising `Changed`
-- [ ] A library `RescanInterval` above 49 days ends the watcher (the app cannot set one)
-- [ ] A locked file is tried again only at the next scan
-- [ ] The watcher behaviour on Linux is derived from the runtime code, not tried: unreadable subfolder, watch limit, remount
+- [x] The tag cache is written every minute during a scan and when one is aborted
+- [x] A temporary file left by a kill while saving is removed
+- [x] A cancelled `ScanAsync` can publish without raising `Changed`
+- [x] A library `RescanInterval` above 49 days ends the watcher
+- [x] A locked file is tried again after 5 minutes, then at doubling intervals
+- [x] Watcher tried on Linux (Ubuntu on WSL, 2026-12-24): unreadable subfolder, watch limit, mount over a media folder
 
 ## Player library review, deferred
 

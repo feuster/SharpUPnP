@@ -24,7 +24,7 @@ public sealed class UpnpDeviceHostOptions
         $"{ProductInfo.Name}/{typeof(ProductInfo).Assembly.GetName().Version?.ToString(3)}");
 }
 
-/// <summary>Puts devices on the network.</summary>
+/// <summary>A device on the network; dispose to take it off.</summary>
 public interface IHostedUpnpDevice : IAsyncDisposable
 {
     /// <summary>The description's address on every interface served now.</summary>

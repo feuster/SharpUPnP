@@ -1,7 +1,7 @@
 # SharpUPnP Architecture
 
 Modular UPnP AV / DLNA-compatible ecosystem in C# 14 on .NET 10, for Windows and Linux (x64 and ARM64).
-Status: specification; phase 0, `Upnp.Core`, `Upnp.Ssdp`, `Upnp.WebServer`, `Upnp.Hosting`, `Upnp.Server` and `Upnp.Controller` are implemented. Delivery order is in [ROADMAP.md](ROADMAP.md).
+Status: all seven libraries and three apps are implemented; hardening and release 1.0 are open. Delivery order is in [ROADMAP.md](ROADMAP.md).
 
 ## 1. Goals and constraints
 
@@ -22,6 +22,7 @@ Out of scope for 1.0: DRM, transcoding, DLNA certification, IGD/port mapping, In
 SharpUPnP/
   global.json                  # pins SDK 10.0.x (an 11.x SDK may be installed)
   nuget.config
+  VERSION                      # the one version of libraries, packages and apps
   Directory.Build.props
   Directory.Packages.props
   build-packages.ps1 / build-packages.sh
@@ -29,7 +30,7 @@ SharpUPnP/
   Upnp.Apps.slnx               # apps/
   src/    Upnp.Core  Upnp.Ssdp  Upnp.WebServer  Upnp.Hosting  Upnp.Server  Upnp.Client  Upnp.Controller
   apps/   Upnp.App.MediaServer  Upnp.App.MediaPlayer  Upnp.App.Controller
-  tests/  one test project per library, plus Upnp.Interop.Tests
+  tests/  one test project per library, plus Upnp.App.MediaPlayer.Tests
   artifacts/packages/.gitkeep  # local feed
 ```
 
@@ -187,6 +188,7 @@ public interface IMediaPlaybackBackend : IAsyncDisposable {
     Task PlayAsync(CancellationToken ct);  Task PauseAsync(CancellationToken ct);  Task StopAsync(CancellationToken ct);
     Task SeekAsync(TimeSpan position, CancellationToken ct);
     Task SetVolumeAsync(int percent, CancellationToken ct);  Task SetMuteAsync(bool mute, CancellationToken ct);
+    int Volume { get; }  bool Mute { get; }
     TimeSpan Position { get; }  TimeSpan? Duration { get; }
     IReadOnlyList<ProtocolInfo> SupportedProtocols { get; }
     event EventHandler<PlaybackStateChangedEventArgs>? StateChanged;
@@ -260,14 +262,15 @@ The feed folder must exist before restore, hence the committed `.gitkeep`.
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <UpnpVersion>0.1.0</UpnpVersion>
+    <UpnpVersion>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</UpnpVersion>
     <Version>$(UpnpVersion)</Version>
     <Authors>SharpUPnP Contributors</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <DebugType>embedded</DebugType>
     <EmbedAllSources>true</EmbedAllSources>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
-  <PropertyGroup Condition="$(MSBuildProjectName.StartsWith('Upnp.')) and !$(MSBuildProjectName.Contains('.App.')) and !$(MSBuildProjectName.EndsWith('.Tests'))">
+  <PropertyGroup Condition="$(MSBuildProjectName.StartsWith('Upnp.')) and !$(MSBuildProjectName.StartsWith('Upnp.App.')) and !$(MSBuildProjectName.EndsWith('.Tests'))">
     <IsPackable>true</IsPackable>
     <IsAotCompatible>true</IsAotCompatible>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -275,7 +278,7 @@ The feed folder must exist before restore, hence the committed `.gitkeep`.
 </Project>
 ```
 
-Apps and test projects set `IsPackable=false`. With warnings as errors, an undocumented public member in a
+Only the libraries are packed. The version is read from the `VERSION` file in the repository root. With warnings as errors, an undocumented public member in a
 library fails the build (CS1591); that is intended. Debugging across package boundaries uses **embedded PDBs with
 embedded sources**, not `.snupkg`: symbol packages are meant for a symbol server, which a folder feed is not.
 
@@ -448,7 +451,8 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
   ViewModels never call the backend directly, so local actions are always evented to controllers.
 - Events are marshalled with `Dispatcher.UIThread.Post`. The seek slider ignores updates while being dragged.
 - Status bar: interface, IP, port, friendly name, connected controllers (from GENA subscribers).
-- Mini player: small `Topmost` window. Log drawer: in-memory `ILogger` provider, bounded, showing SOAP and GENA traffic.
+- Mini player: small `Topmost` window. Log drawer: in-memory `ILogger` provider, bounded, showing renderer states,
+  warnings and errors (the libraries do not log SOAP or GENA traffic).
 - Accessibility: keyboard operable, automation names on controls.
 - **Version pin:** Avalonia 11.3.x, because `LibVLCSharp.Avalonia` 3.10.2 is built against it. Avalonia 12 is a later upgrade.
 - **Video surface:** `VideoView` is a native child window that hides ordinary Avalonia controls placed over it,
