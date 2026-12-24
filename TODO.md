@@ -89,14 +89,14 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 
 ## Phase 8 review, deferred
 
-- [ ] Player: on closing, the window stops playback before the device leaves the network
-- [ ] Player: a hanging LibVLC stop would keep the process alive; closing may delay a Windows sign-out
-- [ ] Player: a lost pointer capture leaves the seek slider frozen; the slider is enabled with unknown duration
-- [ ] Player: Play right after Pause could restart the track
-- [ ] Player: each closed mini player stays in memory
-- [ ] Player: cover art is decoded on the UI thread without a pixel limit
-- [ ] Player: the log shows only the outer error message
-- [ ] Player: MP3 radio that starts inside a frame is refused; MP4 sound sent as video/mp4 shows no time
+- [x] Player: on closing, the device leaves the network before playback stops
+- [x] Player: a hanging LibVLC stop no longer keeps the process alive; a Windows sign-out is not held up
+- [x] Player: a lost pointer capture frees the seek slider; the slider is disabled without a duration
+- [x] Player: Play right after Pause goes on instead of starting over
+- [x] Player: a closed mini player is freed
+- [x] Player: cover art is checked for its size and decoded off the UI thread
+- [x] Player: the log shows the causes of an error
+- [x] Player: MP3 radio that starts inside a frame plays; M4A sound sent as video/mp4 shows its time
 - [x] Renderer service: a throwing `Started` subscriber no longer ends it
 - [x] Docs: summary of `IHostedUpnpDevice`; `Volume` and `Mute` missing in ARCHITECTURE.md 3.6
 
@@ -154,9 +154,11 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 
 ## Player library review, deferred
 
-- [ ] A folder is shown only after all its pages arrived; no overall time limit
-- [ ] One device that does not answer delays the whole server list, and only the log says why
-- [ ] Closing the drawer can start a search when no server was found
-- [ ] Backspace at the server list, or an empty or failed folder, makes a later Refresh move the focus into the list
-- [ ] An entry without a title is a blank line
-- [ ] Some errors are logged twice
+- [x] A list is given up after two minutes
+- [ ] A folder is shown only after all its pages arrived; needs a decision: how a growing list treats selection and focus
+- [x] A device that does not answer is listed as such in the window
+- [ ] A device that does not answer delays the whole server list; needs a list that fills as answers arrive (as above)
+- [x] Closing the drawer no longer starts a search
+- [x] Backspace at the server list, or an empty folder, no longer moves the focus at a later Refresh
+- [x] An entry without a title says so
+- [x] An error that several layers report is logged once
