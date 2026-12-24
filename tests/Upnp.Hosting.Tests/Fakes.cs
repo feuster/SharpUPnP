@@ -56,4 +56,5 @@ internal sealed class FakeDevice : IUpnpDevice
     public string ModelName => "Test lamp";
     public IReadOnlyList<IUpnpService> Services { get; init; } = [new FakeService()];
     public IReadOnlyList<IUpnpDevice> EmbeddedDevices { get; init; } = [];
+    public IReadOnlyList<DeviceIcon> Icons { get; init; } = [];
 }

@@ -23,6 +23,9 @@ public sealed class UpnpMediaServerOptions
 
     /// <summary>Converts files for the web interface which a browser cannot play; null for none.</summary>
     public FFmpegConverter? Converter { get; set; }
+
+    /// <summary>Pictures of the server, which control points may show.</summary>
+    public IReadOnlyList<DeviceIcon> Icons { get; set; } = [];
 }
 
 /// <summary>Registration for dependency injection.</summary>
@@ -53,7 +56,7 @@ public static class ServiceCollectionExtensions
         {
             var udn = DeviceIdentity.LoadOrCreate("mediaserver", options.StateDirectory);
             var device = new MediaServerDevice(library, udn, options.FriendlyName, options.WebPages,
-                options.Converter);
+                options.Converter) { Icons = options.Icons };
             // At once when the server is told to stop: a viewer must not hold it up, and no ffmpeg stays behind.
             using var ending = stoppingToken.Register(device.Dispose);
             await using var running = await host.StartAsync(device, stoppingToken).ConfigureAwait(false);

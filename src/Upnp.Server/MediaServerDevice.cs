@@ -51,6 +51,8 @@ public sealed class MediaServerDevice : IUpnpMediaSource, IDisposable
     /// <inheritdoc/>
     public IReadOnlyList<IUpnpDevice> EmbeddedDevices => [];
     /// <inheritdoc/>
+    public IReadOnlyList<DeviceIcon> Icons { get; init; } = [];
+    /// <inheritdoc/>
     public IMediaResourceProvider? Media { get; }
     /// <inheritdoc/>
     public IMediaResourceProvider? Art { get; }

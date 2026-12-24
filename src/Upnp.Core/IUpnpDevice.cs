@@ -17,7 +17,16 @@ public interface IUpnpDevice
     IReadOnlyList<IUpnpService> Services { get; }
     /// <summary>Child devices.</summary>
     IReadOnlyList<IUpnpDevice> EmbeddedDevices { get; }
+    /// <summary>Pictures of the device, which control points may show.</summary>
+    IReadOnlyList<DeviceIcon> Icons => [];
 }
+
+/// <summary>A picture of a hosted device.</summary>
+/// <param name="Width">Width in pixels.</param>
+/// <param name="Height">Height in pixels.</param>
+/// <param name="Png">The PNG file.</param>
+/// <param name="Depth">Colour depth in bits.</param>
+public sealed record DeviceIcon(int Width, int Height, ReadOnlyMemory<byte> Png, int Depth = 24);
 
 /// <summary>A service of a hosted device.</summary>
 public interface IUpnpService

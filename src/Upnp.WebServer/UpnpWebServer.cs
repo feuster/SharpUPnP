@@ -294,6 +294,8 @@ public sealed class UpnpWebServer : IUpnpWebServer
             return MediaEndpoint.HandleAsync(context, media, rest["media/".Length..]);
         if (rest.StartsWith("art/", StringComparison.Ordinal) && routes.Art is { } art)
             return MediaEndpoint.HandleAsync(context, art, rest["art/".Length..]);
+        if (rest.StartsWith("icon/", StringComparison.Ordinal) && routes.Icons is { } icons)
+            return MediaEndpoint.HandleAsync(context, icons, rest["icon/".Length..]);
         if (routes.Web is { } web)
         {
             if (rest.StartsWith("web/", StringComparison.Ordinal)) return PageAsync(context, web, rest["web/".Length..]);

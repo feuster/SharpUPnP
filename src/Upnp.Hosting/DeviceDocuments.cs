@@ -7,10 +7,11 @@ using Upnp.WebServer;
 namespace Upnp.Hosting;
 
 /// <summary>The descriptions of one device tree, built once.</summary>
-internal sealed class DeviceDocuments : IDescriptionProvider
+internal sealed class DeviceDocuments : IDescriptionProvider, IMediaResourceProvider
 {
     private readonly Dictionary<string, byte[]> _documents = new(StringComparer.Ordinal);
     private readonly List<IUpnpService> _services = [];
+    private readonly List<DeviceIcon> _icons = [];
 
     public DeviceDocuments(IUpnpDevice device)
     {
@@ -57,6 +58,23 @@ internal sealed class DeviceDocuments : IDescriptionProvider
             ? _services[index]
             : null;
 
+    /// <summary>The icons of the tree, below "icon/".</summary>
+    ValueTask<MediaResource?> IMediaResourceProvider.GetAsync(string resourceId, CancellationToken ct)
+    {
+        MediaResource? icon = null;
+        if (resourceId.EndsWith(".png", StringComparison.Ordinal)
+            && int.TryParse(resourceId[..^4], NumberStyles.None, CultureInfo.InvariantCulture, out var index)
+            && index < _icons.Count)
+            icon = new(new MemoryStream(_icons[index].Png.ToArray(), writable: false), "image/png");
+        return ValueTask.FromResult(icon);
+    }
+
+    private IconDescription Describe(DeviceIcon icon)
+    {
+        _icons.Add(icon);
+        return new("image/png", icon.Width, icon.Height, icon.Depth, Url($"icon/{_icons.Count - 1}.png"));
+    }
+
     private DeviceInfo Describe(IUpnpDevice device)
     {
         var services = new List<ServiceReference>();
@@ -68,8 +86,8 @@ internal sealed class DeviceDocuments : IDescriptionProvider
                 Url($"scpd/{key}.xml"), Url($"control/{key}"),
                 service.Description.StateVariables.Any(v => v.SendEvents) ? Url($"event/{key}") : null));
         }
-        return new(device.Udn, device.DeviceType, device.FriendlyName, device.Manufacturer, device.ModelName, [],
-            services, [.. device.EmbeddedDevices.Select(Describe)]);
+        return new(device.Udn, device.DeviceType, device.FriendlyName, device.Manufacturer, device.ModelName,
+            [.. device.Icons.Select(Describe)], services, [.. device.EmbeddedDevices.Select(Describe)]);
     }
 
     private Uri Url(string path) => new($"{BasePath}/{path}", UriKind.Relative);

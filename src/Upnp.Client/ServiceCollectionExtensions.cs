@@ -15,6 +15,9 @@ public sealed class UpnpMediaRendererOptions
 
     /// <summary>Where the device's identity is kept; the application data folder when null.</summary>
     public string? StateDirectory { get; set; }
+
+    /// <summary>Pictures of the renderer, which control points may show.</summary>
+    public IReadOnlyList<DeviceIcon> Icons { get; set; } = [];
 }
 
 /// <summary>The announced renderer, for a status display.</summary>
@@ -70,7 +73,7 @@ public static class ServiceCollectionExtensions
         {
             var udn = DeviceIdentity.LoadOrCreate("mediarenderer", options.StateDirectory);
             using var device = new MediaRendererDevice(control, backend.SupportedProtocols, udn,
-                options.FriendlyName);
+                options.FriendlyName) { Icons = options.Icons };
             await using var running = await host.StartAsync(device, stoppingToken).ConfigureAwait(false);
             Device = running;
             foreach (var handler in Delegate.EnumerateInvocationList(Started))

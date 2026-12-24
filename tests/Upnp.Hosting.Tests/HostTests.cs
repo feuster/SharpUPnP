@@ -103,6 +103,24 @@ public class HostTests
     }
 
     [Fact]
+    public async Task Icons_are_listed_in_the_description_and_served()
+    {
+        byte[] png = [0x89, (byte)'P', (byte)'N', (byte)'G', 1, 2, 3];
+        _interfaces.Set([FakeInterfaces.Loopback(1)]);
+        var host = new UpnpDeviceHost(_interfaces, null, null, list => _publisher = new(list));
+        await using var running = await host.StartAsync(new FakeDevice { Icons = [new(48, 48, png)] }, Ct);
+
+        var location = _publisher.Location(1);
+        var description = await DescriptionAsync(location);
+
+        var icon = Assert.Single(description.Device.Icons);
+        Assert.Equal(("image/png", 48, 48, 24), (icon.MimeType, icon.Width, icon.Height, icon.Depth));
+        using var response = await _client.GetAsync(description.Resolve(location, icon.Url), Ct);
+        Assert.Equal("image/png", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(png, await response.Content.ReadAsByteArrayAsync(Ct));
+    }
+
+    [Fact]
     public async Task Action_and_events_work_end_to_end()
     {
         await using var listener = await Listener.StartAsync();

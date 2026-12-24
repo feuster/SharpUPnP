@@ -393,6 +393,13 @@ internal sealed class SwitchPower : IUpnpService
 }
 ```
 
+A device may bring pictures, which control points show: set `Icons` to PNG files, in the sizes 48 and 120 that DLNA
+asks for. The media server and the renderer take them in their options:
+
+```csharp
+o.Icons = [new DeviceIcon(48, 48, File.ReadAllBytes("icon-48.png"))];
+```
+
 ## Lower layers
 
 ### Search and listen (`Upnp.Ssdp`)

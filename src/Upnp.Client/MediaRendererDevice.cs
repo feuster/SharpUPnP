@@ -32,6 +32,8 @@ public sealed class MediaRendererDevice : IUpnpDevice, IDisposable
     public IReadOnlyList<IUpnpService> Services { get; }
     /// <inheritdoc/>
     public IReadOnlyList<IUpnpDevice> EmbeddedDevices => [];
+    /// <inheritdoc/>
+    public IReadOnlyList<DeviceIcon> Icons { get; init; } = [];
 
     /// <summary>Stops listening to the control.</summary>
     public void Dispose()

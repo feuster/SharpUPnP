@@ -254,7 +254,7 @@ internal sealed class HostedDevice : IHostedUpnpDevice
                     new ActionDispatcher(_documents, () => new Uri(server.BaseAddresses[0], _documents.BasePath + "/"),
                         _logging.CreateLogger<ActionDispatcher>(), listening.Task),
                     _subscriptions, null, Source?.Media, Source?.Art,
-                    OwnWebPort ? null : Source?.Web));
+                    OwnWebPort ? null : Source?.Web, _documents));
                 await server.StartAsync([new(endpoint.Address, endpoint.PrefixLength)], ct).ConfigureAwait(false);
                 listening.SetResult();
                 _locations[address] = new Uri(server.BaseAddresses[0], $"{_documents.BasePath}/description.xml");
