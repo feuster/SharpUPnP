@@ -11,7 +11,7 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
     private const string Failed = "This media cannot be played.";
     private readonly IMediaRendererControl _control;
     private readonly Action<Action> _post;
-    private bool _hasMedia, _isPlaying, _isMuted, _seeking;
+    private bool _hasMedia, _isPlaying, _isMuted, _seeking, _sending;
     private double _position, _duration;
     private int _volume;
     private string _message = "";
@@ -97,7 +97,9 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
     /// <summary>The user let go of it.</summary>
     public async Task EndSeekAsync()
     {
-        if (!_seeking) return;
+        // One drag ends twice: the pointer is released and the thumb says its drag is over.
+        if (!_seeking || _sending) return;
+        _sending = true;
         var target = TimeSpan.FromSeconds(Position);
         try
         {
@@ -105,7 +107,7 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            _seeking = false;
+            _seeking = _sending = false;
         }
     }
 

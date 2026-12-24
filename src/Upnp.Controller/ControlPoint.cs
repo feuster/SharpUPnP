@@ -77,6 +77,7 @@ public sealed class ControlPoint(ControlPointOptions? options = null) : IDisposa
             new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = ct }, async (addresses, token) =>
             {
                 var failures = new HashSet<Uri>();
+                (Uri Location, Exception Error)? last = null;
                 foreach (var location in addresses.Keys
                     .OrderBy(l => l.HostNameType == UriHostNameType.IPv4 ? 0 : 1))
                 {
@@ -91,10 +92,12 @@ public sealed class ControlPoint(ControlPointOptions? options = null) : IDisposa
                     catch (Exception e) when (e is HttpRequestException or TimeoutException or UpnpParseException)
                     {
                         failures.Add(location);
-                        if (failed is not null)
-                            lock (found) failed(location, e);
+                        last = (location, e);
                     }
                 }
+                // Once for the device, and only when none of its addresses worked.
+                if (failed is not null && last is { } failure)
+                    lock (found) failed(failure.Location, failure.Error);
             }).ConfigureAwait(false);
         return [.. found.OrderBy(d => d.Description.Device.FriendlyName, StringComparer.OrdinalIgnoreCase)];
     }

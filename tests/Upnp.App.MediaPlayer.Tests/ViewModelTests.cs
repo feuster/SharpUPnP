@@ -57,6 +57,26 @@ internal sealed class PickyBackend : IMediaPlaybackBackend
 public sealed class ViewModelTests : IAsyncDisposable
 {
     [Fact]
+    public async Task A_drag_that_ends_twice_seeks_once()
+    {
+        var backend = new NullPlaybackBackend();
+        var seeks = 0;
+        backend.PositionChanged += (_, _) => Interlocked.Increment(ref seeks);
+        await using var control = new MediaRendererControl(backend);
+        var item = new Upnp.Core.DidlItem("1", "0", "t", "object.item.audioItem",
+            [new(new("http://host/a.mp3"), new("http-get", "*", "audio/mpeg", "*"), null, TimeSpan.FromMinutes(1))]);
+        await control.SetUriAsync(new("http://host/a.mp3"), Upnp.Core.DidlLiteSerializer.Write([item]),
+            TestContext.Current.CancellationToken);
+        await control.PlayAsync(TestContext.Current.CancellationToken);
+        using var transport = new TransportViewModel(control, a => a());
+        transport.BeginSeek();
+        var first = transport.EndSeekAsync();
+        var second = transport.EndSeekAsync();
+        await Task.WhenAll(first, second);
+        Assert.Equal(1, seeks);
+    }
+
+    [Fact]
     public void An_error_is_logged_once_and_with_its_cause()
     {
         var log = new LogBuffer();

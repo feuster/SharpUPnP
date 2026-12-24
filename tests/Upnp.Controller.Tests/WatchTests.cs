@@ -135,7 +135,15 @@ public sealed class WatchTests : IAsyncLifetime
 
         _discovery.Found.Add(Answer("uuid:server", new("http://127.0.0.1:1/d.xml"), Lan));
         _discovery.Found.Add(Answer("uuid:server", stub.Location, other));
-        var server = Assert.Single(await point.FindAsync(_discovery, "x", null, Ct));
+        var failed = 0;
+        var server = Assert.Single(await point.FindAsync(_discovery, "x", (_, _) => failed++, Ct));
+        // A device with a working address is not reported.
+        Assert.Equal(0, failed);
+        _discovery.Found.Clear();
+        _discovery.Found.Add(Answer("uuid:gone", new("http://127.0.0.1:1/d.xml"), Lan));
+        _discovery.Found.Add(Answer("uuid:gone", new("http://127.0.0.1:2/d.xml"), other));
+        Assert.Empty(await point.FindAsync(_discovery, "x", (_, _) => failed++, Ct));
+        Assert.Equal(1, failed);
         _discovery.Found.Clear();
         _discovery.Found.Add(Answer("uuid:renderer", stub.Location, Lan));
         var renderer = Assert.Single(await point.FindAsync(_discovery, "x", null, Ct));
