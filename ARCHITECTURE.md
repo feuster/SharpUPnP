@@ -475,7 +475,8 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
 - Mini player: small `Topmost` window. Log drawer: in-memory `ILogger` provider, bounded, showing renderer states,
   warnings and errors (the libraries do not log SOAP or GENA traffic).
 - Accessibility: keyboard operable, automation names on controls.
-- **Version pin:** Avalonia 11.3.x, because `LibVLCSharp.Avalonia` 3.10.2 is built against it. Avalonia 12 is a later upgrade.
+- **Versions:** Avalonia 12. `LibVLCSharp.Avalonia` 3.10.2 is built against Avalonia 11.3 and works with 12 (video, mini
+  player and closing checked on Windows x64).
 - **Video surface:** `VideoView` is a native child window that hides ordinary Avalonia controls placed over it,
   so controls sit outside it. `VideoView.Content` does overlay on Windows; on Linux that is unverified, so nothing
   essential may depend on it. On Linux the view requires X11 or XWayland.
@@ -536,7 +537,7 @@ Candidate versions as of 2026-12-23; pinned in phase 0.
 
 | Package | Version | License | Used by |
 |---|---|---|---|
-| Avalonia | 11.3.x | MIT | player |
+| Avalonia | 12.x | MIT | player |
 | LibVLCSharp, LibVLCSharp.Avalonia | 3.10.2 | LGPL-2.1-or-later | player |
 | VideoLAN.LibVLC.Windows | 3.0.24 | LGPL-2.1-or-later | player (Windows) |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | player |
