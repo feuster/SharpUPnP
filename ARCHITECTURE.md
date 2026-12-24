@@ -168,8 +168,9 @@ public sealed class FolderLibrary : IRefreshingLibrary;       // scans and watch
 ```
 
 The library interface is the extension point. `FolderLibrary` is the ready one: it builds the tree (folders, artists,
-albums) from audio, video and images, watches for changes (`FileSystemWatcher` plus a periodic rescan, since Linux
-watch limits can be exhausted), never follows links, and keeps its index in memory. Object and resource IDs are
+albums) from audio, video and images, watches for changes (`FileSystemWatcher`, inotify on Linux, plus a rescan
+every hour by default, since watching misses changes on network shares), never follows links, and keeps its index in
+memory. Tags are cached in a JSON file, so that a restart reads only new and changed files. Object and resource IDs are
 opaque and stable across restarts; paths are never taken from a request. Metadata comes from
 [ATL](https://www.nuget.org/packages/z440.atl.core) (audio tags, duration, cover art) and
 [MetadataExtractor](https://www.nuget.org/packages/MetadataExtractor) (image size and date, MP4/MOV/AVI duration and

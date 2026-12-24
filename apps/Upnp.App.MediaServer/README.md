@@ -13,7 +13,14 @@ Settings (`appsettings.json`, section `MediaServer`, or the command line):
 | `Folders` | The media folders. Required. |
 | `FriendlyName` | Name shown by control points. |
 | `Port` | HTTP port; 0 picks a free one on every address. Set a fixed one for firewall rules. |
-| `StateDirectory` | Where the device ID is kept. |
+| `StateDirectory` | Where the device ID and the tag cache (`metadata.json`) are kept. |
+| `RescanInterval` | `hh:mm:ss` between full rescans, default `01:00:00`; `00:00:00` for never. |
+
+Changes are noticed at once by watching the folders (inotify on Linux). The rescan catches what watching misses:
+changes another computer makes on a network share, above all. Switch it off only for local disks that are always
+mounted. A folder that cannot be watched is rescanned every 5 minutes regardless.
+
+The tag cache holds file paths and tags. It only saves time at the next start and may be deleted.
 
 Published by extension: audio (MP3, FLAC, M4A, AAC, OGG, Opus, WAV, AIFF, WMA, APE, WavPack, DSD, AC3, DTS and more),
 video (MP4, MKV, WebM, AVI, DivX, MOV, MPEG, TS, M2TS, VOB, WMV, FLV, 3GP, OGV) and images (JPEG, PNG, GIF, BMP,

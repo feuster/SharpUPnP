@@ -15,7 +15,7 @@ public static class DeviceIdentity
         if (name is "" or "." or ".." || name.AsSpan().IndexOfAny('/', '\\') >= 0
             || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             throw new ArgumentException("The name must be a plain file name.", nameof(name));
-        directory ??= DefaultDirectory();
+        directory ??= DefaultDirectory;
         var path = Path.Combine(directory, name + ".udn");
         if (Read(path) is { } stored) return stored;
 
@@ -50,12 +50,17 @@ public static class DeviceIdentity
             : null;
     }
 
-    private static string DefaultDirectory()
+    /// <summary>Where devices keep their state when no directory is given: the user's application data.</summary>
+    /// <exception cref="IOException">The system has no such folder.</exception>
+    public static string DefaultDirectory
     {
-        var data = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
-            Environment.SpecialFolderOption.DoNotVerify);
-        return data.Length > 0
-            ? Path.Combine(data, "SharpUPnP")
-            : throw new IOException("There is no application data folder; pass a directory.");
+        get
+        {
+            var data = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
+                Environment.SpecialFolderOption.DoNotVerify);
+            return data.Length > 0
+                ? Path.Combine(data, "SharpUPnP")
+                : throw new IOException("There is no application data folder; pass a directory.");
+        }
     }
 }

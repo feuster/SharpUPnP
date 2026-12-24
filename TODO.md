@@ -116,6 +116,8 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] Scanner keeps the previous index in memory; names differing only in unpaired surrogates share an ID
 - [ ] Network interfaces of the media server cannot be chosen
 
+- [ ] Media server: tag cache and rescan interval ([plan](docs/superpowers/plans/2026-12-24-tag-cache.md))
+
 ## Player library review, deferred
 
 - [ ] A folder is shown only after all its pages arrived; no overall time limit

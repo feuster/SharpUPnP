@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -24,6 +25,23 @@ if (folders.Folders.Count == 0)
     return 1;
 }
 
+if (settings["RescanInterval"] is { Length: > 0 } text)
+{
+    // Exactly hours, minutes and seconds: a bare "5" would otherwise mean five days.
+    if (!TimeSpan.TryParseExact(text, @"hh\:mm\:ss", CultureInfo.InvariantCulture, out var every)
+        || (every > TimeSpan.Zero && every < TimeSpan.FromMinutes(1)))
+    {
+        Console.Error.WriteLine("MediaServer:RescanInterval must be hh:mm:ss, at least 00:01:00, or 00:00:00 for never.");
+        return 1;
+    }
+    folders.RescanInterval = every;
+}
+// systemd sets STATE_DIRECTORY for a unit with StateDirectory=.
+var state = settings["StateDirectory"] is { Length: > 0 } directory
+    ? directory
+    : Environment.GetEnvironmentVariable("STATE_DIRECTORY") is { Length: > 0 } unit ? unit : DeviceIdentity.DefaultDirectory;
+folders.CacheFile = Path.Combine(state, "metadata.json");
+
 builder.Services.AddSingleton(folders);
 builder.Services.AddUpnpDeviceHost(o =>
 {
@@ -32,10 +50,7 @@ builder.Services.AddUpnpDeviceHost(o =>
 builder.Services.AddUpnpMediaServer<FolderLibrary>(o =>
 {
     if (settings["FriendlyName"] is { Length: > 0 } name) o.FriendlyName = name;
-    // systemd sets STATE_DIRECTORY for a unit with StateDirectory=.
-    o.StateDirectory = settings["StateDirectory"] is { Length: > 0 } directory
-        ? directory
-        : Environment.GetEnvironmentVariable("STATE_DIRECTORY");
+    o.StateDirectory = state;
 });
 
 var app = builder.Build();
