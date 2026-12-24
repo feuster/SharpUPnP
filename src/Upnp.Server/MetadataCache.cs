@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
@@ -21,9 +22,15 @@ internal sealed class MetadataCache(string file, ILogger logger)
 
     private Dictionary<string, CachedFile> _files = new(StringComparer.Ordinal);
     private bool _loaded, _unsaved;
+    private long _saved;
 
+    // One name, so that a kill while saving cannot pile files up.
+    private string Temporary => file + ".tmp";
+
+    /// <summary>Called when a scan starts.</summary>
     public void Load()
     {
+        _saved = Stopwatch.GetTimestamp();
         if (_loaded) return;
         _loaded = true;
         try
@@ -33,6 +40,8 @@ internal sealed class MetadataCache(string file, ILogger logger)
             var content = JsonSerializer.Deserialize(stream, CacheJson.Default.CacheContent);
             if (content?.Version != Version) return;
             _files = content.Files.ToDictionary(f => f.Path, StringComparer.Ordinal);
+            // Left by a kill while saving.
+            File.Delete(Temporary);
         }
         catch (Exception e)
         {
@@ -44,6 +53,21 @@ internal sealed class MetadataCache(string file, ILogger logger)
         _files.TryGetValue(path, out var known) && known.Size == size && known.Written == written
             ? known.Metadata
             : null;
+
+    /// <summary>Notes a file a running scan has read, and writes now and then. Nothing is removed: the scan
+    /// has not seen everything yet.</summary>
+    public void Add(CachedFile read, TimeSpan saveEvery)
+    {
+        _files[read.Path] = read;
+        _unsaved = true;
+        if (Stopwatch.GetElapsedTime(_saved) >= saveEvery) Save();
+    }
+
+    /// <summary>Writes what is not written yet.</summary>
+    public void Flush()
+    {
+        if (_unsaved) Save();
+    }
 
     /// <summary>Takes over what a scan found and writes it, if that changed anything.</summary>
     public void Update(Snapshot scan, IReadOnlyList<string> roots)
@@ -65,14 +89,14 @@ internal sealed class MetadataCache(string file, ILogger logger)
 
     private void Save()
     {
-        var temporary = $"{file}.{Guid.NewGuid():N}.tmp";
+        _saved = Stopwatch.GetTimestamp();
         try
         {
             if (System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(file)) is { } directory)
                 Directory.CreateDirectory(directory);
-            using (var stream = File.Create(temporary))
+            using (var stream = File.Create(Temporary))
                 JsonSerializer.Serialize(stream, new(Version, [.. _files.Values]), CacheJson.Default.CacheContent);
-            File.Move(temporary, file, overwrite: true);
+            File.Move(Temporary, file, overwrite: true);
             _unsaved = false;
         }
         catch (Exception e)
@@ -80,11 +104,11 @@ internal sealed class MetadataCache(string file, ILogger logger)
             logger.LogWarning(e, "The metadata cache {File} cannot be written", file);
             try
             {
-                File.Delete(temporary);
+                File.Delete(Temporary);
             }
             catch (Exception other) when (other is IOException or UnauthorizedAccessException)
             {
-                logger.LogDebug(other, "{File} stays behind", temporary);
+                logger.LogDebug(other, "{File} stays behind", Temporary);
             }
         }
     }

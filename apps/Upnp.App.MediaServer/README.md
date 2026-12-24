@@ -18,7 +18,8 @@ Settings (`appsettings.json`, section `MediaServer`, or the command line):
 
 Changes are noticed at once by watching the folders (inotify on Linux). The rescan catches what watching misses:
 changes another computer makes on a network share, above all. Switch it off only for local disks that are always
-mounted. A folder that cannot be watched is rescanned every 5 minutes regardless.
+mounted. A folder that cannot be watched is rescanned every 5 minutes regardless. A file that
+cannot be read, a locked one for example, is tried again after 5 minutes, then at doubling intervals.
 
 The tag cache holds file paths and tags. It only saves time at the next start and may be deleted. Delete it too
 if a tag editor kept both the size and the time of a file, so that the old tags stay.

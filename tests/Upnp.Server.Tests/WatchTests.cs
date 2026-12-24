@@ -100,6 +100,38 @@ public sealed class WatchTests : IDisposable
     }
 
     [Fact]
+    public async Task An_interval_longer_than_a_timer_can_wait_keeps_watching()
+    {
+        var library = Library(_folder.Root, TimeSpan.FromDays(60));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var run = library.RunAsync(stop.Token);
+        await Task.Delay(300, Ct);
+        _folder.File("a.wav", MediaFolder.Wav());
+        await Expect(library, "a");
+        await stop.CancelAsync();
+        await run;
+    }
+
+    // Unlocking a file raises no event, so only trying again finds its tags.
+    [Fact]
+    public async Task A_locked_file_is_tried_again_soon()
+    {
+        _folder.Song("a.wav", "Title", "Artist", "Album", 1);
+        var library = Library(_folder.Root, TimeSpan.Zero);
+        library.Options.FailedRetryInterval = TimeSpan.FromMilliseconds(200);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        Task run;
+        using (new FileStream(Path.Combine(_folder.Root, "a.wav"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            run = library.RunAsync(stop.Token);
+            await Expect(library, "a");
+        }
+        await Expect(library, "Title");
+        await stop.CancelAsync();
+        await run;
+    }
+
+    [Fact]
     public void Only_a_lost_watch_counts_as_one()
     {
         // An unreadable subfolder or a burst of changes leaves the watcher working.

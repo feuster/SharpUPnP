@@ -15,6 +15,12 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
     // For a folder that exists but cannot be watched completely.
     private static readonly TimeSpan Unwatched = TimeSpan.FromMinutes(5);
 
+    // Timers refuse to wait longer than 49 days, so long waits are taken in steps.
+    private static readonly TimeSpan MaxWait = TimeSpan.FromDays(1);
+
+    private string _unread = "";
+    private TimeSpan _retry;
+
     private readonly Channel<bool> _changes =
         Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
     private readonly Dictionary<string, FileSystemWatcher> _watchers = new(StringComparer.Ordinal);
@@ -67,6 +73,11 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
         if (Roots.Any(r => !missing.Contains(r) && (!_watchers.ContainsKey(r) || _partial.ContainsKey(r)))
             && due > Unwatched) due = Unwatched;
 
+        var unread = library.Unread;
+        if (unread != _unread) _retry = library.Options.FailedRetryInterval;
+        _unread = unread;
+        if (unread.Length > 0 && due > _retry) due = _retry;
+
         var since = Stopwatch.StartNew();
         while (true)
         {
@@ -74,8 +85,10 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
             if (wait != Timeout.InfiniteTimeSpan && wait <= TimeSpan.Zero)
             {
                 _renew = true;
+                _retry = _retry < MaxWait ? _retry * 2 : MaxWait;
                 return;
             }
+            if (wait > MaxWait) wait = MaxWait;
             if (missing.Count > 0 && (wait == Timeout.InfiniteTimeSpan || wait > library.Options.RetryInterval))
                 wait = library.Options.RetryInterval;
             using var timer = CancellationTokenSource.CreateLinkedTokenSource(ct);

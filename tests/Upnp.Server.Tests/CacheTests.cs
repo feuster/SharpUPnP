@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace Upnp.Server.Tests;
@@ -97,6 +98,71 @@ public sealed class CacheTests : IDisposable
         cache.Update(scan, [drive]);
         cache.Update(new Snapshot(), [drive]);
         Assert.Equal("Kept", cache.Find(song, 1, written)?.Title);
+    }
+
+    [Fact]
+    public async Task An_interrupted_first_scan_keeps_what_it_has_read()
+    {
+        var song = Song("Kept");
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var library = Halfway(stop.Cancel, TimeSpan.FromHours(1));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => library.ScanAsync(stop.Token));
+        Blank(song);
+        Assert.Equal("Kept", await Scan());
+    }
+
+    // A kill or a power cut gives no chance to save at the end.
+    [Fact]
+    public async Task A_long_scan_saves_as_it_goes()
+    {
+        Song("Kept");
+        var saved = false;
+        await Halfway(() => saved = File.Exists(Cache) && File.ReadAllText(Cache).Contains("a.wav"), TimeSpan.Zero)
+            .ScanAsync(Ct);
+        Assert.True(saved);
+    }
+
+    [Fact]
+    public async Task What_a_kill_while_saving_left_behind_is_removed()
+    {
+        Song("Kept");
+        await Scan();
+        File.WriteAllText(Cache + ".tmp", "{\"Ver");
+        await Scan();
+        Assert.False(File.Exists(Cache + ".tmp"));
+    }
+
+    [Fact]
+    public async Task A_scan_cancelled_after_publishing_still_tells()
+    {
+        Song("New");
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var library = new FolderLibrary(new() { Folders = { _folder.Root }, CacheFile = Cache },
+            new Hook(stop.Cancel, LogLevel.Information));
+        var told = false;
+        library.Changed += (_, _) => told = true;
+        await library.ScanAsync(stop.Token);
+        Assert.True(told);
+    }
+
+    // Calls back between two folders: the warning about the missing one is the only hook into a running scan.
+    private FolderLibrary Halfway(Action between, TimeSpan saveEvery) => new(new()
+    {
+        Folders = { _folder.Root, Path.Combine(_folder.Root, "..", "missing"), _folder.Outside },
+        CacheFile = Cache,
+        CacheInterval = saveEvery,
+    }, new Hook(between));
+
+    private sealed class Hook(Action called, LogLevel at = LogLevel.Warning) : ILogger<FolderLibrary>
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == at) called();
+        }
     }
 
     // A share that drops out must not leave "no tags" behind for good: the tag reader swallows the error.

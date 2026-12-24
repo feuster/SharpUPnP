@@ -19,6 +19,12 @@ public sealed class FolderLibraryOptions
     /// Holds paths and tags; null for no cache.</summary>
     public string? CacheFile { get; set; }
 
+    // How often a running scan writes the cache.
+    internal TimeSpan CacheInterval { get; set; } = TimeSpan.FromMinutes(1);
+
+    // When a file that could not be read is tried again; doubles while the same files stay unreadable.
+    internal TimeSpan FailedRetryInterval { get; set; } = TimeSpan.FromMinutes(5);
+
     // How often a missing folder is looked for.
     internal TimeSpan RetryInterval { get; set; } = TimeSpan.FromMinutes(1);
 
@@ -43,12 +49,16 @@ public sealed class FolderLibrary : IRefreshingLibrary
         Options = options;
         _logger = logger ?? NullLogger<FolderLibrary>.Instance;
         _cache = options.CacheFile is { Length: > 0 } file ? new(file, _logger) : null;
-        _scanner = new([.. options.Folders], _logger, _cache);
+        _scanner = new([.. options.Folders], _logger, _cache, options.CacheInterval);
         // Root and the three views exist before the first scan.
         _current = new FolderScanner([], _logger).Scan(new(), CancellationToken.None);
     }
 
     internal FolderLibraryOptions Options { get; }
+
+    // The files that could not be read, to notice when they are others.
+    internal string Unread => string.Join('\n', _current.Files.Where(f => f.Value.Metadata.Failed)
+        .Select(f => f.Key).Order(StringComparer.Ordinal));
 
     internal int Scans => Volatile.Read(ref _scans);
 
@@ -83,7 +93,16 @@ public sealed class FolderLibrary : IRefreshingLibrary
             var next = await Task.Run(() =>
             {
                 _cache?.Load();
-                return _scanner.Scan(previous, ct);
+                try
+                {
+                    return _scanner.Scan(previous, ct);
+                }
+                catch
+                {
+                    // What has been read need not be read again.
+                    _cache?.Flush();
+                    throw;
+                }
             }, ct).ConfigureAwait(false);
             Interlocked.Increment(ref _scans);
             var changed = next.Fingerprint != previous.Fingerprint;
@@ -94,7 +113,10 @@ public sealed class FolderLibrary : IRefreshingLibrary
                 Interlocked.Increment(ref _updateId);
                 _logger.LogInformation("{Count} media files", next.Files.Count);
             }
-            if (_cache is not null) await Task.Run(() => _cache.Update(next, [.. Options.Folders]), ct).ConfigureAwait(false);
+            // Not cancellable: what is published must be announced.
+            if (_cache is not null)
+                await Task.Run(() => _cache.Update(next, [.. Options.Folders]), CancellationToken.None)
+                    .ConfigureAwait(false);
             if (!changed) return;
         }
         finally
