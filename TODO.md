@@ -85,6 +85,9 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Web page for the shared files: browse, play or download them in a browser; open to the local network like UPnP
 - [ ] Web page: not tried on phones, Safari or Firefox; image previews load the whole picture (no thumbnails);
       no search
+- [ ] Web page: check the reworked video previews on Android Chrome
+- [ ] Web page: AC3 and DTS sound stays silent in browsers; proposed: convert the audio to Opus with a
+      user-installed ffmpeg into a cache file (checked by hand, not decided)
 - [ ] Web page: not tried as Windows service, systemd unit or from a release archive
 
 ## Phase 8 notes

@@ -43,16 +43,29 @@ function fileName(item) {
 // and playing needs one of them.
 let frames = [], framing = null;   // framing lets go of the running one and puts it back in the queue
 
+// A decoder that has no picture yet gives one colour all over, green on many phones.
+function blank(context, width, height) {
+  const seen = new Set();
+  for (let x = 1; x < 6; x++) {
+    for (let y = 1; y < 6; y++) seen.add(context.getImageData(width * x / 6, height * y / 6, 1, 1).data.join());
+  }
+  return seen.size === 1;
+}
+
 function nextFrame() {
   if (framing || viewer.open || frames.length === 0) return;
   const { url, image } = frames.shift();
-  const video = element('video', { muted: true, preload: 'metadata' });
+  // In the page and playing, if muted: phones load and decode nothing for a video that is neither.
+  const video = element('video', { muted: true, playsInline: true, preload: 'auto', className: 'grabber' });
+  video.setAttribute('aria-hidden', 'true');
   const release = () => {
     if (framing !== stop) return false;
     clearTimeout(timer);
     video.onloadedmetadata = video.onseeked = video.onerror = null;
+    video.pause();
     video.removeAttribute('src');
     video.load();
+    video.remove();
     framing = null;
     return true;
   };
@@ -60,18 +73,29 @@ function nextFrame() {
   // Does not go on: whoever stops it wants the connection.
   const stop = () => { if (release()) frames.unshift({ url, image }); };
   framing = stop;
-  const timer = setTimeout(done, 8000);
-  video.onloadedmetadata = () => { video.currentTime = Math.min(5, (video.duration || 0) / 3); };
-  video.onseeked = () => {
+  const timer = setTimeout(done, 15000);
+  const draw = () => {
+    if (framing !== stop) return;
     if (video.videoWidth) {
       const canvas = element('canvas', { width: 400, height: Math.round(400 * video.videoHeight / video.videoWidth) });
-      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      const context = canvas.getContext('2d');
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
       // Put in place of the icon: an address made from the canvas would be refused by the page's policy.
-      image.replaceWith(canvas);
+      if (!blank(context, canvas.width, canvas.height)) image.replaceWith(canvas);
     }
     done();
   };
+  video.onloadedmetadata = () => { video.currentTime = Math.min(5, (video.duration || 0) / 3); };
+  video.onseeked = () => {
+    video.onseeked = null;
+    // Wait for a frame that was really shown; "seeked" alone can come before there is one.
+    const shown = () => 'requestVideoFrameCallback' in video
+      ? video.requestVideoFrameCallback(() => draw()) : setTimeout(draw, 300);
+    shown();
+    video.play().catch(() => setTimeout(draw, 300));
+  };
   video.onerror = done;
+  image.parentElement.append(video);
   video.src = url;
 }
 
