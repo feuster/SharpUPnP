@@ -78,7 +78,21 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] Player for macOS (LibVLC is set up for Windows and Linux only)
 - [x] LGPL and GPL texts are in the archives with a player; bundled LibVLC plugins that name the GPL are listed in
       THIRD-PARTY-NOTICES.md
-- [ ] Decide before distributing the Windows player: pass it on under the GPL, or leave out the four plugins that name it
+- [x] The Windows player leaves out the four LibVLC plugins that name the GPL
+- [x] Programs are single files; LibVLC for one architecture only
+- [x] `service install|start|stop|uninstall` in the media server; tried in Debian (WSL)
+- [ ] `service` commands on Windows: need an administrator, not run yet
+- [x] Windows setup (MSI) with optional service and firewall rules; Linux `install.sh`, tried in Debian (WSL)
+- [ ] Windows setup: install, change and uninstall not run yet (only built, validated and unpacked)
+- [ ] Icons and setup pictures: choose a proposal, then add the files named in `installer/README.md`
+- [ ] After choosing icons: player windows, web page icon, UPnP device icon, Linux AppImage of the player
+- [ ] Setups are not signed
+- [ ] The Windows setup runs the server program as SYSTEM to install the service: it unpacks its
+  libraries with GetTempPath2 (admin-only for SYSTEM on current Windows); not observed, older Windows 10 not checked
+- [x] Licence texts of the bundled components are in the archives (`licenses/components`, copied when a version changes)
+- [ ] Licence of libgcrypt and libgpg-error inside some LibVLC plugins: not checked in their source
+- [ ] Single-file player on Linux: unpacks, but not seen with a window (WSL lacks `libICE`)
+- [ ] Trimming would make the programs much smaller; left off, the trimmer warns in hundreds of places
 - [x] Archives run here: win-x64 (server, controller, player), linux-x64 in Debian (server as service, controller)
 
 ## Web access

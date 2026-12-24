@@ -7,3 +7,8 @@ obj/
 !/artifacts/packages/
 /artifacts/packages/*
 !/artifacts/packages/.gitkeep
+
+.wix/
+
+# Proposals and other scratch files
+/tmp/

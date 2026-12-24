@@ -285,7 +285,7 @@ The feed folder must exist before restore, hence the committed `.gitkeep`.
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <UpnpVersion>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</UpnpVersion>
     <Version>$(UpnpVersion)</Version>
-    <Authors>SharpUPnP Contributors</Authors>
+    <Authors>Alexander Feuster</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <DebugType>embedded</DebugType>
     <EmbedAllSources>true</EmbedAllSources>
@@ -513,9 +513,14 @@ Also usable with plain commands for scripts and headless hosts; `watch <renderer
 
 - Windows Firewall and Linux `ufw`/`firewalld` must allow inbound UDP 1900 and the HTTP port. Documented per app.
 - All apps need the ASP.NET Core runtime (because of `Upnp.WebServer`) or a self-contained publish.
+- Releases are single files. The media server and the controller unpack native libraries only; the Windows player
+  unpacks everything, as LibVLC looks for its plugins in folders. No trimming: it warns in hundreds of places.
+- The media server installs itself (`service install`) as a Windows service of `LocalService`, or as a systemd unit.
 - Publish targets (`publish-release.ps1`): `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, and `osx-x64`,
   `osx-arm64` without the player, whose LibVLC setup covers Windows and Linux only.
-- AOT: libraries are marked AOT compatible; server and controller may publish AOT, the player is JIT in 1.0.
+- Setups (`installer/`): a WiX 5 MSI per Windows architecture, whose optional service feature runs the server's own
+  `service` command, and `install.sh` in the Linux archives.
+- AOT: libraries are marked AOT compatible; releases are JIT.
 
 ### 7.3 Testing
 

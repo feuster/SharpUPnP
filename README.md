@@ -31,7 +31,8 @@ The packages are not published on a feed; they are built into `artifacts/package
 
 ## Release
 
-`./publish-release.ps1` (PowerShell 7.4 or later) builds self-contained archives into `artifacts/release/<version>`:
+`./publish-release.ps1` (PowerShell 7.4 or later) builds self-contained archives into `artifacts/release/<version>`, each program as a single file, and a setup for Windows
+(see [installer/README.md](installer/README.md); the Linux archives have an `install.sh`):
 
 ```
 ./publish-release.ps1                    # all targets
@@ -41,7 +42,7 @@ The packages are not published on a feed; they are built into `artifacts/package
 
 `<rid>` is `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64` or `osx-arm64`. The macOS archives have no
 player. Notices of the included components are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); notes for Linux
-and macOS are in the [media server README](apps/Upnp.App.MediaServer/README.md#release-archives).
+and macOS are in the [media server README](apps/Upnp.App.MediaServer/README.md#quick-start).
 
 ## Build
 

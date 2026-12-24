@@ -1,8 +1,8 @@
 #Requires -Version 7.4
 <#
 .SYNOPSIS
-Builds the self-contained release archives into artifacts/release/<version>, each program as a single file.
-Nothing is uploaded or tagged.
+Builds the self-contained release archives into artifacts/release/<version>, each program as a single file,
+and for Windows a setup (.msi) beside each. Nothing is uploaded or tagged.
 .EXAMPLE
 ./publish-release.ps1
 ./publish-release.ps1 -Rid linux-arm64 -NoMediaInfo
@@ -10,7 +10,8 @@ Nothing is uploaded or tagged.
 param(
     [ValidateSet('win-x64', 'win-arm64', 'linux-x64', 'linux-arm64', 'osx-x64', 'osx-arm64')]
     [string[]] $Rid = @('win-x64', 'win-arm64', 'linux-x64', 'linux-arm64', 'osx-x64', 'osx-arm64'),
-    [switch] $NoMediaInfo
+    [switch] $NoMediaInfo,
+    [switch] $NoSetup
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -33,7 +34,7 @@ function New-TarGz([string] $Folder, [string] $Archive) {
         foreach ($item in Get-ChildItem $Folder -Recurse -File) {
             $name = [IO.Path]::GetRelativePath($parent, $item.FullName).Replace('\', '/')
             $entry = [Formats.Tar.PaxTarEntry]::new([Formats.Tar.TarEntryType]::RegularFile, $name)
-            $runs = $item.Name -match '^(Upnp\.App\.(MediaServer|MediaPlayer|Controller)|createdump)$'
+            $runs = $item.Name -match '^(Upnp\.App\.(MediaServer|MediaPlayer|Controller)|createdump|install\.sh)$'
             $entry.Mode = [IO.UnixFileMode]($runs ? 493 : 420) # 0755 : 0644
             $entry.DataStream = $item.OpenRead()
             try { $tar.WriteEntry($entry) } finally { $entry.DataStream.Dispose() }
@@ -75,8 +76,17 @@ foreach ($target in $Rid) {
         $archive = Join-Path $release "$name.zip"
         if (Test-Path $archive) { Remove-Item $archive }
         [IO.Compression.ZipFile]::CreateFromDirectory($folder, $archive, 'Optimal', $true)
+        if (-not $NoSetup) {
+            ./installer/build-msi.ps1 -Staging $folder -Arch $target.Substring(4) -Version $version `
+                -Output (Join-Path $release "$name.msi")
+        }
     }
     else {
+        if ($target.StartsWith('linux')) {
+            Copy-Item installer/install.sh $folder
+            $icon = 'assets/icons/Upnp.App.MediaPlayer.png'
+            if (Test-Path $icon) { Copy-Item $icon (Join-Path $folder 'sharpupnp-player.png') }
+        }
         New-TarGz $folder (Join-Path $release "$name.tar.gz")
     }
 }
