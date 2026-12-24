@@ -42,11 +42,17 @@ public sealed class ConverterTests : IDisposable
     [Fact]
     public void Relative_path_entries_are_not_searched()
     {
-        var listed = Path.Combine(_folder.Outside, "listed");
-        Fake(listed);
-        var relative = Path.GetRelativePath(Environment.CurrentDirectory, listed);
-
-        Assert.Null(FFmpegConverter.Locate(null, _folder.Root, relative));
+        // Below the current directory: from another drive, as on a build server, there is no relative path to it.
+        var relative = "listed-" + Guid.NewGuid().ToString("n");
+        Fake(Path.GetFullPath(relative));
+        try
+        {
+            Assert.Null(FFmpegConverter.Locate(null, _folder.Root, relative));
+        }
+        finally
+        {
+            Directory.Delete(relative, recursive: true);
+        }
     }
 
     [Fact]
