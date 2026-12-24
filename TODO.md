@@ -83,11 +83,12 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 ## Web access
 
 - [x] Web page for the shared files: browse, play or download them in a browser; open to the local network like UPnP
-- [ ] Web page: not tried on phones, Safari or Firefox; image previews load the whole picture (no thumbnails);
+- [ ] Web page: tried on Android Chrome only, not on iPhone, Safari or Firefox; image previews load the whole picture (no thumbnails);
       no search
 - [x] Web page: play what browsers cannot with an installed ffmpeg, converted while playing, two at most
-- [ ] Web page conversion: not tried on a Raspberry Pi, phones, Safari (may refuse a stream without ranges) or
+- [ ] Web page conversion: not tried on a Raspberry Pi, iPhone, Safari (may refuse a stream without ranges) or
       Firefox; no subtitles or choice of audio track for converted files; HD is not scaled down
+- [ ] Media server: an AVI showed 2:28:55 instead of 1:28:55 (cached metadata; ffmpeg reads it right)
 - [ ] Web page: not tried as Windows service, systemd unit or from a release archive
 
 ## Phase 8 notes
