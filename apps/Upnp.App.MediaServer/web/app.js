@@ -93,7 +93,11 @@ function nextFrame() {
       taken = !blank(context, canvas.width, canvas.height);
       if (taken) image.replaceWith(canvas);
     }
-    done(taken ? undefined : true);
+    if (taken) return done();
+    // Not even the length after all this time: most likely a format the browser says nothing about. The server
+    // is asked at once, so that the pictures behind this one do not wait.
+    if (!video.readyState && !job.silent) { job.silent = true; return done(false); }
+    done(true);
   };
   // When time is up, whatever is there is taken.
   const timer = setTimeout(draw, 15000);
@@ -125,7 +129,12 @@ function serverFrame(job) {
   const stop = () => { if (release()) { picture.removeAttribute('src'); frames.unshift(job); } };
   framing = stop;
   picture.onload = () => { if (release()) { job.image.replaceWith(picture); nextFrame(); } };
-  picture.onerror = () => { if (release()) nextFrame(); };
+  picture.onerror = () => {
+    if (!release()) return;
+    // The server has none either, and the browser was only slow: one more try there.
+    if (job.silent && !job.again) { job.again = true; job.server = false; frames.push(job); }
+    nextFrame();
+  };
   picture.src = 'api/thumb?id=' + encodeURIComponent(job.id);
 }
 
@@ -263,7 +272,8 @@ function converted(media, item, about, box, fail) {
     ...about.tracks.map((language, i) => element('option', { value: i,
       textContent: 'Audio ' + (i + 1) + (language ? ' (' + language + ')' : '') }))) : null;
   if (tracks) controls.append(tracks);
-  if (box) {
+  // An iPhone can put no part of a page in full screen.
+  if (box && document.fullscreenEnabled) {
     const full = element('button', { type: 'button', className: 'full', textContent: 'Full screen',
       ariaPressed: String(!!document.fullscreenElement) });
     full.onclick = fullScreen;
