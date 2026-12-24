@@ -54,7 +54,8 @@ function blank(context, width, height) {
 
 function nextFrame() {
   if (framing || viewer.open || frames.length === 0) return;
-  const { url, image } = frames.shift();
+  const job = frames.shift();
+  const { url, image } = job;
   // In the page and playing, if muted: phones load and decode nothing for a video that is neither.
   const video = element('video', { muted: true, playsInline: true, preload: 'auto', className: 'grabber' });
   video.setAttribute('aria-hidden', 'true');
@@ -69,22 +70,30 @@ function nextFrame() {
     framing = null;
     return true;
   };
-  const done = () => { if (release()) nextFrame(); };
+  // A phone may show no frame in time, above all for a tile scrolled away: later it often does.
+  const done = retry => {
+    if (!release()) return;
+    if (retry && (job.tries = (job.tries || 0) + 1) < 3) frames.push(job);
+    nextFrame();
+  };
   // Does not go on: whoever stops it wants the connection.
-  const stop = () => { if (release()) frames.unshift({ url, image }); };
+  const stop = () => { if (release()) frames.unshift(job); };
   framing = stop;
-  const timer = setTimeout(done, 15000);
   const draw = () => {
     if (framing !== stop) return;
+    let taken = false;
     if (video.videoWidth) {
       const canvas = element('canvas', { width: 400, height: Math.round(400 * video.videoHeight / video.videoWidth) });
       const context = canvas.getContext('2d');
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
       // Put in place of the icon: an address made from the canvas would be refused by the page's policy.
-      if (!blank(context, canvas.width, canvas.height)) image.replaceWith(canvas);
+      taken = !blank(context, canvas.width, canvas.height);
+      if (taken) image.replaceWith(canvas);
     }
-    done();
+    done(!taken);
   };
+  // When time is up, whatever is there is taken.
+  const timer = setTimeout(draw, 15000);
   video.onloadedmetadata = () => { video.currentTime = Math.min(5, (video.duration || 0) / 3); };
   video.onseeked = () => {
     video.onseeked = null;
@@ -94,7 +103,8 @@ function nextFrame() {
     shown();
     video.play().catch(() => setTimeout(draw, 300));
   };
-  video.onerror = done;
+  // A format the browser does not play: not tried again.
+  video.onerror = () => done(false);
   image.parentElement.append(video);
   video.src = url;
 }

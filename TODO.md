@@ -85,9 +85,11 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Web page for the shared files: browse, play or download them in a browser; open to the local network like UPnP
 - [ ] Web page: not tried on phones, Safari or Firefox; image previews load the whole picture (no thumbnails);
       no search
-- [ ] Web page: check the reworked video previews on Android Chrome
-- [ ] Web page: AC3 and DTS sound stays silent in browsers; proposed: convert the audio to Opus with a
-      user-installed ffmpeg into a cache file (checked by hand, not decided)
+- [ ] Web page: AC3/DTS sound and formats such as AVI, MPEG-2, HEVC or WMV do not play in browsers. Proposed,
+      not decided: a user-installed ffmpeg converts while playing into one continuous stream (tried by hand; no
+      cache, own seek bar needed). HLS segments made on demand failed for MPEG-2 and WMV in Chrome
+- [ ] Web page: ffmpeg lookup, proposed: MediaServer:FFmpegPath, then beside the program, then absolute PATH entries;
+      never by bare name (Windows also searches the current folder)
 - [ ] Web page: not tried as Windows service, systemd unit or from a release archive
 
 ## Phase 8 notes
