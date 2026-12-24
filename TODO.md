@@ -121,7 +121,6 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] A folder is shown only after all its pages arrived; no overall time limit
 - [ ] One device that does not answer delays the whole server list, and only the log says why
 - [ ] Closing the drawer can start a search when no server was found
-- [ ] Backspace at the server list makes a later Refresh move the focus into the list
+- [ ] Backspace at the server list, or an empty or failed folder, makes a later Refresh move the focus into the list
 - [ ] An entry without a title is a blank line
 - [ ] Some errors are logged twice
-- [ ] By hand: keyboard in an empty or hanging folder
