@@ -34,17 +34,34 @@
     <StackPanel DockPanel.Dock="Bottom" Margin="12,6">
       <TextBlock Text="{Binding NowPlaying.Title}" FontSize="18" FontWeight="SemiBold"
                  TextTrimming="CharacterEllipsis" />
-      <TextBlock Text="{Binding NowPlaying.Details}" TextTrimming="CharacterEllipsis" />
-      <SelectableTextBlock Text="{Binding NowPlaying.Address}" Opacity="0.7"
-                           IsVisible="{Binding NowPlaying.Address, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <!-- Only the title while idle: the stage needs the room. -->
+      <StackPanel IsVisible="{Binding !NowPlaying.IsIdle}">
+        <TextBlock Text="{Binding NowPlaying.Details}" TextTrimming="CharacterEllipsis" />
+        <SelectableTextBlock Text="{Binding NowPlaying.Address}" Opacity="0.7"
+                             IsVisible="{Binding NowPlaying.Address, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
     </StackPanel>
     <views:LibraryDrawer DockPanel.Dock="Left" Width="320" IsVisible="{Binding #LibraryButton.IsChecked}" />
     <views:LogDrawer DockPanel.Dock="Right" Width="380" IsVisible="{Binding #LogButton.IsChecked}" />
     <!-- The video surface is a window of its own: nothing can lie on top of it. -->
     <Panel Background="Black">
       <vlc:VideoView Name="Video" IsVisible="{Binding NowPlaying.ShowsVideo}" />
-      <Image Name="Cover" Margin="16" IsVisible="{Binding !NowPlaying.ShowsVideo}"
+      <Image Name="Cover" Margin="16" IsVisible="{Binding NowPlaying.ShowsCover}"
              AutomationProperties.Name="Album art" />
+      <!-- The stage is black in both themes. -->
+      <ThemeVariantScope RequestedThemeVariant="Dark" IsVisible="{Binding NowPlaying.IsIdle}">
+        <ScrollViewer>
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24,8" Spacing="8">
+          <TextBlock Text="Ready to play" FontSize="28" FontWeight="SemiBold" Foreground="White"
+                     TextAlignment="Center" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Network.Name}" FontSize="18" Foreground="White" TextAlignment="Center"
+                     TextWrapping="Wrap" />
+          <TextBlock Text="Choose this name in a UPnP app to play on this computer." Foreground="White" Opacity="0.7"
+                     TextAlignment="Center" TextWrapping="Wrap" />
+          <Button Content="Open library" Click="OnOpenLibrary" HorizontalAlignment="Center" Margin="0,8,0,0" />
+        </StackPanel>
+        </ScrollViewer>
+      </ThemeVariantScope>
     </Panel>
   </DockPanel>
 </Window>

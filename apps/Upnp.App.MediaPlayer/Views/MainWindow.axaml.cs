@@ -133,6 +133,15 @@ public sealed partial class MainWindow : Window
         return size.Width > ArtWidth ? Bitmap.DecodeToWidth(content, ArtWidth) : new Bitmap(content);
     }
 
+    private void OnOpenLibrary(object? sender, RoutedEventArgs e)
+    {
+        var button = this.FindControl<ToggleButton>("LibraryButton")!;
+        button.IsChecked = true;
+        OnLibrary(button, e);
+        // The button that was pressed stays behind the drawer: the keyboard goes on where the list is.
+        button.Focus(NavigationMethod.Tab);
+    }
+
     // The servers are looked for when the library is opened for the first time.
     private void OnLibrary(object? sender, RoutedEventArgs e)
     {

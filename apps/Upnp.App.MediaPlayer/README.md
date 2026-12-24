@@ -17,6 +17,8 @@ needs X11 or XWayland. A desktop system has the other libraries the window needs
 Keys: Space plays or pauses, Ctrl+M mutes, Ctrl+Up and Ctrl+Down change the volume. A focused button or list keeps the
 keys it uses itself. In a narrow window the library and the log take turns.
 
+While nothing plays, the window shows the name to choose in a controller and a button that opens the library.
+
 **Library** browses the media servers on the network and plays a file without any controller: Enter or a double
 click opens a folder or plays a file.
 

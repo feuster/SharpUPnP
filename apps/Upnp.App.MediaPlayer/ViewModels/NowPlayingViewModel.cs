@@ -10,7 +10,7 @@ public sealed class NowPlayingViewModel : ObservableObject, IDisposable
     private readonly Action<Action> _post;
     private string _title = "", _details = "", _address = "";
     private Uri? _art;
-    private bool _showsVideo;
+    private bool _showsVideo, _showsCover, _idle;
 
     public NowPlayingViewModel(IMediaRendererControl control, Action<Action> post)
     {
@@ -30,6 +30,11 @@ public sealed class NowPlayingViewModel : ObservableObject, IDisposable
     /// <summary>False for sound, where the cover takes the place of the picture.</summary>
     public bool ShowsVideo { get => _showsVideo; private set => SetProperty(ref _showsVideo, value); }
 
+    public bool ShowsCover { get => _showsCover; private set => SetProperty(ref _showsCover, value); }
+
+    /// <summary>Nothing plays: the stage tells how to play something.</summary>
+    public bool IsIdle { get => _idle; private set => SetProperty(ref _idle, value); }
+
     public void Dispose() => _control.StateChanged -= OnState;
 
     private void OnState(object? sender, RendererState state) => _post(Apply);
@@ -44,7 +49,9 @@ public sealed class NowPlayingViewModel : ObservableObject, IDisposable
             .Where(s => !string.IsNullOrWhiteSpace(s))));
         Address = Text.Clean(state.Uri?.AbsoluteUri);
         Art = item?.AlbumArtUri is { IsAbsoluteUri: true, Scheme: "http" or "https" } art ? art : null;
-        ShowsVideo = state.Uri is not null
+        IsIdle = state.Transport is TransportState.NoMediaPresent or TransportState.Stopped;
+        ShowsVideo = !IsIdle
             && item?.UpnpClass.StartsWith("object.item.audioItem", StringComparison.Ordinal) != true;
+        ShowsCover = !IsIdle && !ShowsVideo;
     }
 }

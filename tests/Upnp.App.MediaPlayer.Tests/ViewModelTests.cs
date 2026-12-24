@@ -213,9 +213,33 @@ public sealed class ViewModelTests : IAsyncDisposable
         Assert.False(playing.ShowsVideo);
 
         await _control.SetUriAsync(new("http://host/films/a%20b.mkv"), null, Ct);
+        await _control.PlayAsync(Ct);
         Assert.Equal("a b.mkv", playing.Title);
         Assert.Null(playing.Art);
         Assert.True(playing.ShowsVideo);
+    }
+
+    [Fact]
+    public async Task The_idle_screen_shows_while_nothing_plays()
+    {
+        using var playing = new NowPlayingViewModel(_control, a => a());
+        Assert.True(playing.IsIdle);
+        Assert.False(playing.ShowsCover);
+
+        await _control.SetUriAsync(new("http://host/a.mp3"), Metadata, Ct);
+        Assert.True(playing.IsIdle);
+
+        await _control.PlayAsync(Ct);
+        Assert.False(playing.IsIdle);
+        Assert.True(playing.ShowsCover);
+
+        await _control.PauseAsync(Ct);
+        Assert.False(playing.IsIdle);
+
+        await _control.StopAsync(Ct);
+        Assert.True(playing.IsIdle);
+        Assert.False(playing.ShowsCover);
+        Assert.False(playing.ShowsVideo);
     }
 
     [Fact]
