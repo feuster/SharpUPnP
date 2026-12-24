@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using Upnp.Core;
@@ -10,9 +12,14 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
     // Continuous writing must not put a scan off for ever.
     private const int MaxDebounceRounds = 15;
 
+    // For a folder that exists but cannot be watched.
+    private static readonly TimeSpan Unwatched = TimeSpan.FromMinutes(5);
+
     private readonly Channel<bool> _changes =
         Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
     private readonly Dictionary<string, FileSystemWatcher> _watchers = new(StringComparer.Ordinal);
+    // Folders whose watcher gave up, and when.
+    private readonly ConcurrentDictionary<string, long> _failed = new(StringComparer.Ordinal);
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -45,17 +52,33 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
         _watchers.Clear();
     }
 
+    private IEnumerable<string> Roots => library.Options.Folders.Select(Path.GetFullPath).Distinct();
+
+    // Returns on a change, when a missing folder appears, or when the next rescan is due.
     private async Task NextAsync(CancellationToken ct)
     {
-        using var interval = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        interval.CancelAfter(library.Options.RescanInterval);
-        try
+        var missing = Roots.Where(r => !Directory.Exists(r)).ToList();
+        var due = library.Options.RescanInterval is var every && every > TimeSpan.Zero ? every : TimeSpan.MaxValue;
+        if (Roots.Any(r => !_watchers.ContainsKey(r) && !missing.Contains(r)) && due > Unwatched) due = Unwatched;
+
+        var since = Stopwatch.StartNew();
+        while (true)
         {
-            await _changes.Reader.ReadAsync(interval.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            return;
+            var wait = due == TimeSpan.MaxValue ? Timeout.InfiniteTimeSpan : due - since.Elapsed;
+            if (wait != Timeout.InfiniteTimeSpan && wait <= TimeSpan.Zero) return;
+            if (missing.Count > 0 && (wait == Timeout.InfiniteTimeSpan || wait > library.Options.RetryInterval))
+                wait = library.Options.RetryInterval;
+            using var timer = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timer.CancelAfter(wait);
+            try
+            {
+                await _changes.Reader.ReadAsync(timer.Token).ConfigureAwait(false);
+                break;
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                if (missing.Exists(Directory.Exists)) return;
+            }
         }
 
         for (var round = 0; round < MaxDebounceRounds; round++)
@@ -67,12 +90,17 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
 
     private void Watch()
     {
-        foreach (var root in library.Options.Folders.Select(Path.GetFullPath).Distinct())
+        foreach (var root in Roots)
         {
-            if (!Directory.Exists(root))
+            var exists = Directory.Exists(root);
+            var failed = _failed.TryGetValue(root, out var at);
+            if (!exists || failed)
             {
                 if (_watchers.Remove(root, out var gone)) gone.Dispose();
-                continue;
+                // A new watcher that fails at once would cause one scan after the other.
+                if (exists && Stopwatch.GetElapsedTime(at) < Unwatched) continue;
+                _failed.TryRemove(root, out _);
+                if (!exists) continue;
             }
             if (_watchers.ContainsKey(root)) continue;
             FileSystemWatcher? watcher = null;
@@ -87,6 +115,9 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
                 watcher.Error += (_, e) =>
                 {
                     logger.LogWarning(e.GetException(), "Watching {Folder} lost events", root);
+                    // After an overflow the watcher goes on. Anything else may have left it dead or partly deaf.
+                    if (e.GetException() is not InternalBufferOverflowException)
+                        _failed[root] = Stopwatch.GetTimestamp();
                     _changes.Writer.TryWrite(true);
                 };
                 watcher.EnableRaisingEvents = true;

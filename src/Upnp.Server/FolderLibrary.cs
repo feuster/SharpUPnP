@@ -11,8 +11,16 @@ public sealed class FolderLibraryOptions
     /// <summary>The media folders. One that is missing is skipped until it appears.</summary>
     public IList<string> Folders { get; } = [];
 
-    /// <summary>How often everything is read again, whether or not a change was noticed.</summary>
-    public TimeSpan RescanInterval { get; set; } = TimeSpan.FromMinutes(5);
+    /// <summary>How often everything is read again, whether or not a change was noticed; zero for never.
+    /// Changes made on a network share by another computer are only found this way.</summary>
+    public TimeSpan RescanInterval { get; set; } = TimeSpan.FromHours(1);
+
+    /// <summary>Where tags are kept across restarts, so that only new and changed files are read again.
+    /// Holds paths and tags; null for no cache.</summary>
+    public string? CacheFile { get; set; }
+
+    // How often a missing folder is looked for.
+    internal TimeSpan RetryInterval { get; set; } = TimeSpan.FromMinutes(1);
 
     /// <summary>How long it must be quiet after a change before the folders are read.</summary>
     public TimeSpan Debounce { get; set; } = TimeSpan.FromSeconds(2);
@@ -23,6 +31,8 @@ public sealed class FolderLibrary : IRefreshingLibrary
 {
     private readonly ILogger _logger;
     private readonly FolderScanner _scanner;
+    private readonly MetadataCache? _cache;
+    private int _scans;
     private readonly SemaphoreSlim _scan = new(1, 1);
     private volatile Snapshot _current;
     private uint _updateId = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -32,12 +42,15 @@ public sealed class FolderLibrary : IRefreshingLibrary
     {
         Options = options;
         _logger = logger ?? NullLogger<FolderLibrary>.Instance;
-        _scanner = new([.. options.Folders], _logger);
+        _cache = options.CacheFile is { Length: > 0 } file ? new(file, _logger) : null;
+        _scanner = new([.. options.Folders], _logger, _cache);
         // Root and the three views exist before the first scan.
         _current = new FolderScanner([], _logger).Scan(new(), CancellationToken.None);
     }
 
     internal FolderLibraryOptions Options { get; }
+
+    internal int Scans => Volatile.Read(ref _scans);
 
     /// <inheritdoc/>
     public IReadOnlyList<string> MimeTypes => MediaFormats.MimeTypes;
@@ -62,11 +75,22 @@ public sealed class FolderLibrary : IRefreshingLibrary
         try
         {
             var previous = _current;
-            var next = await Task.Run(() => _scanner.Scan(previous, ct), ct).ConfigureAwait(false);
-            if (next.Fingerprint == previous.Fingerprint) return;
-            _current = next;
-            Interlocked.Increment(ref _updateId);
-            _logger.LogInformation("{Count} media files", next.Files.Count);
+            var next = await Task.Run(() =>
+            {
+                _cache?.Load();
+                return _scanner.Scan(previous, ct);
+            }, ct).ConfigureAwait(false);
+            Interlocked.Increment(ref _scans);
+            var changed = next.Fingerprint != previous.Fingerprint;
+            // Published first: writing the cache need not be waited for.
+            if (changed)
+            {
+                _current = next;
+                Interlocked.Increment(ref _updateId);
+                _logger.LogInformation("{Count} media files", next.Files.Count);
+            }
+            if (_cache is not null) await Task.Run(() => _cache.Update(next, [.. Options.Folders]), ct).ConfigureAwait(false);
+            if (!changed) return;
         }
         finally
         {

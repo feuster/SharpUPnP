@@ -65,6 +65,26 @@ public sealed class WatchTests : IDisposable
     }
 
     [Fact]
+    public async Task Without_an_interval_nothing_is_scanned_again_but_a_missing_folder_is_awaited()
+    {
+        var later = Path.Combine(_folder.Root, "later");
+        var library = Library(later, TimeSpan.Zero);
+        library.Options.RetryInterval = TimeSpan.FromMilliseconds(100);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var run = library.RunAsync(stop.Token);
+        await Task.Delay(600, Ct);
+        Assert.Equal(1, library.Scans);
+        _folder.File("later/x.wav", MediaFolder.Wav());
+        await Expect(library, "x");
+        await Task.Delay(600, Ct);
+        var scans = library.Scans;
+        await Task.Delay(600, Ct);
+        Assert.Equal(scans, library.Scans);
+        await stop.CancelAsync();
+        await run;
+    }
+
+    [Fact]
     public async Task Stopping_during_a_scan_ends_cleanly()
     {
         for (var i = 0; i < 200; i++) _folder.File($"f{i}/x.wav", MediaFolder.Wav());

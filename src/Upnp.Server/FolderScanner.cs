@@ -28,7 +28,7 @@ internal sealed class Snapshot
 }
 
 /// <summary>Reads the folders into a tree: Folders, Artists, Albums.</summary>
-internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger)
+internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger, MetadataCache? cache = null)
 {
     private const int MaxDepth = 32;
 
@@ -166,7 +166,7 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger)
         var metadata = _previous.Files.TryGetValue(file.FullName, out var known)
             && known.Size == size && known.Written == written && !known.Metadata.Failed
                 ? known.Metadata
-                : MediaMetadata.Read(file.FullName, kind, mime);
+                : cache?.Find(file.FullName, size, written) ?? MediaMetadata.Read(file.FullName, kind, mime);
         _next.Files[file.FullName] = (size, written, metadata);
 
         var key = Hash($"file|{root}|{Relative(root, file.FullName)}");

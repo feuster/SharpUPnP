@@ -1,0 +1,91 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
+
+namespace Upnp.Server;
+
+/// <summary>What one file said about itself, and which state of the file said it.</summary>
+internal sealed record CachedFile(string Path, long Size, DateTime Written, MediaMetadata Metadata);
+
+// Raise Version whenever the metadata is read differently, or old answers live on.
+internal sealed record CacheContent(int Version, List<CachedFile> Files);
+
+[JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault)]
+[JsonSerializable(typeof(CacheContent))]
+internal sealed partial class CacheJson : JsonSerializerContext;
+
+/// <summary>Keeps metadata across restarts in a JSON file. Losing the file costs only time.</summary>
+internal sealed class MetadataCache(string file, ILogger logger)
+{
+    private const int Version = 1;
+
+    private Dictionary<string, CachedFile> _files = new(StringComparer.Ordinal);
+    private bool _loaded, _unsaved;
+
+    public void Load()
+    {
+        if (_loaded) return;
+        _loaded = true;
+        try
+        {
+            if (!File.Exists(file)) return;
+            using var stream = File.OpenRead(file);
+            var content = JsonSerializer.Deserialize(stream, CacheJson.Default.CacheContent);
+            if (content?.Version != Version) return;
+            _files = content.Files.ToDictionary(f => f.Path, StringComparer.Ordinal);
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "The metadata cache {File} is not used", file);
+        }
+    }
+
+    public MediaMetadata? Find(string path, long size, DateTime written) =>
+        _files.TryGetValue(path, out var known) && known.Size == size && known.Written == written
+            ? known.Metadata
+            : null;
+
+    /// <summary>Takes over what a scan found and writes it, if that changed anything.</summary>
+    public void Update(Snapshot scan, IReadOnlyList<string> roots)
+    {
+        var next = scan.Files.Where(f => !f.Value.Metadata.Failed).ToDictionary(f => f.Key,
+            f => new CachedFile(f.Key, f.Value.Size, f.Value.Written, f.Value.Metadata), StringComparer.Ordinal);
+        // A folder without any file may be a disk that is not mounted yet: what is known of it stays.
+        var silent = roots.Select(r => System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(r))
+                + System.IO.Path.DirectorySeparatorChar)
+            .Where(r => !scan.Files.Keys.Any(k => k.StartsWith(r, StringComparison.Ordinal))).ToList();
+        foreach (var (path, known) in _files)
+            if (silent.Any(r => path.StartsWith(r, StringComparison.Ordinal))) next.TryAdd(path, known);
+
+        _unsaved |= next.Count != _files.Count
+            || next.Any(f => !_files.TryGetValue(f.Key, out var old) || old != f.Value);
+        _files = next;
+        if (_unsaved) Save();
+    }
+
+    private void Save()
+    {
+        var temporary = $"{file}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            if (System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(file)) is { } directory)
+                Directory.CreateDirectory(directory);
+            using (var stream = File.Create(temporary))
+                JsonSerializer.Serialize(stream, new(Version, [.. _files.Values]), CacheJson.Default.CacheContent);
+            File.Move(temporary, file, overwrite: true);
+            _unsaved = false;
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "The metadata cache {File} cannot be written", file);
+            try
+            {
+                File.Delete(temporary);
+            }
+            catch (Exception other) when (other is IOException or UnauthorizedAccessException)
+            {
+                logger.LogDebug(other, "{File} stays behind", temporary);
+            }
+        }
+    }
+}
