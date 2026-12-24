@@ -62,6 +62,8 @@ foreach ($target in $Rid) {
         dotnet publish "apps/Upnp.App.$($app.Value)" -c Release -r $target --self-contained `
             -o (Join-Path $folder $app.Key) "-p:BundleMediaInfo=$bundle" `
             -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true "-p:$unpack=true"
+        # Debug symbols of SkiaSharp and HarfBuzz: tens of megabytes beside the player.
+        Remove-Item (Join-Path $folder "$($app.Key)/*.pdb")
     }
     Copy-Item LICENSE, THIRD-PARTY-NOTICES.md $folder
     # The player holds LibVLCSharp everywhere, and on Windows LibVLC too.

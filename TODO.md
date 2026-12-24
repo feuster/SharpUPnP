@@ -39,9 +39,13 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 
 ## Open points
 
-- [ ] DLNA header values: verify against real devices
-- [ ] ARM64 playback: needs test hardware
-- [ ] Real Linux desktop: playback, audio, `VideoView.Content` overlay
+- [x] DLNA header values checked on the network (2026-12-24): where the other servers (two FRITZ!Box, two MiniDLNA)
+      send `contentFeatures.dlna.org`, OP, CI and FLAGS have our values; they add `DLNA.ORG_PN`, which we leave out.
+      The FRITZ!Box send `*` for JPEG (one of them) and no `transferMode`; of the MiniDLNA servers one file each was
+      read. A Technisat AudioMaster MR3, a DIGITRADIO 143 and a Wegavision TV played our MP3 or MP4 with pause and
+      seek, the TV also a JPEG
+- [ ] `TransportTests.A_controller_plays_a_track` failed once in a full library run (2026-12-24) and passed in the
+      eleven runs after it; cause not found
 - [x] Discovery between two machines (phase 2): Windows and Debian, both directions, IPv4 and IPv6, 2026-12-23
 - [x] SSDP minor: a change during `ssdp:update` keeps the announced `BOOTID`; unicast search to a second address of one
       subnet is answered; a flood of spoofed sources no longer resets the reply limit of a busy one; no pause after
@@ -57,9 +61,6 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       entries, `channel` spelled either way
 - [x] Hosting, minor: hanging callbacks, teardown, missing out arguments, early actions, failing `GetEventedState`,
       404 for an unknown service, publisher not told again, expiry by elapsed time, `DeviceIdentity` errors
-- [ ] Hosting: the same link-local address on two interfaces is served once; needs such interfaces to test
-- [ ] Hosting, to check: listener after sleep/resume with an unchanged address; link-local callbacks on real
-      interfaces; a control point on a second machine
 
 ## Media format detection
 
@@ -69,12 +70,10 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       layer, no native code shipped: the library is installed from mediaarea.net or the distribution). Codecs are left
       out, DIDL-Lite has no field for them. `MediaInfo.Core.Native` rejected: third-party publisher, unsigned binaries
 - [x] MediaInfo library bundled with the media server (`-p:BundleMediaInfo=false` leaves it out)
-- [ ] MediaInfo, to check: macOS and ARM64 (run on Windows x64 and Debian x64 only)
 
 ## Release
 
 - [x] `publish-release.ps1`: self-contained archives for six RIDs, notices and checksums
-- [ ] Run the archives on macOS, Windows ARM64 and a Raspberry Pi
 - [ ] Player for macOS (LibVLC is set up for Windows and Linux only)
 - [x] LGPL and GPL texts are in the archives with a player; bundled LibVLC plugins that name the GPL are listed in
       THIRD-PARTY-NOTICES.md
@@ -86,26 +85,26 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] Windows setup: install, change and uninstall not run yet (only built, validated and unpacked)
 - [x] Icons and setup pictures ("Triad"): programs, player windows, web page and Windows setup
 - [x] UPnP device icons of server and player (`IUpnpDevice.Icons`)
-- [ ] Linux AppImage of the player
+- [x] Linux AppImage of the player (`installer/build-appimage.ps1`; x86_64 starts in WSL)
 - [ ] Setups are not signed
 - [ ] The Windows setup runs the server program as SYSTEM to install the service: it unpacks its
   libraries with GetTempPath2 (admin-only for SYSTEM on current Windows); not observed, older Windows 10 not checked
 - [x] Licence texts of the bundled components are in the archives (`licenses/components`, copied when a version changes)
-- [ ] Licence of libgcrypt and libgpg-error inside some LibVLC plugins: not checked in their source
-- [ ] Single-file player on Linux: unpacks, but not seen with a window (WSL lacks `libICE`)
-- [ ] Trimming would make the programs much smaller; left off, the trimmer warns in hundreds of places
+- [x] libgcrypt 1.12.2 and libgpg-error 1.61 inside LibVLC plugins: LGPL; the libgcrypt notices are in the archives
+- [x] Single-file player on Linux opens its window (AppImage in WSL; it said that LibVLC is missing)
+- [x] Trimming: rejected, the trimmer warns in hundreds of places; may be tried again with a later .NET version
 - [x] Archives run here: win-x64 (server, controller, player), linux-x64 in Debian (server as service, controller)
 
 ## Web access
 
 - [x] Web page for the shared files: browse, play or download them in a browser; open to the local network like UPnP
 - [x] Web page: search by title, small previews of photos, choice of the sound track, HD converted to 1080p at most
-- [ ] Web page: tried on Android Chrome and desktop Chrome only, not on iPhone, Safari or Firefox
+- [x] Web page: tried with Playwright in Chromium, Firefox, WebKit and WebKit with an iPhone profile; fixed: the dead
+      full screen button on iPhones, and previews waiting 45 s for a format the browser says nothing about
 - [x] Web page: play what browsers cannot with an installed ffmpeg, converted while playing, two at most
 - [x] Web page: previews from the server, full screen by double click, controls that hide, rotation with the phone
       (checked by the user on Android)
-- [ ] Web page conversion: not tried on a Raspberry Pi, iPhone, Safari (may refuse a stream without ranges) or
-      Firefox; no subtitles
+- [ ] Web page conversion: no subtitles
 - [x] Media server: AVI files of an hour or more showed too long a duration (MetadataExtractor counts full hours
       twice; corrected, and the tag cache is read again)
 - [x] Media server: systemd unit tried in Debian (WSL): start, web page, stop, restart after a kill; without
@@ -121,8 +120,8 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Player: accessibility tools can seek with the position slider
 - [x] Player: seeking (through UI Automation) and the settings window checked
 - [x] Player: UI review fixes (idle seek slider, narrow window, keyboard shortcuts, announced errors, theme error colour)
-- [ ] Player: idle screen that tells how to play something (proposed by the UI review, not decided)
-- [ ] Player: screen reader support on Linux needs Avalonia 12 (the player uses 11.3)
+- [x] Player: idle screen that tells how to play something (phase 8)
+- [x] Player: Avalonia 12, which brings screen reader support on Linux (not tried, see Untested)
 
 ## Phase 8 review, deferred
 
@@ -140,6 +139,8 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 ## Test devices
 
 - BubbleUPnP on an Android phone is available for future tests (controller and renderer checks)
+- On the network: AudioMaster MR3, DIGITRADIO 143 and Wegavision UHD (renderers); two FRITZ!Box and two MiniDLNA
+  servers. An MR3 in standby stopped answering UPnP for some minutes when media was sent to it
 
 ## Phase 7 review, deferred
 
@@ -156,13 +157,15 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Controller: absolute URLs of an IPv6 link-local device are accepted; control characters and direction marks are
       removed from titles; events end with an error when the local address changes; fewer large events are queued
 - [x] Controller: one host can take at most 32 of the watcher's 256 places (forged source addresses still can fill it)
-- [ ] Controller: LOCATION may point at another host of the subnet; volume assumes 0 to 100; needs real devices, as
-      stricter rules may lock some of them out
+- [ ] Controller: LOCATION may point at another host of the subnet (every device that answered an M-SEARCH here names its own
+      address, so a stricter rule would not lock them out); volume assumes 0 to 100 (the three renderers here announce that)
 - [x] Controller: Ctrl+C at a menu (checked by the user)
 - [x] Controller app: says that the search takes a few seconds
 - [x] Controller: media URLs may name any web host: intended (internet radio needs it)
-- [ ] DIGITRADIO 143 answers Pause with NO_MEDIA_PRESENT: check with a second control point; seek not tried on a device;
-      needs hardware
+- [x] DIGITRADIO 143: our controller pauses an MP3 it sent (seek checked by SOAP). While DAB plays, the radio reports
+      `NO_MEDIA_PRESENT` and answers Pause with "Transport is locked": live radio cannot be paused
+- [ ] DIGITRADIO 143: pause of a file played from a USB stick. The radio's USB entry stayed blocked
+      (`FS_NODE_BLOCKED`): insert a stick, start an MP3 and repeat
 
 ## Phase 5 review, deferred
 
@@ -177,7 +180,6 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] MediaServer app refuses an invalid Port setting
 - [x] Scanner frees the previous index; names differing in unpaired surrogates get IDs of their own
 - [x] Media server: network interfaces can be chosen, named by kind, number and MAC address
-- [ ] Media server: interface selection not tried on Linux (Wi-Fi detection)
 
 - [x] Media server: tag cache and rescan interval ([plan](docs/superpowers/plans/2026-12-24-tag-cache.md))
 
@@ -201,3 +203,18 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Backspace at the server list, or an empty folder, no longer moves the focus at a later Refresh
 - [x] An entry without a title says so
 - [x] An error that several layers report is logged once
+
+## Untested
+
+Needs hardware or a system that was not available.
+
+- [ ] ARM64 and Raspberry Pi: playback, the release archives, the player AppImage (aarch64), MediaInfo, the speed of
+      the web page conversion
+- [ ] Windows on ARM64: the zip and the MSI
+- [ ] macOS: the release archives and MediaInfo
+- [ ] iPhone and Safari: the web page, above all playing a converted file (Playwright WebKit is not Safari; Safari may
+      refuse a stream without ranges)
+- [ ] Linux desktop: player window, playback with an installed LibVLC, audio, `VideoView.Content` overlay, screen reader
+- [ ] Linux with Wi-Fi: naming of the adapter (the wired one is LAN 1 in Debian; WSL has no Wi-Fi)
+- [ ] Hosting: listener after sleep/resume with an unchanged address, link-local callbacks, the same link-local address
+      on two interfaces, a control point on a second machine
