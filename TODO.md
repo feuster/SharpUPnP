@@ -122,16 +122,17 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 
 ## Phase 5 review, deferred
 
-- [ ] Read SystemUpdateID before the query, so an old page never carries a new ID
-- [ ] Albums with the same title by different artists merge; track order in mixed folders is not consistent
-- [ ] Watcher stays dead when its folder is deleted and recreated quickly (rescan still finds changes)
-- [ ] Contrived tags can push a 500-object reply over the 4 MiB reader limit
-- [ ] Link swapped in between the check and the open of a file (needs write access to a media folder)
-- [ ] Overlapping media folders list files twice
-- [ ] Unreadable tags are not logged; embedded art is parsed per request, without size limit
-- [ ] MediaServer app ignores an invalid Port setting
-- [ ] Scanner keeps the previous index in memory; names differing only in unpaired surrogates share an ID
-- [ ] Network interfaces of the media server cannot be chosen
+- [x] Read SystemUpdateID before the query, so an old page never carries a new ID
+- [x] Albums with the same title are told apart by album artist; folders are ordered by album, track, title
+- [x] A folder that is deleted and recreated quickly is watched again
+- [x] A reply too big for a reader holds fewer objects
+- [ ] Link swapped in between the check and the open of a file (needs write access to a media folder); left open:
+      there is no portable way to close the race
+- [ ] Overlapping media folders list files twice; needs a decision: listing both may be wanted
+- [x] Unreadable tags are logged; embedded art above 10 MiB is not served (it is still parsed per request)
+- [x] MediaServer app refuses an invalid Port setting
+- [x] Scanner frees the previous index; names differing in unpaired surrogates get IDs of their own
+- [ ] Network interfaces of the media server cannot be chosen; needs a decision: how to name them in the settings
 
 - [x] Media server: tag cache and rescan interval ([plan](docs/superpowers/plans/2026-12-24-tag-cache.md))
 

@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security;
+using System.Text;
 using Upnp.Core;
 
 namespace Upnp.Server;
@@ -8,6 +10,8 @@ internal sealed class ContentDirectory : IUpnpService
 {
     // Keeps a reply well below the 4 MiB a reader accepts; a client pages on NumberReturned.
     private const int MaxPage = 500;
+    // Below the 4 MiB of a reader, with room for the envelope.
+    private const int MaxReplyBytes = 4 * 1024 * 1024 - 64 * 1024;
     private const string SortCapabilities =
         "dc:title,dc:date,upnp:class,upnp:artist,upnp:album,upnp:originalTrackNumber";
 
@@ -91,6 +95,8 @@ internal sealed class ContentDirectory : IUpnpService
             _ => throw InvalidArgs(),
         };
         var (start, count, sort) = Paging(arguments);
+        // Read first: a change during the query must not give the old page the new ID.
+        var updateId = _library.SystemUpdateId;
 
         var target = await _library.GetAsync(id, ct).ConfigureAwait(false)
             ?? throw new UpnpException(UpnpErrorCode.NoSuchObject, "No such object");
@@ -100,7 +106,7 @@ internal sealed class ContentDirectory : IUpnpService
             page = await _library.GetChildrenAsync(id, start, count, sort, ct).ConfigureAwait(false);
         else throw new UpnpException(new(710), "No such container");
 
-        return Reply(page, arguments["Filter"], baseUrl);
+        return Reply(page, arguments["Filter"], baseUrl, updateId);
     }
 
     private async Task<IReadOnlyList<KeyValuePair<string, string>>> SearchAsync(
@@ -109,10 +115,11 @@ internal sealed class ContentDirectory : IUpnpService
         var id = arguments["ContainerID"];
         var criteria = SearchCriteria.Parse(arguments["SearchCriteria"]);
         var (start, count, sort) = Paging(arguments);
+        var updateId = _library.SystemUpdateId;
         if (await _library.GetAsync(id, ct).ConfigureAwait(false) is not DidlContainer)
             throw new UpnpException(new(710), "No such container");
         var page = await _library.SearchAsync(id, criteria, start, count, sort, ct).ConfigureAwait(false);
-        return Reply(page, arguments["Filter"], baseUrl);
+        return Reply(page, arguments["Filter"], baseUrl, updateId);
     }
 
     private static (int Start, int Count, List<SortField> Sort) Paging(Dictionary<string, string> arguments)
@@ -122,18 +129,30 @@ internal sealed class ContentDirectory : IUpnpService
             Sort(arguments["SortCriteria"]));
     }
 
-    private IReadOnlyList<KeyValuePair<string, string>> Reply(BrowseResult page, string filter, Uri baseUrl)
+    private IReadOnlyList<KeyValuePair<string, string>> Reply(BrowseResult page, string filter, Uri baseUrl,
+        uint updateId)
     {
         var wanted = DidlFilter.Parse(filter);
-        var didl = DidlLiteSerializer.Write(page.Objects.Select(o => wanted.Apply(Resolve(o, baseUrl))));
+        var objects = page.Objects.Select(o => wanted.Apply(Resolve(o, baseUrl))).ToList();
+        var didl = DidlLiteSerializer.Write(objects);
+        // Huge tags must not push the reply over what a reader accepts; the client asks for the rest.
+        while (objects.Count > 1 && TooBig(didl))
+        {
+            objects.RemoveRange(objects.Count / 2, objects.Count - objects.Count / 2);
+            didl = DidlLiteSerializer.Write(objects);
+        }
         return
         [
             new("Result", didl),
-            new("NumberReturned", Number(page.Objects.Count)),
+            new("NumberReturned", Number(objects.Count)),
             new("TotalMatches", Number(page.TotalMatches)),
-            new("UpdateID", Number(_library.SystemUpdateId)),
+            new("UpdateID", Number(updateId)),
         ];
     }
+
+    // The DIDL travels as escaped text. Short ones cannot be too big.
+    private static bool TooBig(string didl) =>
+        didl.Length > MaxReplyBytes / 8 && Encoding.UTF8.GetByteCount(SecurityElement.Escape(didl)) > MaxReplyBytes;
 
     private static DidlObject Resolve(DidlObject o, Uri baseUrl)
     {

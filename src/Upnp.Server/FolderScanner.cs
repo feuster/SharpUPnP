@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Logging;
@@ -36,12 +37,28 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
     private Snapshot _previous = new();
     private Snapshot _next = new();
     private readonly List<(DidlItem Item, MediaKind Kind)> _songs = [];
+    private readonly Dictionary<string, string> _albumArtists = new(StringComparer.Ordinal);
 
     public Snapshot Scan(Snapshot previous, CancellationToken ct)
     {
+        try
+        {
+            return ScanAll(previous, ct);
+        }
+        finally
+        {
+            // The old index must not stay in memory until the next scan.
+            _previous = new();
+            _next = new();
+            _songs.Clear();
+            _albumArtists.Clear();
+        }
+    }
+
+    private Snapshot ScanAll(Snapshot previous, CancellationToken ct)
+    {
         _previous = previous;
         _next = new();
-        _songs.Clear();
 
         var top = Container("0", "-1", "root", "object.container");
         var folders = Container("folders", "0", "Folders", "object.container.storageFolder");
@@ -68,7 +85,10 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
         }
 
         Group(artists, "artist", "object.container.person.musicArtist", i => i.Artist);
-        Group(albums, "album", "object.container.album.musicAlbum", i => i.Album);
+        // Two albums of one title are told apart by their album artist. Without one they stay together, or the
+        // tracks of a compilation would end up in an album each.
+        Group(albums, "album", "object.container.album.musicAlbum", i => i.Album,
+            i => _albumArtists.GetValueOrDefault(i.Id));
         foreach (var container in new[] { folders, artists, albums }) Add(top.Id, container);
 
         foreach (var list in _next.Children.Values) list.Sort(NaturalOrder);
@@ -174,6 +194,9 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
             if (!metadata.Failed) cache?.Add(new(file.FullName, size, written, metadata), cacheInterval);
         }
         _next.Files[file.FullName] = (size, written, metadata);
+        // Once per file, not at every rescan.
+        if (metadata.Failed && !(known.Metadata?.Failed ?? false))
+            logger.LogWarning("The tags of {Path} cannot be read", file.FullName);
 
         var key = Hash($"file|{root}|{Relative(root, file.FullName)}");
         var resourceId = key + file.Extension.ToLowerInvariant();
@@ -206,15 +229,19 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
             AlbumArtUri = art is null ? null : new($"art/{key}", UriKind.Relative),
         };
         _next.Objects[key] = item;
+        if (metadata.AlbumArtist is { } albumArtist) _albumArtists[key] = albumArtist;
         return item;
     }
 
-    private void Group(DidlContainer parent, string kind, string upnpClass, Func<DidlItem, string?> key)
+    private void Group(DidlContainer parent, string kind, string upnpClass, Func<DidlItem, string?> key,
+        Func<DidlItem, string?>? by = null)
     {
         foreach (var group in _songs.Where(s => key(s.Item) is not null)
-            .GroupBy(s => key(s.Item)!, StringComparer.OrdinalIgnoreCase))
+            .GroupBy(s => (Name: key(s.Item)!.ToUpperInvariant(), By: by?.Invoke(s.Item)?.ToUpperInvariant())))
         {
-            var container = Container(Hash($"{kind}|{group.Key.ToUpperInvariant()}"), parent.Id, group.Key, upnpClass);
+            var suffix = group.Key.By is { } other ? $"|{other}" : "";
+            var container = Container(Hash($"{kind}|{group.Key.Name}{suffix}"), parent.Id, key(group.First().Item)!,
+                upnpClass);
             Add(parent.Id, container);
             foreach (var (song, _) in group)
             {
@@ -226,17 +253,37 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
         }
     }
 
+    // One key for all, or the order would depend on how the list was before: folders, album, track, title.
     private static int NaturalOrder(DidlObject a, DidlObject b)
     {
         var result = (a is DidlItem).CompareTo(b is DidlItem);
-        if (result == 0 && a.Album is not null && a.Album == b.Album)
-            result = Nullable.Compare(a.OriginalTrackNumber, b.OriginalTrackNumber);
+        if (result == 0 && a is DidlItem)
+        {
+            result = StringComparer.OrdinalIgnoreCase.Compare(a.Album ?? "", b.Album ?? "");
+            if (result == 0) result = Nullable.Compare(a.OriginalTrackNumber, b.OriginalTrackNumber);
+        }
         return result != 0 ? result : StringComparer.OrdinalIgnoreCase.Compare(a.Title, b.Title);
     }
 
     private static string Relative(string root, string path) => Path.GetRelativePath(root, path).Replace('\\', '/');
 
     // Stable across restarts, and says nothing about the path.
-    private static string Hash(string text) =>
-        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)).AsSpan(0, 16));
+    internal static string Hash(string text) =>
+        Convert.ToHexStringLower(SHA256.HashData(Bytes(text)).AsSpan(0, 16));
+
+    private static readonly UTF8Encoding Strict = new(false, throwOnInvalidBytes: true);
+
+    // A Windows name may hold half a surrogate pair, which UTF-8 would turn into the same U+FFFD for all.
+    private static byte[] Bytes(string text)
+    {
+        try
+        {
+            return Strict.GetBytes(text);
+        }
+        catch (EncoderFallbackException)
+        {
+            // The code units as they are: Encoding.Unicode would replace the halves too.
+            return MemoryMarshal.AsBytes(text.AsSpan()).ToArray();
+        }
+    }
 }

@@ -36,6 +36,16 @@ if (settings["RescanInterval"] is { Length: > 0 } text)
     }
     folders.RescanInterval = every;
 }
+int? port = null;
+if (settings["Port"] is { Length: > 0 } number)
+{
+    if (!ushort.TryParse(number, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed))
+    {
+        Console.Error.WriteLine("MediaServer:Port must be a number from 0 to 65535.");
+        return 1;
+    }
+    port = parsed;
+}
 // systemd sets STATE_DIRECTORY for a unit with StateDirectory=.
 var state = settings["StateDirectory"] is { Length: > 0 } directory
     ? directory
@@ -45,7 +55,7 @@ folders.CacheFile = Path.Combine(state, "metadata.json");
 builder.Services.AddSingleton(folders);
 builder.Services.AddUpnpDeviceHost(o =>
 {
-    if (int.TryParse(settings["Port"], out var port)) o.Port = port;
+    if (port is { } fixedPort) o.Port = fixedPort;
 });
 builder.Services.AddUpnpMediaServer<FolderLibrary>(o =>
 {

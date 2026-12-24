@@ -60,6 +60,18 @@ public class ServiceTests
     }
 
     [Fact]
+    public async Task A_reply_too_big_to_read_holds_fewer_objects()
+    {
+        var title = new string('&', 20_000);
+        _library.Huge = [.. Enumerable.Range(0, 300).Select(i => FakeLibrary.Songs[0] with { Id = $"h{i}", Title = title })];
+        var page = await Browse("m");
+        var returned = int.Parse(page["NumberReturned"]);
+        Assert.InRange(returned, 1, 299);
+        Assert.Equal("300", page["TotalMatches"]);
+        Assert.Equal(returned, DidlLiteSerializer.Read(page["Result"]).Count);
+    }
+
+    [Fact]
     public async Task Browse_pages_and_counts()
     {
         var page = await Browse("m", start: "1", count: "1");

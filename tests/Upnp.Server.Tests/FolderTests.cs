@@ -73,6 +73,28 @@ public sealed class FolderTests : IDisposable
 
     public void Dispose() => _folder.Dispose();
 
+    [Fact]
+    public async Task Albums_of_one_title_are_told_apart_by_album_artist()
+    {
+        foreach (var (file, albumArtist) in new[] { ("a.wav", "One"), ("b.wav", "Two"), ("c.wav", "Two") })
+        {
+            _folder.Song(file, file, "Somebody", "Greatest Hits", 1);
+            var track = new ATL.Track(Path.Combine(_folder.Root, file)) { AlbumArtist = albumArtist };
+            Assert.True(track.Save());
+        }
+        var library = await Scan(_folder.Library());
+        var albums = await Children(library, "Albums");
+        Assert.Equal([1, 2], albums.Cast<DidlContainer>().Select(a => a.ChildCount!.Value).Order());
+    }
+
+    // Windows allows half a surrogate pair in a name; UTF-8 would make them all alike.
+    [Fact]
+    public void Names_that_differ_in_broken_characters_only_get_ids_of_their_own()
+    {
+        Assert.NotEqual(FolderScanner.Hash("a\ud800"), FolderScanner.Hash("a\ud801"));
+        Assert.Equal("ca978112ca1bbdcafac231b39a23dc4d", FolderScanner.Hash("a"));
+    }
+
     private static async Task<FolderLibrary> Scan(FolderLibrary library)
     {
         await library.ScanAsync(Ct);

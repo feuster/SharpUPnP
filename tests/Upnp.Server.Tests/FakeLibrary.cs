@@ -22,6 +22,7 @@ internal sealed class FakeLibrary : IContentLibrary
 
     public IReadOnlyList<SortField> LastSort { get; private set; } = [];
     public (int Start, int Count) LastPage { get; private set; }
+    public IReadOnlyList<DidlItem>? Huge { get; set; }
 
     public ValueTask<DidlObject?> GetAsync(string objectId, CancellationToken ct) =>
         ValueTask.FromResult(new DidlObject[] { Root, Music }.Concat(Songs).FirstOrDefault(o => o.Id == objectId));
@@ -31,7 +32,7 @@ internal sealed class FakeLibrary : IContentLibrary
     {
         LastSort = sort;
         LastPage = (start, count);
-        IReadOnlyList<DidlObject> all = containerId == "0" ? [Music] : [.. Songs];
+        IReadOnlyList<DidlObject> all = containerId == "0" ? [Music] : [.. Huge ?? Songs];
         return ValueTask.FromResult(new BrowseResult([.. all.Skip(start).Take(count)], all.Count));
     }
 

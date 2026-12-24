@@ -10,10 +10,11 @@ namespace Upnp.Server;
 /// <summary>What a file says about itself. Everything is optional.</summary>
 internal sealed record MediaMetadata(string? Title = null, string? Artist = null, string? Album = null,
     string? Genre = null, int? Track = null, string? Date = null, TimeSpan? Duration = null,
-    string? Resolution = null, bool HasPicture = false, bool Failed = false)
+    string? Resolution = null, bool HasPicture = false, bool Failed = false, string? AlbumArtist = null)
 {
     // Tags can be huge, and a page of 500 objects has to stay readable.
     private const int MaxText = 256;
+    private const int MaxPicture = 10 * 1024 * 1024;
 
     /// <summary>Never throws: a broken or half-copied file just has no metadata.</summary>
     public static MediaMetadata Read(string path, MediaKind kind, string mimeType)
@@ -53,7 +54,10 @@ internal sealed record MediaMetadata(string? Title = null, string? Artist = null
         {
             using var stream = Open(path);
             var picture = new ATL.Track(stream, mimeType).EmbeddedPictures.FirstOrDefault();
-            return picture is null ? null : (picture.PictureData, picture.MimeType);
+            // A picture of this size is no cover, and it would be read for every request.
+            return picture is null || picture.PictureData.Length > MaxPicture
+                ? null
+                : (picture.PictureData, picture.MimeType);
         }
         catch (Exception)
         {
@@ -71,7 +75,7 @@ internal sealed record MediaMetadata(string? Title = null, string? Artist = null
             track.TrackNumber is > 0 and var number ? number : null,
             track.Year is > 0 and < 10000 and var year ? $"{year:0000}-01-01" : null,
             track.DurationMs > 0 ? TimeSpan.FromMilliseconds(track.DurationMs) : null,
-            HasPicture: track.EmbeddedPictures.Count > 0);
+            HasPicture: track.EmbeddedPictures.Count > 0, AlbumArtist: Text(track.AlbumArtist));
     }
 
     private static MediaMetadata Visual(Stream stream)

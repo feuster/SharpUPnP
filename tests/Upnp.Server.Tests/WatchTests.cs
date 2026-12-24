@@ -132,6 +132,24 @@ public sealed class WatchTests : IDisposable
     }
 
     [Fact]
+    public async Task A_folder_made_anew_is_watched_again()
+    {
+        var root = Path.Combine(_folder.Root, "music");
+        Directory.CreateDirectory(root);
+        var library = Library(root, TimeSpan.FromHours(1));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var run = library.RunAsync(stop.Token);
+        await Task.Delay(300, Ct);
+        Directory.Delete(root);
+        Directory.CreateDirectory(root);
+        await Task.Delay(1000, Ct);
+        _folder.File("music/a.wav", MediaFolder.Wav());
+        await Expect(library, "a");
+        await stop.CancelAsync();
+        await run;
+    }
+
+    [Fact]
     public void Only_a_lost_watch_counts_as_one()
     {
         // An unreadable subfolder or a burst of changes leaves the watcher working.
