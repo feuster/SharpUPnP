@@ -1,7 +1,8 @@
 # SharpUPnP Architecture
 
-Modular UPnP AV / DLNA-compatible ecosystem in C# 14 on .NET 10, for Windows and Linux (x64 and ARM64).
-Status: all seven libraries and three apps are implemented; hardening and release 1.0 are open. Delivery order is in [ROADMAP.md](ROADMAP.md).
+Modular UPnP AV / DLNA-compatible ecosystem in C# 14 on .NET 10, for Windows and Linux (x64 and ARM64); server and controller are
+also published for macOS.
+Status: all eight libraries and three apps are implemented; hardening and release 1.0 are open. Delivery order is in [ROADMAP.md](ROADMAP.md).
 
 ## 1. Goals and constraints
 
@@ -300,7 +301,7 @@ exact versions (see section 8 for the current candidates).
 
 ### 4.4 Build scripts
 
-Order: `Core → Ssdp, WebServer → Hosting → Server, Client, Controller → tests → apps`.
+Order: `Core → Ssdp, WebServer → Hosting → Server → Server.MediaInfo, Client, Controller → tests → apps`.
 The scripts pack the libraries; tests and apps are built afterwards against the fresh packages.
 
 `build-packages.ps1`:
@@ -312,7 +313,7 @@ Set-Location $PSScriptRoot
 foreach ($path in 'artifacts/nuget-cache/upnp.*', 'artifacts/packages/Upnp.*.nupkg') {
     if (Test-Path $path) { Remove-Item $path -Recurse -Force }
 }
-foreach ($p in 'Core','Ssdp','WebServer','Hosting','Server','Client','Controller') {
+foreach ($p in 'Core','Ssdp','WebServer','Hosting','Server','Server.MediaInfo','Client','Controller') {
     dotnet pack "src/Upnp.$p" -c Release -o artifacts/packages
 }
 ```
@@ -324,7 +325,7 @@ foreach ($p in 'Core','Ssdp','WebServer','Hosting','Server','Client','Controller
 set -euo pipefail
 cd "$(dirname "$0")"
 rm -rf artifacts/nuget-cache/upnp.* artifacts/packages/Upnp.*.nupkg
-for p in Core Ssdp WebServer Hosting Server Client Controller; do
+for p in Core Ssdp WebServer Hosting Server Server.MediaInfo Client Controller; do
   dotnet pack "src/Upnp.$p" -c Release -o artifacts/packages
 done
 ```

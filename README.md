@@ -1,6 +1,7 @@
 # SharpUPnP
 
-UPnP AV / DLNA-compatible libraries and apps in C# on .NET 10, for Windows and Linux.
+UPnP AV / DLNA-compatible libraries and apps in C# on .NET 10, for Windows and Linux. The server and the controller are
+also built for macOS, where they have not been run yet.
 
 The project is before release 1.0: the libraries and apps work, hardening is still open (see [TODO.md](TODO.md)).
 
@@ -29,8 +30,17 @@ The packages are not published on a feed; they are built into `artifacts/package
 
 ## Release
 
-`./publish-release.ps1` builds self-contained archives into `artifacts/release` (see
-[media server](apps/Upnp.App.MediaServer/README.md#release-archives)).
+`./publish-release.ps1` (PowerShell 7.4 or later) builds self-contained archives into `artifacts/release/<version>`:
+
+```
+./publish-release.ps1                    # all targets
+./publish-release.ps1 -Rid <rid>         # one target
+./publish-release.ps1 -NoMediaInfo       # without MediaInfoLib
+```
+
+`<rid>` is `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64` or `osx-arm64`. The macOS archives have no
+player. Notices of the included components are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); notes for Linux
+and macOS are in the [media server README](apps/Upnp.App.MediaServer/README.md#release-archives).
 
 ## Build
 
@@ -53,10 +63,13 @@ dotnet test --solution Upnp.Apps.slnx
 ## Run
 
 ```
-dotnet run --project apps/Upnp.App.MediaServer -- --MediaServer:Folders:0=C:\Media
+dotnet run --project apps/Upnp.App.MediaServer -- "--MediaServer:Folders:0=<media-folder>"
 dotnet run --project apps/Upnp.App.MediaPlayer
 dotnet run --project apps/Upnp.App.Controller
 ```
+
+Replace `<media-folder>` with a folder to publish. The first build of the server downloads MediaInfoLib; see its
+[README](apps/Upnp.App.MediaServer/README.md#mediainfolib) to build without it.
 
 On Linux, the player needs VLC's libraries; see its [README](apps/Upnp.App.MediaPlayer/README.md).
 

@@ -3,8 +3,13 @@
 A MediaServer:1 that publishes folders of audio, video and images.
 
 ```
-Upnp.App.MediaServer --MediaServer:Folders:0=C:\Media
+Upnp.App.MediaServer "--MediaServer:Folders:0=<media-folder>"
 ```
+
+In the commands below, replace `<media-folder>` with a folder to publish, `<install-dir>` with the folder the server is
+installed in and `<rid>` with the target system, such as `win-x64` or `linux-arm64`. From the source tree, run
+`dotnet run --project apps/Upnp.App.MediaServer -- "--MediaServer:Folders:0=<media-folder>"` after
+[building](../../README.md#build).
 
 Settings (`appsettings.json`, section `MediaServer`, or the command line):
 
@@ -64,17 +69,20 @@ remove the quarantine mark after unpacking with `xattr -dr com.apple.quarantine 
 ## Windows service
 
 ```
-dotnet publish apps/Upnp.App.MediaServer -c Release -r win-x64 --self-contained -o C:\SharpUPnP
-sc.exe create SharpUPnPMediaServer binPath= "C:\SharpUPnP\Upnp.App.MediaServer.exe" start= auto
+dotnet publish apps/Upnp.App.MediaServer -c Release -r <rid> --self-contained -o "<install-dir>"
+sc.exe create SharpUPnPMediaServer binPath= "<install-dir>\Upnp.App.MediaServer.exe" start= auto
 sc.exe start SharpUPnPMediaServer
 ```
+
+Set `MediaServer:Folders` in `appsettings.json` beside the program before starting the service.
 
 A service account may not see your own folders, and never sees mapped drives: use paths it can read, or UNC paths
 with an account that has access. A missing folder is logged and picked up once it appears.
 
 ## systemd
 
-Publish for `linux-x64` or `linux-arm64` to `/opt/sharpupnp`, adjust the folder in `upnp-mediaserver.service`, then:
+Publish for `linux-x64` or `linux-arm64` (or take the `media-server` folder of a release archive) into `<install-dir>`.
+In `upnp-mediaserver.service`, set the program and media folder of the `ExecStart` line, then:
 
 ```
 sudo cp upnp-mediaserver.service /etc/systemd/system/
@@ -86,7 +94,7 @@ sudo systemctl enable --now upnp-mediaserver
 Other devices need inbound UDP 1900 (discovery) and inbound TCP to the server's port. On Windows allow the program:
 
 ```
-netsh advfirewall firewall add rule name="SharpUPnP Media Server" dir=in action=allow program="C:\SharpUPnP\Upnp.App.MediaServer.exe" profile=private
+netsh advfirewall firewall add rule name="SharpUPnP Media Server" dir=in action=allow program="<install-dir>\Upnp.App.MediaServer.exe" profile=private
 ```
 
 The server has no authentication, as UPnP has none: run it only in a network you trust.

@@ -12,7 +12,7 @@ Upnp.App.Controller volume <renderer> [0-100]
 Upnp.App.Controller watch <renderer>        print its events
 ```
 
-`<server>` and `<renderer>` are the description URLs that `discover` prints.
+A search for devices takes a few seconds. `<server>` and `<renderer>` are the description URLs that `discover` prints.
 
 The renderer fetches the media from the server itself; the controller only tells it what to play. On Windows the
 firewall may ask for permission the first time, so that devices can answer the search.
