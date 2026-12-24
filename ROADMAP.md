@@ -65,7 +65,7 @@ LibVLC backend, MVVM views, mini player, log drawer.
 
 ## Phase 9: Hardening and release 1.0
 
-Security review of ARCHITECTURE section 7.1, interop matrix with real devices, IPv6, self-contained publishes for four
+Security review of ARCHITECTURE section 7.1, interop matrix with real devices, IPv6, self-contained publishes for six
 RIDs, license notices, user documentation.
 
 **Check:** full test run on Windows and Linux; interop matrix recorded; no open high-severity findings.

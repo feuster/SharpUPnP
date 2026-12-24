@@ -2,10 +2,13 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <!-- -p:BundleMediaInfo=false builds without the native MediaInfo library. -->
+    <BundleMediaInfo Condition="'$(BundleMediaInfo)' == ''">true</BundleMediaInfo>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Upnp.Server" />
+    <PackageReference Include="Upnp.Server.MediaInfo" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" />
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
@@ -15,5 +18,7 @@
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="upnp-mediaserver.service" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <Import Project="MediaInfo.targets" />
 
 </Project>

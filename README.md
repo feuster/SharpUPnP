@@ -21,10 +21,16 @@ The project is before release 1.0: the libraries and apps work, hardening is sti
 | `Upnp.WebServer` | HTTP server with media streaming and event endpoints |
 | `Upnp.Hosting` | Puts a device on the network |
 | `Upnp.Server` | MediaServer device and folder library |
+| `Upnp.Server.MediaInfo` | Optional: duration and resolution for more containers through MediaInfoLib |
 | `Upnp.Client` | MediaRenderer device with a replaceable playback backend |
 | `Upnp.Controller` | Control point |
 
 The packages are not published on a feed; they are built into `artifacts/packages`.
+
+## Release
+
+`./publish-release.ps1` builds self-contained archives into `artifacts/release` (see
+[media server](apps/Upnp.App.MediaServer/README.md#release-archives)).
 
 ## Build
 

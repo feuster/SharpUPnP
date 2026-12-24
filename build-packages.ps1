@@ -9,6 +9,6 @@ foreach ($path in 'artifacts/nuget-cache/upnp.*', 'artifacts/packages/Upnp.*.nup
     if (Test-Path $path) { Remove-Item $path -Recurse -Force }
 }
 
-foreach ($name in 'Core', 'Ssdp', 'WebServer', 'Hosting', 'Server', 'Client', 'Controller') {
+foreach ($name in 'Core', 'Ssdp', 'WebServer', 'Hosting', 'Server', 'Server.MediaInfo', 'Client', 'Controller') {
     dotnet pack "src/Upnp.$name" -c Release -o artifacts/packages
 }

@@ -19,6 +19,9 @@ public sealed class FolderLibraryOptions
     /// Holds paths and tags; null for no cache.</summary>
     public string? CacheFile { get; set; }
 
+    /// <summary>Asked for the duration and resolution the built-in readers miss; null for none.</summary>
+    public IMediaProbe? Probe { get; set; }
+
     // How often a running scan writes the cache.
     internal TimeSpan CacheInterval { get; set; } = TimeSpan.FromMinutes(1);
 
@@ -48,8 +51,8 @@ public sealed class FolderLibrary : IRefreshingLibrary
     {
         Options = options;
         _logger = logger ?? NullLogger<FolderLibrary>.Instance;
-        _cache = options.CacheFile is { Length: > 0 } file ? new(file, _logger) : null;
-        _scanner = new([.. options.Folders], _logger, _cache, options.CacheInterval);
+        _cache = options.CacheFile is { Length: > 0 } file ? new(file, _logger, options.Probe?.Identity) : null;
+        _scanner = new([.. options.Folders], _logger, _cache, options.CacheInterval, options.Probe);
         // Root and the three views exist before the first scan.
         _current = new FolderScanner([], _logger).Scan(new(), CancellationToken.None);
     }

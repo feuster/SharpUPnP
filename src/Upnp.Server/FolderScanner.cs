@@ -30,7 +30,7 @@ internal sealed class Snapshot
 
 /// <summary>Reads the folders into a tree: Folders, Artists, Albums.</summary>
 internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger, MetadataCache? cache = null,
-    TimeSpan cacheInterval = default)
+    TimeSpan cacheInterval = default, IMediaProbe? probe = null)
 {
     private const int MaxDepth = 32;
     private const string Song = "object.item.audioItem.musicTrack";
@@ -191,7 +191,7 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
                 : cache?.Find(file.FullName, size, written);
         if (metadata is null)
         {
-            metadata = MediaMetadata.Read(file.FullName, mime);
+            metadata = MediaMetadata.Read(file.FullName, mime, probe);
             if (!metadata.Failed) cache?.Add(new(file.FullName, size, written, metadata), cacheInterval);
         }
         _next.Files[file.FullName] = (size, written, metadata);

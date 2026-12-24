@@ -61,6 +61,8 @@ var state = settings["StateDirectory"] is { Length: > 0 } directory
     ? directory
     : Environment.GetEnvironmentVariable("STATE_DIRECTORY") is { Length: > 0 } unit ? unit : DeviceIdentity.DefaultDirectory;
 folders.CacheFile = Path.Combine(state, "metadata.json");
+var mediaInfo = MediaInfoProbe.TryLoad(out var mediaInfoProblem);
+folders.Probe = mediaInfo;
 
 builder.Services.AddSingleton(folders);
 builder.Services.AddUpnpDeviceHost(o =>
@@ -76,6 +78,8 @@ builder.Services.AddUpnpMediaServer<FolderLibrary>(o =>
 
 var app = builder.Build();
 var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Upnp.App.MediaServer");
+log.LogInformation("MediaInfoLib: {Version}", mediaInfo?.Identity ?? "not available");
+if (mediaInfo is null && mediaInfoProblem is not null) log.LogWarning("MediaInfoLib cannot be loaded: {Problem}", mediaInfoProblem);
 var adapters = NetworkInterfaceProvider.GetAdapters();
 log.LogInformation("Network interfaces: {Interfaces}", string.Join(", ", adapters.Select(a => a.Name)));
 // Not an error: an adapter may be plugged in later.

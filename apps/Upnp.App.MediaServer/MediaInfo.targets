@@ -1,0 +1,59 @@
+<Project>
+
+  <!-- Puts the official MediaInfoLib (BSD-2-Clause) from mediaarea.net beside the program. The downloads are kept in
+       artifacts/mediainfo. A new version needs new hashes: take them only from a file you have checked (on Windows,
+       MediaInfo.dll is signed by MEDIAAREA.NET). -->
+  <PropertyGroup>
+    <MediaInfoVersion>26.12</MediaInfoVersion>
+    <MediaInfoUrl>https://mediaarea.net/download/binary/libmediainfo0/$(MediaInfoVersion)/MediaInfo_DLL_$(MediaInfoVersion)</MediaInfoUrl>
+  </PropertyGroup>
+
+  <Target Name="BundleMediaInfoLibrary" BeforeTargets="AssignTargetPaths" Condition="'$(BundleMediaInfo)' == 'true'">
+    <PropertyGroup>
+      <_Rid>$(RuntimeIdentifier)</_Rid>
+      <_Rid Condition="'$(_Rid)' == ''">$(NETCoreSdkPortableRuntimeIdentifier)</_Rid>
+      <_File Condition="'$(_Rid)' == 'win-x64'">Windows_x64_WithoutInstaller.zip</_File>
+      <_Sha Condition="'$(_Rid)' == 'win-x64'">846dc9c028ce8ca986b9123d20d0f62bd96f8ecf79bb0d0020c7aa106796121d</_Sha>
+      <_File Condition="'$(_Rid)' == 'win-arm64'">Windows_ARM64_WithoutInstaller.zip</_File>
+      <_Sha Condition="'$(_Rid)' == 'win-arm64'">f31398413b36259814dadd4c6a096350aa9405aa277c7afb355706e506fded3a</_Sha>
+      <_File Condition="'$(_Rid)' == 'linux-x64'">Lambda_x86_64.zip</_File>
+      <_Sha Condition="'$(_Rid)' == 'linux-x64'">da164646eb5b2ff32e43c04c54ec436becefcef6515064923f7b79bec07c25fa</_Sha>
+      <_File Condition="'$(_Rid)' == 'linux-arm64'">Lambda_arm64.zip</_File>
+      <_Sha Condition="'$(_Rid)' == 'linux-arm64'">c8e96b4ed5148c660216b219999b88e0038612aa0463f1c3295735243d7876a1</_Sha>
+      <_File Condition="'$(_Rid)' == 'osx-x64' or '$(_Rid)' == 'osx-arm64'">Mac_x86_64+arm64.tar.bz2</_File>
+      <_Sha Condition="'$(_Rid)' == 'osx-x64' or '$(_Rid)' == 'osx-arm64'">9fc43b0d9faa2556ecd67d2ec75fca67c29e884da82ea2a697974a9f17b078b1</_Sha>
+      <_Dir>$(MSBuildThisFileDirectory)../../artifacts/mediainfo/$(MediaInfoVersion)/$(_Rid)/</_Dir>
+    </PropertyGroup>
+
+    <Message Condition="'$(_File)' == ''" Importance="high" Text="No MediaInfo library for $(_Rid): built without it." />
+
+    <DownloadFile Condition="'$(_File)' != '' and !Exists('$(_Dir)$(_File)')" SourceUrl="$(MediaInfoUrl)_$(_File)"
+                  DestinationFolder="$(_Dir)" DestinationFileName="$(_File)" Retries="2" />
+    <VerifyFileHash Condition="'$(_File)' != ''" File="$(_Dir)$(_File)" Hash="$(_Sha)" />
+    <Unzip Condition="$(_File.EndsWith('.zip'))" SourceFiles="$(_Dir)$(_File)" DestinationFolder="$(_Dir)files"
+           SkipUnchangedFiles="true" OverwriteReadOnlyFiles="true" />
+    <MakeDir Condition="$(_File.EndsWith('.bz2'))" Directories="$(_Dir)files" />
+    <!-- Relative paths: GNU tar takes "C:" for a host. The link beside the library is not needed. -->
+    <Exec Condition="$(_File.EndsWith('.bz2'))" WorkingDirectory="$(_Dir)files"
+          Command="tar -xjf ../$(_File) MediaInfoLib/libmediainfo.0.dylib MediaInfoLib/License.html" />
+
+    <ItemGroup Condition="'$(_File)' != ''">
+      <_Library Condition="$(_Rid.StartsWith('win'))" Include="$(_Dir)files/MediaInfo.dll" Name="MediaInfo.dll" />
+      <!-- The names with .so and .so.0 in the archive are links. -->
+      <_Library Condition="$(_Rid.StartsWith('linux'))" Include="$(_Dir)files/libmediainfo.so.0.0.0" Name="libmediainfo.so.0" />
+      <_Library Condition="$(_Rid.StartsWith('osx'))" Include="$(_Dir)files/MediaInfoLib/libmediainfo.0.dylib" Name="libmediainfo.0.dylib" />
+      <_Licence Condition="$(_Rid.StartsWith('win'))" Include="$(_Dir)files/Developers/License.html" />
+      <_Licence Condition="$(_Rid.StartsWith('linux'))" Include="$(_Dir)files/LICENSE*" />
+      <_Licence Condition="$(_Rid.StartsWith('osx'))" Include="$(_Dir)files/MediaInfoLib/License.html" />
+      <None Include="@(_Library)" TargetPath="%(_Library.Name)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <None Include="@(_Licence)" TargetPath="licenses/MediaInfo/%(_Licence.Filename)%(_Licence.Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <OnError ExecuteTargets="ExplainMediaInfoFailure" />
+  </Target>
+
+  <Target Name="ExplainMediaInfoFailure">
+    <Error Text="The MediaInfo library cannot be fetched or does not match its hash (artifacts/mediainfo). Build without it with -p:BundleMediaInfo=false." />
+  </Target>
+
+</Project>

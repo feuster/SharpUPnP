@@ -67,10 +67,18 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 
 - [x] Server: the announced type follows the file signature (`MediaSignature` in `Upnp.Core`, shared with the player);
       the extension still decides what is published and is the hint where the signature is ambiguous
-- [ ] Optional: duration, resolution and codecs for all containers with
-      [MediaInfoLib](https://github.com/MediaArea/MediaInfoLib) (BSD-2-Clause) in a separate add-on package, so that
-      `Upnp.Server` stays free of native code. To check first: publisher of `MediaInfo.Core.Native` (26.10.0, win and
-      linux, x64 and arm64, about 64 MB), own P/Invoke layer, security updates
+- [x] Optional: duration and resolution for all containers with MediaInfoLib (`Upnp.Server.MediaInfo`, own P/Invoke
+      layer, no native code shipped: the library is installed from mediaarea.net or the distribution). Codecs are left
+      out, DIDL-Lite has no field for them. `MediaInfo.Core.Native` rejected: third-party publisher, unsigned binaries
+- [x] MediaInfo library bundled with the media server (`-p:BundleMediaInfo=false` leaves it out)
+- [ ] MediaInfo, to check: macOS and ARM64 (run on Windows x64 and Debian x64 only)
+
+## Release
+
+- [x] `publish-release.ps1`: self-contained archives for six RIDs, notices and checksums
+- [ ] Run the archives on macOS, Windows ARM64 and a Raspberry Pi
+- [ ] Player for macOS (LibVLC is set up for Windows and Linux only)
+- [ ] Before the Windows player is distributed: add the LGPL text, review the GPL plugins of the bundled LibVLC
 
 ## Web access
 

@@ -5,6 +5,7 @@
     <Project Path="src/Upnp.Core/Upnp.Core.csproj" />
     <Project Path="src/Upnp.Hosting/Upnp.Hosting.csproj" />
     <Project Path="src/Upnp.Server/Upnp.Server.csproj" />
+    <Project Path="src/Upnp.Server.MediaInfo/Upnp.Server.MediaInfo.csproj" />
     <Project Path="src/Upnp.Ssdp/Upnp.Ssdp.csproj" />
     <Project Path="src/Upnp.WebServer/Upnp.WebServer.csproj" />
   </Folder>
@@ -14,6 +15,7 @@
     <Project Path="tests/Upnp.Core.Tests/Upnp.Core.Tests.csproj" />
     <Project Path="tests/Upnp.Hosting.Tests/Upnp.Hosting.Tests.csproj" />
     <Project Path="tests/Upnp.Server.Tests/Upnp.Server.Tests.csproj" />
+    <Project Path="tests/Upnp.Server.MediaInfo.Tests/Upnp.Server.MediaInfo.Tests.csproj" />
     <Project Path="tests/Upnp.Ssdp.Tests/Upnp.Ssdp.Tests.csproj" />
     <Project Path="tests/Upnp.WebServer.Tests/Upnp.WebServer.Tests.csproj" />
   </Folder>

@@ -8,6 +8,7 @@
     <PackageVersion Include="Upnp.WebServer" Version="$(UpnpVersion)" />
     <PackageVersion Include="Upnp.Hosting" Version="$(UpnpVersion)" />
     <PackageVersion Include="Upnp.Server" Version="$(UpnpVersion)" />
+    <PackageVersion Include="Upnp.Server.MediaInfo" Version="$(UpnpVersion)" />
     <PackageVersion Include="Upnp.Client" Version="$(UpnpVersion)" />
     <PackageVersion Include="Upnp.Controller" Version="$(UpnpVersion)" />
   </ItemGroup>

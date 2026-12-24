@@ -9,14 +9,14 @@ namespace Upnp.Server;
 internal sealed record CachedFile(string Path, long Size, DateTime Written, MediaMetadata Metadata);
 
 // Raise Version whenever the metadata is read differently, or old answers live on.
-internal sealed record CacheContent(int Version, List<CachedFile> Files);
+internal sealed record CacheContent(int Version, List<CachedFile> Files, string? Probe = null);
 
 [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault)]
 [JsonSerializable(typeof(CacheContent))]
 internal sealed partial class CacheJson : JsonSerializerContext;
 
 /// <summary>Keeps metadata across restarts in a JSON file. Losing the file costs only time.</summary>
-internal sealed class MetadataCache(string file, ILogger logger)
+internal sealed class MetadataCache(string file, ILogger logger, string? probe = null)
 {
     private const int Version = 3;
 
@@ -38,7 +38,8 @@ internal sealed class MetadataCache(string file, ILogger logger)
             if (!File.Exists(file)) return;
             using var stream = File.OpenRead(file);
             var content = JsonSerializer.Deserialize(stream, CacheJson.Default.CacheContent);
-            if (content?.Version != Version) return;
+            // Another probe, or none any more, finds other details.
+            if (content?.Version != Version || content.Probe != probe) return;
             _files = content.Files.ToDictionary(f => f.Path, StringComparer.Ordinal);
             // Left by a kill while saving.
             File.Delete(Temporary);
@@ -95,7 +96,7 @@ internal sealed class MetadataCache(string file, ILogger logger)
             if (System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(file)) is { } directory)
                 Directory.CreateDirectory(directory);
             using (var stream = File.Create(Temporary))
-                JsonSerializer.Serialize(stream, new(Version, [.. _files.Values]), CacheJson.Default.CacheContent);
+                JsonSerializer.Serialize(stream, new(Version, [.. _files.Values], probe), CacheJson.Default.CacheContent);
             File.Move(Temporary, file, overwrite: true);
             _unsaved = false;
         }

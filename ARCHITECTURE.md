@@ -28,7 +28,8 @@ SharpUPnP/
   build-packages.ps1 / build-packages.sh
   Upnp.Libraries.slnx          # src/ + tests/
   Upnp.Apps.slnx               # apps/
-  src/    Upnp.Core  Upnp.Ssdp  Upnp.WebServer  Upnp.Hosting  Upnp.Server  Upnp.Client  Upnp.Controller
+  src/    Upnp.Core  Upnp.Ssdp  Upnp.WebServer  Upnp.Hosting  Upnp.Server  Upnp.Server.MediaInfo
+          Upnp.Client  Upnp.Controller
   apps/   Upnp.App.MediaServer  Upnp.App.MediaPlayer  Upnp.App.Controller
   tests/  one test project per library, plus Upnp.App.MediaPlayer.Tests
   artifacts/packages/.gitkeep  # local feed
@@ -46,6 +47,7 @@ graph BT
   Hosting[Upnp.Hosting] --> Ssdp
   Hosting --> Web
   Server[Upnp.Server] --> Hosting
+  Info[Upnp.Server.MediaInfo] --> Server
   Client[Upnp.Client] --> Hosting
   Controller[Upnp.Controller] --> Ssdp
   Controller --> Web
@@ -175,7 +177,14 @@ memory. Tags are cached in a JSON file, so that a restart reads only new and cha
 opaque and stable across restarts; paths are never taken from a request. Metadata comes from
 [ATL](https://www.nuget.org/packages/z440.atl.core) (audio tags, duration, cover art) and
 [MetadataExtractor](https://www.nuget.org/packages/MetadataExtractor) (image size and date, MP4/MOV/AVI duration and
-resolution); other containers such as MKV get name, size and MIME type only.
+resolution); other containers such as MKV get name, size and MIME type only, unless an `IMediaProbe` is set in
+`FolderLibraryOptions.Probe`. It is asked only for what is still missing, and its identity is stored with the cache.
+
+The add-on package `Upnp.Server.MediaInfo` is such a probe. It calls
+[MediaInfoLib](https://mediaarea.net/en/MediaInfo) through its own P/Invoke layer and ships no native code. The
+media server app bundles the library (`MediaInfo.targets`): official MediaArea downloads with pinned SHA-256, left out
+with `-p:BundleMediaInfo=false`. A library installed by the distribution is used where none lies beside the program. The NuGet package `MediaInfo.Core.Native` is not used: its publisher is not MediaArea, and its Windows
+binaries are unsigned.
 
 ### 3.6 Upnp.Client (MediaRenderer)
 
@@ -487,7 +496,8 @@ Also usable with plain commands for scripts and headless hosts; `watch <renderer
 
 - Windows Firewall and Linux `ufw`/`firewalld` must allow inbound UDP 1900 and the HTTP port. Documented per app.
 - All apps need the ASP.NET Core runtime (because of `Upnp.WebServer`) or a self-contained publish.
-- Publish targets: `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`.
+- Publish targets (`publish-release.ps1`): `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, and `osx-x64`,
+  `osx-arm64` without the player, whose LibVLC setup covers Windows and Linux only.
 - AOT: libraries are marked AOT compatible; server and controller may publish AOT, the player is JIT in 1.0.
 
 ### 7.3 Testing
@@ -511,6 +521,7 @@ Candidate versions as of 2026-12-23; pinned in phase 0.
 | Spectre.Console | 0.57.2 | MIT | controller |
 | z440.atl.core | 8.1.0 | MIT | media server |
 | MetadataExtractor | 2.10.0 | Apache-2.0 | media server |
+| MediaInfoLib (native) | 26.12 | BSD-2-Clause | media server releases |
 | xunit.v3 | 4.0.4 | Apache-2.0 | tests |
 
 LGPL libraries are used unmodified and dynamically linked, only by the player; the MIT license of the packages is

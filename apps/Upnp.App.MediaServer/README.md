@@ -31,6 +31,36 @@ video (MP4, MKV, WebM, AVI, DivX, MOV, MPEG, TS, M2TS, VOB, WMV, FLV, 3GP, OGV) 
 WebP, TIFF, HEIC, AVIF). The server does not convert: the player has to support the format itself. Subtitle files,
 playlists and disc images are not published. Links and hidden or system files are not published.
 
+## MediaInfoLib
+
+The built-in readers know no duration or resolution for MKV, WebM, TS and several other containers.
+[MediaInfoLib](https://mediaarea.net/en/MediaInfo) (BSD-2-Clause) fills them in. Every build and release of the server
+holds it: the first build downloads it from [mediaarea.net](https://mediaarea.net/en/MediaInfo/Download) into
+`artifacts/mediainfo` and checks its hash. To build without it, offline for example:
+
+```
+dotnet publish apps/Upnp.App.MediaServer -p:BundleMediaInfo=false
+```
+
+Such a build still uses a library put beside the program, or on Linux and macOS one installed in the system.
+
+On Linux the bundled library needs `libpsl` (Debian, Ubuntu, Raspberry Pi OS: `sudo apt install libpsl5`). Without it
+the distribution's `libmediainfo` is used if installed. The library beside the program gets no updates from the
+distribution: to use the distribution's only, build without it.
+
+The server logs at start whether it found the library. Adding, removing or updating it reads all files once again.
+The library runs inside the server process: a file that crashes it takes the server down, so keep it up to date.
+A service that restarts would meet the same file again: then remove the library, or the file.
+
+## Release archives
+
+`./publish-release.ps1` (PowerShell 7.4) builds self-contained archives with the server, the controller and the player
+into `artifacts/release/<version>`, for Windows, Linux (x64 and ARM64, so a Raspberry Pi needs a 64-bit system) and
+macOS (without the player). `-Rid linux-arm64` builds one of them, `-NoMediaInfo` leaves the library out.
+
+Linux also needs the ICU library (`libicu`), which desktop systems have. On macOS the programs are not notarized:
+remove the quarantine mark after unpacking with `xattr -dr com.apple.quarantine <folder>`.
+
 ## Windows service
 
 ```

@@ -20,7 +20,7 @@ internal sealed record MediaMetadata(string? Title = null, string? Artist = null
     /// <summary>Never throws: a broken or half-copied file just has no metadata.</summary>
     /// <remarks>The type is the one the extension stands for; <see cref="Mime"/> is set when the content is of
     /// another.</remarks>
-    public static MediaMetadata Read(string path, string mimeType)
+    public static MediaMetadata Read(string path, string mimeType, IMediaProbe? probe = null)
     {
         try
         {
@@ -30,7 +30,10 @@ internal sealed record MediaMetadata(string? Title = null, string? Artist = null
             var length = stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
             stream.Position = 0;
             var found = MediaSignature.MimeType(head.AsSpan(0, length), mimeType) ?? mimeType;
-            return Read(stream, MediaFormats.KindOf(found), found) with { Mime = found == mimeType ? null : found };
+            var kind = MediaFormats.KindOf(found);
+            var metadata = Read(stream, kind, found);
+            if (probe is not null) metadata = Completed(metadata, path, kind, probe);
+            return metadata with { Mime = found == mimeType ? null : found };
         }
         catch (Exception e)
         {
@@ -52,6 +55,29 @@ internal sealed record MediaMetadata(string? Title = null, string? Artist = null
             // Only a file that could not be read is worth another try, not an unknown format.
             return new(Failed: stream.Broke || e is IOException or UnauthorizedAccessException);
         }
+    }
+
+    private static MediaMetadata Completed(MediaMetadata metadata, string path, MediaKind kind, IMediaProbe probe)
+    {
+        var complete = metadata.Duration is not null && (kind != MediaKind.Video || metadata.Resolution is not null);
+        if (metadata.Failed || kind == MediaKind.Image || complete) return metadata;
+        using var file = Open(path);
+        var stream = new WatchedStream(file);
+        MediaDetails? details = null;
+        try
+        {
+            details = probe.Probe(stream);
+        }
+        catch (Exception e) when (e is not (IOException or UnauthorizedAccessException))
+        {
+            // Code from outside: whatever it does, the file is still published.
+        }
+        if (stream.Broke) return metadata with { Failed = true };
+        return metadata with
+        {
+            Duration = metadata.Duration ?? details?.Duration,
+            Resolution = kind == MediaKind.Video ? metadata.Resolution ?? details?.Resolution : metadata.Resolution,
+        };
     }
 
     /// <summary>The first embedded picture of an audio file, or null.</summary>
