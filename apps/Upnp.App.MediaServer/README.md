@@ -11,6 +11,7 @@ Settings (`appsettings.json`, section `MediaServer`, or the command line):
 | Setting | Meaning |
 |---|---|
 | `Folders` | The media folders. Required. |
+| `Interfaces` | Network adapters to serve on, e.g. `LAN 1 (00:11:22:33:44:55)`; empty for all. The MAC address selects the adapter. The server logs the names at start. |
 | `FriendlyName` | Name shown by control points. |
 | `Port` | HTTP port; 0 picks a free one on every address. Set a fixed one for firewall rules. |
 | `StateDirectory` | Where the device ID and the tag cache (`metadata.json`) are kept. |

@@ -14,7 +14,7 @@ public static class ServiceCollectionExtensions
     {
         var options = new UpnpDeviceHostOptions();
         configure?.Invoke(options);
-        services.TryAddSingleton<INetworkInterfaceProvider, NetworkInterfaceProvider>();
+        services.TryAddSingleton<INetworkInterfaceProvider>(_ => new NetworkInterfaceProvider(options.Adapters));
         services.TryAddSingleton<IUpnpDeviceHost>(provider => new UpnpDeviceHost(
             provider.GetRequiredService<INetworkInterfaceProvider>(), options,
             provider.GetService<ILoggerFactory>()));

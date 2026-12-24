@@ -47,4 +47,25 @@ public class PrefixTests
     [InlineData("192.168.0.2", 32, 32)]
     public void Single_host_ipv6_prefix_is_widened(string address, int reported, int expected) =>
         Assert.Equal(expected, NetworkInterfaceProvider.Prefix(System.Net.IPAddress.Parse(address), reported));
+
+    [Fact]
+    public void Only_the_chosen_adapters_are_used()
+    {
+        using var provider = new NetworkInterfaceProvider(["00:00:00:00:00:01"]);
+        Assert.Empty(provider.GetEligibleInterfaces());
+    }
+
+    [Fact]
+    public void Adapters_are_named_by_kind_number_and_mac() => Assert.Equal(
+        ["LAN 1 (00:11:22:33:44:55)", "WIFI 1 (66:77:88:99:AA:BB)", "LAN 2 (CC:DD:EE:FF:00:11)"],
+        NetworkInterfaceProvider.Name([("CC:DD:EE:FF:00:11", false), ("66:77:88:99:AA:BB", true),
+            ("00:11:22:33:44:55", false), ("00:11:22:33:44:55", false)]).Select(a => a.Name));
+
+    [Theory]
+    [InlineData("LAN 1 (00:11:22:33:44:55)", "00:11:22:33:44:55")]
+    [InlineData("00-11-22-aa-bb-cc", "00:11:22:AA:BB:CC")]
+    [InlineData("LAN 1", null)]
+    [InlineData("00:11:22:33:44:55:66", null)]
+    public void The_mac_of_a_setting_selects_the_adapter(string setting, string? mac) =>
+        Assert.Equal(mac, NetworkInterfaceProvider.MacOf(setting));
 }

@@ -142,7 +142,7 @@ dispatches SOAP to `IUpnpService.InvokeAsync`, holds GENA subscriptions and send
 
 ```csharp
 public interface IUpnpDeviceHost { Task<IAsyncDisposable> StartAsync(IUpnpDevice device, CancellationToken ct); }
-services.AddUpnpDeviceHost(o => { o.Port = 0; o.Ttl = 2; });
+services.AddUpnpDeviceHost(o => { o.Port = 0; o.Ttl = 2; });   // o.Adapters: empty for all
 public static class DeviceIdentity { static UniqueDeviceName LoadOrCreate(string name, string? directory = null); }
 ```
 
@@ -204,7 +204,9 @@ public interface IMediaRendererControl {   // the ONLY way to change renderer st
 ```
 
 `services.AddUpnpMediaRenderer<TBackend>()` announces the device. Commands that take longer than 2 s are answered
-while the state is `TRANSITIONING`; a late failure to load or start shows as `TransportStatus=ERROR_OCCURRED`.
+while the state is `TRANSITIONING`; a late failure shows as `TransportStatus=ERROR_OCCURRED`.
+A failed load, start or stop leaves the renderer stopped; a failed pause, seek or volume change leaves it playing or
+paused, until the next command that works clears the status. A volume change that fails while stopped is not shown.
 
 `NullPlaybackBackend` ships for headless use and tests. The LibVLC backend lives in the player app, so no library
 depends on LibVLC.
@@ -219,7 +221,7 @@ public sealed class ControlPoint {      // ConnectAsync(location), FindAsync(dis
 }                                       // RemoteDevice.Service(type), LocationNear(renderer)
 public sealed class DeviceWatcher {     // IAsyncEnumerable<DeviceEvent> WatchAsync: found / updated / lost
 }
-public interface IContentDirectoryClient { /* BrowseAsync, BrowseAllAsync, GetAsync, SearchAsync */ }
+public interface IContentDirectoryClient { /* BrowseAsync, BrowseAllAsync, BrowsePagesAsync, GetAsync, SearchAsync */ }
 public interface IAVTransportClient { /* SetUri, Play, Pause, Stop, Seek, Next, Previous, GetState, GetPosition */ }
 public interface IRenderingControlClient { /* GetVolume, SetVolume, GetMute, SetMute */ }
 public interface IEventSubscriber { IAsyncEnumerable<ServiceEvent> SubscribeAsync(RemoteService service, CancellationToken ct); } // auto-renews

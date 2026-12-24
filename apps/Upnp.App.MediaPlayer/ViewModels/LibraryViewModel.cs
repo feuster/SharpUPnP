@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Upnp.Client;
@@ -6,8 +7,9 @@ using Upnp.Core;
 namespace Upnp.App.MediaPlayer.ViewModels;
 
 /// <summary>A media server on the network.</summary>
+/// <remarks><c>Browse</c> gives the content of a folder page by page.</remarks>
 public sealed record LibraryServer(string Name,
-    Func<string, CancellationToken, Task<IReadOnlyList<DidlObject>>> BrowseAsync);
+    Func<string, CancellationToken, IAsyncEnumerable<IReadOnlyList<DidlObject>>> Browse, bool Answers = true);
 
 /// <summary>A line of the library: a server, a folder or a file.</summary>
 public sealed record LibraryEntry(string Title, bool IsFolder, LibraryServer Server, DidlObject? Object)
@@ -18,16 +20,21 @@ public sealed record LibraryEntry(string Title, bool IsFolder, LibraryServer Ser
 /// <summary>Browses media servers and plays a file, without a controller.</summary>
 public sealed class LibraryViewModel : ObservableObject
 {
-    private readonly Func<CancellationToken, Task<IReadOnlyList<LibraryServer>>> _find;
+    private readonly Func<CancellationToken, IAsyncEnumerable<LibraryServer>> _find;
     private readonly IMediaRendererControl _control;
     // The folders that lead to what is shown; empty at the list of servers.
     private readonly Stack<LibraryEntry> _path = new();
-    private IReadOnlyList<LibraryEntry> _servers = [], _entries = [];
-    private CancellationTokenSource _listing = new();
+    // Lists only grow: what is selected stays selected.
+    private ObservableCollection<LibraryEntry> _servers = [];
+    private IReadOnlyList<LibraryEntry> _entries = [];
+    // The search for servers goes on while a folder is read, so each has its own.
+    private CancellationTokenSource _listing = new(), _search = new();
+    private bool _searching;
+    private string _searchMessage = "";
     private bool _isBusy;
     private string _message = "";
 
-    public LibraryViewModel(Func<CancellationToken, Task<IReadOnlyList<LibraryServer>>> find,
+    public LibraryViewModel(Func<CancellationToken, IAsyncEnumerable<LibraryServer>> find,
         IMediaRendererControl control)
     {
         _find = find;
@@ -59,15 +66,55 @@ public sealed class LibraryViewModel : ObservableObject
         return Text.Clean(text.Length > Most ? text[..Most] : text);
     }
 
-    private Task RefreshAsync()
+    private async Task RefreshAsync()
     {
         _path.Clear();
         Moved();
-        return ListAsync(async ct =>
+        // Replaced before anything is awaited: a command that comes meanwhile then replaces these.
+        var listing = _listing;
+        _listing = new();
+        var before = _search;
+        var search = _search = new();
+        var servers = _servers = [];
+        _searching = true;
+        _searchMessage = "";
+        Show(servers, true, "");
+        try
         {
-            var found = await _find(ct);
-            return _servers = [.. found.Select(s => new LibraryEntry(Short(s.Name), true, s, null))];
-        });
+            // What was asked before is of no interest any more.
+            await listing.CancelAsync();
+            await before.CancelAsync();
+            if (search != _search) return;
+            search.CancelAfter(Limit);
+            await foreach (var server in _find(search.Token))
+            {
+                if (search != _search) return;
+                Insert(servers, new(Short(server.Name), true, server, null));
+            }
+            if (search == _search && servers.Count == 0) _searchMessage = "No media server found.";
+        }
+        catch (Exception e)
+        {
+            if (search != _search) return;
+            _searchMessage = Why(e);
+        }
+        finally
+        {
+            if (search == _search)
+            {
+                _searching = false;
+                if (Entries == servers) Show(servers, false, _searchMessage);
+            }
+        }
+    }
+
+    // By name, those that do not answer at the end.
+    private static void Insert(ObservableCollection<LibraryEntry> servers, LibraryEntry entry)
+    {
+        var at = servers.TakeWhile(s => s.Server.Answers != entry.Server.Answers
+            ? s.Server.Answers
+            : string.Compare(s.Title, entry.Title, StringComparison.CurrentCultureIgnoreCase) <= 0).Count();
+        servers.Insert(at, entry);
     }
 
     private Task OpenAsync(LibraryEntry? entry)
@@ -84,8 +131,11 @@ public sealed class LibraryViewModel : ObservableObject
         if (!_path.TryPop(out _)) return Task.CompletedTask;
         Moved();
         if (_path.TryPeek(out var folder)) return BrowseAsync(folder);
-        // The servers are known already: nothing to wait for.
-        return ListAsync(_ => Task.FromResult(_servers));
+        // The servers are known already, or still coming in.
+        var listing = _listing;
+        _listing = new();
+        Show(_servers, _searching, _searchMessage);
+        return listing.CancelAsync();
     }
 
     private void Moved()
@@ -94,43 +144,49 @@ public sealed class LibraryViewModel : ObservableObject
         OnPropertyChanged(nameof(Path));
     }
 
-    private Task BrowseAsync(LibraryEntry folder) => ListAsync(async ct =>
+    private void Show(IReadOnlyList<LibraryEntry> entries, bool busy, string message)
     {
-        var objects = await folder.Server.BrowseAsync(folder.Object?.Id ?? "0", ct);
-        return [.. objects.Select(o => new LibraryEntry(Short(o.Title), o is DidlContainer, folder.Server, o))];
-    });
+        Entries = entries;
+        IsBusy = busy;
+        Message = message;
+    }
 
-    private async Task ListAsync(Func<CancellationToken, Task<IReadOnlyList<LibraryEntry>>> list)
+    private async Task BrowseAsync(LibraryEntry folder)
     {
-        // Replaced before anything is awaited: a command that comes meanwhile then replaces this one.
         var before = _listing;
         var listing = _listing = new();
-        Entries = [];
-        Message = "";
-        IsBusy = true;
+        var entries = new ObservableCollection<LibraryEntry>();
+        Show(entries, true, "");
         try
         {
-            // What was asked before is of no interest any more.
             await before.CancelAsync();
             if (listing != _listing) return;
             listing.CancelAfter(Limit);
-            var entries = await list(listing.Token);
-            if (listing != _listing) return;
-            Entries = entries;
-            if (entries.Count == 0) Message = _path.Count == 0 ? "No media server found." : "This folder is empty.";
+            await foreach (var page in folder.Server.Browse(folder.Object?.Id ?? "0", listing.Token))
+            {
+                if (listing != _listing) return;
+                foreach (var o in page)
+                    entries.Add(new(Short(o.Title), o is DidlContainer, folder.Server, o));
+            }
+            if (listing == _listing && entries.Count == 0) Message = "This folder is empty.";
         }
         catch (Exception e)
         {
-            // Whatever a server does: it ends as a line in the window.
-            if (listing != _listing) return;
-            UpnpDiagnostics.Report(e);
-            var why = e is OperationCanceledException ? "The server takes too long." : Short(e.Message);
-            Message = why.Length > 0 ? why : "The server could not be read.";
+            // What arrived before stays.
+            if (listing == _listing) Message = Why(e);
         }
         finally
         {
             if (listing == _listing) IsBusy = false;
         }
+    }
+
+    // Whatever a server does: it ends as a line in the window.
+    private static string Why(Exception e)
+    {
+        UpnpDiagnostics.Report(e);
+        var why = e is OperationCanceledException ? "The server takes too long." : Short(e.Message);
+        return why.Length > 0 ? why : "The server could not be read.";
     }
 
     private async Task PlayAsync(LibraryEntry entry)

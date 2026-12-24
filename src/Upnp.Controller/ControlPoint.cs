@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Net;
+using System.Runtime.CompilerServices;
+using System.Threading.Channels;
 using Upnp.Core;
 using Upnp.Ssdp;
 
@@ -60,6 +62,21 @@ public sealed class ControlPoint(ControlPointOptions? options = null) : IDisposa
     public async Task<IReadOnlyList<RemoteDevice>> FindAsync(ISsdpDiscovery discovery, string deviceType,
         Action<Uri, Exception>? failed, CancellationToken ct)
     {
+        var found = new List<RemoteDevice>();
+        await foreach (var device in FindEachAsync(discovery, deviceType, failed, ct).ConfigureAwait(false))
+            found.Add(device);
+        return [.. found.OrderBy(d => d.Description.Device.FriendlyName, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>Like <see cref="FindAsync"/>, but hands out each device as soon as it is connected, so that a slow
+    /// one does not hold up the others.</summary>
+    /// <param name="discovery">How to search.</param>
+    /// <param name="deviceType">The device type searched for.</param>
+    /// <param name="failed">Told about a device that cannot be connected to.</param>
+    /// <param name="ct">Gives up.</param>
+    public async IAsyncEnumerable<RemoteDevice> FindEachAsync(ISsdpDiscovery discovery, string deviceType,
+        Action<Uri, Exception>? failed, [EnumeratorCancellation] CancellationToken ct)
+    {
         // Anyone on the network can invent answers.
         var devices = new Dictionary<UniqueDeviceName, Dictionary<Uri, int>>();
         await foreach (var answer in discovery.SearchAsync(deviceType, 2, ct).ConfigureAwait(false))
@@ -72,9 +89,12 @@ public sealed class ControlPoint(ControlPointOptions? options = null) : IDisposa
             if (addresses.Count < MaxAddresses) addresses.TryAdd(answer.Location, answer.Interface.InterfaceIndex);
         }
 
-        var found = new List<RemoteDevice>();
-        await Parallel.ForEachAsync(devices.Values,
-            new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = ct }, async (addresses, token) =>
+        var found = Channel.CreateUnbounded<RemoteDevice>();
+        var reporting = new Lock();
+        // Ends the connections when the caller stops listening.
+        using var end = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var connecting = Parallel.ForEachAsync(devices.Values,
+            new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = end.Token }, async (addresses, token) =>
             {
                 var failures = new HashSet<Uri>();
                 (Uri Location, Exception Error)? last = null;
@@ -86,7 +106,7 @@ public sealed class ControlPoint(ControlPointOptions? options = null) : IDisposa
                         var device = await ConnectAsync(location, token).ConfigureAwait(false);
                         device.Addresses = [.. addresses.Where(x => !failures.Contains(x.Key))
                             .Select(x => (x.Key, x.Value))];
-                        lock (found) found.Add(device);
+                        found.Writer.TryWrite(device);
                         return;
                     }
                     catch (Exception e) when (e is HttpRequestException or TimeoutException or UpnpParseException)
@@ -97,9 +117,22 @@ public sealed class ControlPoint(ControlPointOptions? options = null) : IDisposa
                 }
                 // Once for the device, and only when none of its addresses worked.
                 if (failed is not null && last is { } failure)
-                    lock (found) failed(failure.Location, failure.Error);
-            }).ConfigureAwait(false);
-        return [.. found.OrderBy(d => d.Description.Device.FriendlyName, StringComparer.OrdinalIgnoreCase)];
+                    lock (reporting) failed(failure.Location, failure.Error);
+            }).ContinueWith(t =>
+            {
+                found.Writer.TryComplete(t.Exception?.InnerException);
+                return t;
+            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default).Unwrap();
+        try
+        {
+            await foreach (var device in found.Reader.ReadAllAsync(ct).ConfigureAwait(false)) yield return device;
+            await connecting.ConfigureAwait(false);
+        }
+        finally
+        {
+            await end.CancelAsync().ConfigureAwait(false);
+            await connecting.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
     }
 
     /// <inheritdoc/>

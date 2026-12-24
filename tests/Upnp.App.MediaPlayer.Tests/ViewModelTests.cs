@@ -49,13 +49,29 @@ internal sealed class PickyBackend : IMediaPlaybackBackend
     public Task PauseAsync(CancellationToken ct) => _inner.PauseAsync(ct);
     public Task StopAsync(CancellationToken ct) => _inner.StopAsync(ct);
     public Task SeekAsync(TimeSpan position, CancellationToken ct) => _inner.SeekAsync(position, ct);
-    public Task SetVolumeAsync(int percent, CancellationToken ct) => _inner.SetVolumeAsync(percent, ct);
+    public Task SetVolumeAsync(int percent, CancellationToken ct) =>
+        percent == 13 ? Task.FromException(new IOException("bad")) : _inner.SetVolumeAsync(percent, ct);
     public Task SetMuteAsync(bool mute, CancellationToken ct) => _inner.SetMuteAsync(mute, ct);
     public ValueTask DisposeAsync() => _inner.DisposeAsync();
 }
 
 public sealed class ViewModelTests : IAsyncDisposable
 {
+    [Fact]
+    public async Task Only_media_that_stopped_is_called_unplayable()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var control = new MediaRendererControl(new PickyBackend());
+        using var transport = new TransportViewModel(control, a => a());
+        await control.SetUriAsync(new("http://host/a.mp3"), null, ct);
+        await control.PlayAsync(ct);
+        await Assert.ThrowsAsync<Upnp.Core.UpnpException>(() => control.SetVolumeAsync(13, ct));
+        Assert.True(control.State.Failed);
+        Assert.DoesNotContain("cannot be played", transport.Message);
+        await Assert.ThrowsAsync<Upnp.Core.UpnpException>(() => control.SetUriAsync(new("http://host/bad"), null, ct));
+        Assert.Contains("cannot be played", transport.Message);
+    }
+
     [Fact]
     public async Task A_drag_that_ends_twice_seeks_once()
     {

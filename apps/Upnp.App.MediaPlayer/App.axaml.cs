@@ -27,7 +27,7 @@ public sealed class App : Application
     };
 
     public App(IMediaRendererControl control, IUpnpMediaRenderer renderer, LibVlcPlaybackBackend backend,
-        LogBuffer log, Func<CancellationToken, Task<IReadOnlyList<LibraryServer>>> servers, Func<Task> leave) =>
+        LogBuffer log, Func<CancellationToken, IAsyncEnumerable<LibraryServer>> servers, Func<Task> leave) =>
         _window = () =>
         {
             Action<Action> post = a => Dispatcher.UIThread.Post(a);

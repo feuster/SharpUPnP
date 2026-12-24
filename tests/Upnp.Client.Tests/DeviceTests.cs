@@ -99,7 +99,7 @@ public sealed class DeviceTests : IDisposable
         Assert.Equal(702, await Error("GetVolume", new("InstanceID", "1"), master));
         Assert.Equal(701, await Error("SelectPreset", instance, new("PresetName", "Loud")));
         await renderingService.InvokeAsync("SelectPreset", [instance, new("PresetName", "FactoryDefaults")], Ct);
-        Assert.Equal((100, false), (await rendering.GetVolumeAsync(Ct), await rendering.GetMuteAsync(Ct)));
+        Assert.Equal((90, false), (await rendering.GetVolumeAsync(Ct), await rendering.GetMuteAsync(Ct)));
 
         var uri = new Uri("http://127.0.0.1:1/a.mp3");
         var item = new DidlItem("1", "0", "Song", "object.item.audioItem",

@@ -44,10 +44,10 @@ public sealed class WatchTests : IAsyncLifetime
     }
 
     private void Notify(SsdpNotificationKind kind, string udn, string? location = "http://192.168.0.9:1/d.xml",
-        double? maxAge = 1800, int? boot = 1, string type = "upnp:rootdevice") =>
+        double? maxAge = 1800, int? boot = 1, string type = "upnp:rootdevice", string from = "192.168.0.9") =>
         _discovery.Notifications.Writer.TryWrite(new(kind, new(new(udn), type), type,
             location is null ? null : new(location), maxAge is { } s ? TimeSpan.FromSeconds(s) : null, boot,
-            new(IPAddress.Parse("192.168.0.9"), 1900), Lan));
+            new(IPAddress.Parse(from), 1900), Lan));
 
     private async Task<(DeviceEventKind, string)> Next()
     {
@@ -152,6 +152,22 @@ public sealed class WatchTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_silent_device_does_not_delay_the_others()
+    {
+        using var stub = new StubDevice { Reply = (_, _) => (200, StubDevice.Description()) };
+        using var silent = new StubDevice { Reply = (_, _) => null };
+        SsdpMessage Answer(string udn, Uri location) => new(new(new(udn), null), "x", location, null, null, null,
+            new(IPAddress.Loopback, 1900), Lan);
+        _discovery.Found.Add(Answer("uuid:silent", silent.Location));
+        _discovery.Found.Add(Answer("uuid:stub", stub.Location));
+        using var point = new ControlPoint(new() { Timeout = TimeSpan.FromSeconds(30) });
+
+        await using var found = point.FindEachAsync(_discovery, "x", null, Ct).GetAsyncEnumerator(Ct);
+        Assert.True(await found.MoveNextAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10), Ct));
+        Assert.Equal(stub.Location, found.Current.Location);
+    }
+
+    [Fact]
     public async Task Search_floods_are_bounded()
     {
         for (var i = 0; i < 200; i++)
@@ -189,9 +205,19 @@ public sealed class WatchTests : IAsyncLifetime
     [Fact]
     public async Task Flood_of_devices_is_bounded()
     {
-        for (var i = 0; i < 300; i++) Notify(SsdpNotificationKind.Alive, $"uuid:{i}");
+        for (var i = 0; i < 300; i++)
+            Notify(SsdpNotificationKind.Alive, $"uuid:{i}", from: $"192.168.0.{10 + i / 20}");
         for (var i = 0; i < 256; i++) await Next();
         Notify(SsdpNotificationKind.ByeBye, "uuid:0", null);
         Assert.Equal((DeviceEventKind.Lost, "uuid:0"), await Next());
+    }
+
+    [Fact]
+    public async Task One_host_cannot_fill_the_list()
+    {
+        for (var i = 0; i < 300; i++) Notify(SsdpNotificationKind.Alive, $"uuid:{i}");
+        Notify(SsdpNotificationKind.Alive, "uuid:other", from: "192.168.0.10");
+        for (var i = 0; i < 32; i++) Assert.Equal((DeviceEventKind.Found, $"uuid:{i}"), await Next());
+        Assert.Equal((DeviceEventKind.Found, "uuid:other"), await Next());
     }
 }

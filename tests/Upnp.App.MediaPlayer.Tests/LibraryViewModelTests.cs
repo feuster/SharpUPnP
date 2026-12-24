@@ -19,10 +19,21 @@ public sealed class LibraryViewModelTests : IAsyncDisposable
         [new(new(uri), new("http-get", "*", "audio/mpeg", "*"))]);
 
     private static LibraryServer Server(Func<string, CancellationToken, Task<IReadOnlyList<DidlObject>>> browse) =>
-        new("Ser\u0007ver", browse);
+        new("Ser\u0007ver", (id, ct) => One(browse(id, ct)));
+
+    private static async IAsyncEnumerable<IReadOnlyList<DidlObject>> One(Task<IReadOnlyList<DidlObject>> page)
+    {
+        yield return await page;
+    }
+
+    private static async IAsyncEnumerable<LibraryServer> All(params LibraryServer[] servers)
+    {
+        foreach (var server in servers) yield return server;
+        await Task.CompletedTask;
+    }
 
     private LibraryViewModel Library(params LibraryServer[] servers) =>
-        new(_ => Task.FromResult<IReadOnlyList<LibraryServer>>(servers), _control);
+        new(_ => All(servers), _control);
 
     private static Task<IReadOnlyList<DidlObject>> Answer(params DidlObject[] objects) =>
         Task.FromResult<IReadOnlyList<DidlObject>>(objects);
@@ -140,12 +151,11 @@ public sealed class LibraryViewModelTests : IAsyncDisposable
     [Fact]
     public async Task A_server_that_takes_too_long_is_given_up()
     {
-        var library = new LibraryViewModel(_ => Task.FromResult<IReadOnlyList<LibraryServer>>(
-            [Server(async (_, ct) =>
+        var library = new LibraryViewModel(_ => All(Server(async (_, ct) =>
             {
                 await Task.Delay(Timeout.Infinite, ct);
                 return [];
-            })]), _control) { Limit = TimeSpan.FromMilliseconds(100) };
+            })), _control) { Limit = TimeSpan.FromMilliseconds(100) };
         await library.RefreshCommand.ExecuteAsync(null);
         await library.OpenCommand.ExecuteAsync(library.Entries[0]).WaitAsync(TimeSpan.FromSeconds(5), Ct);
         Assert.Contains("too long", library.Message);
@@ -179,6 +189,61 @@ public sealed class LibraryViewModelTests : IAsyncDisposable
         await library.OpenCommand.ExecuteAsync(library.Entries[0]);
         Assert.InRange(library.Message.Length, 1, 200);
         Assert.InRange(library.Path.Length, 1, 500);
+    }
+
+    [Fact]
+    public async Task Pages_are_shown_as_they_arrive_and_the_list_is_kept()
+    {
+        var more = new TaskCompletionSource();
+        async IAsyncEnumerable<IReadOnlyList<DidlObject>> Pages()
+        {
+            yield return [Song("1", "One", "http://host/1.mp3")];
+            await more.Task;
+            yield return [Song("2", "Two", "http://host/2.mp3")];
+            throw new HttpRequestException("gone");
+        }
+        var library = Library(new LibraryServer("S", (_, _) => Pages()));
+        await library.RefreshCommand.ExecuteAsync(null);
+        var opening = library.OpenCommand.ExecuteAsync(library.Entries[0]);
+        var list = library.Entries;
+        var first = Assert.Single(list);
+        Assert.True(library.IsBusy);
+        more.SetResult();
+        await opening.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        // The same list and the same first entry, and a failure takes nothing away.
+        Assert.Same(list, library.Entries);
+        Assert.Same(first, library.Entries[0]);
+        Assert.Equal(2, library.Entries.Count);
+        Assert.Contains("gone", library.Message);
+    }
+
+    [Fact]
+    public async Task Servers_arrive_one_by_one_also_while_a_folder_is_open()
+    {
+        var late = new TaskCompletionSource();
+        static LibraryServer Named(string name, bool answers = true) =>
+            new(name, (_, _) => One(Answer()), answers);
+        async IAsyncEnumerable<LibraryServer> Find()
+        {
+            yield return Named("Silent", answers: false);
+            yield return Named("B");
+            await late.Task;
+            yield return Named("C");
+            yield return Named("A");
+        }
+        var library = new LibraryViewModel(_ => Find(), _control);
+        var searching = library.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal(["B", "Silent"], library.Entries.Select(e => e.Title));
+        var list = library.Entries;
+        await library.OpenCommand.ExecuteAsync(list[0]);
+        Assert.False(library.IsBusy);
+        await library.BackCommand.ExecuteAsync(null);
+        Assert.True(library.IsBusy);
+        late.SetResult();
+        await searching.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        Assert.Same(list, library.Entries);
+        Assert.Equal(["A", "B", "C", "Silent"], library.Entries.Select(e => e.Title));
+        Assert.False(library.IsBusy);
     }
 
     [Fact]

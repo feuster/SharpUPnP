@@ -19,6 +19,10 @@ public sealed class UpnpDeviceHostOptions
     /// <summary>TTL of SSDP multicast datagrams.</summary>
     public int Ttl { get; set; } = 2;
 
+    /// <summary>The only network adapters to serve, as <c>NetworkAdapter</c> names or MAC addresses; empty for all.
+    /// Used by <c>AddUpnpDeviceHost</c>.</summary>
+    public IList<string> Adapters { get; } = [];
+
     private static string DefaultServer() => string.Create(CultureInfo.InvariantCulture,
         $"{(OperatingSystem.IsWindows() ? "Windows" : "Linux")}/{Environment.OSVersion.Version.ToString(2)} UPnP/1.1 " +
         $"{ProductInfo.Name}/{typeof(ProductInfo).Assembly.GetName().Version?.ToString(3)}");

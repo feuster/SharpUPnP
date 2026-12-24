@@ -60,7 +60,7 @@ internal sealed class RenderingControlService : IUpnpService, IDisposable
                 break;
             case "SelectPreset":
                 if (Argument(request, "PresetName") != Preset) throw new UpnpException(new(701), "Invalid Name");
-                await AnswerAsync(_control.SetVolumeAsync(100, default), _reply, ct).ConfigureAwait(false);
+                await AnswerAsync(_control.SetVolumeAsync(90, default), _reply, ct).ConfigureAwait(false);
                 await AnswerAsync(_control.SetMuteAsync(false, default), _reply, ct).ConfigureAwait(false);
                 break;
             case "GetMute":

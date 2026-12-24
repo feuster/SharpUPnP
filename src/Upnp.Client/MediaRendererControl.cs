@@ -26,7 +26,7 @@ public enum TransportState
 /// <param name="Duration">Length of the media, null when unknown.</param>
 /// <param name="Volume">0 to 100.</param>
 /// <param name="Mute">Whether sound is off.</param>
-/// <param name="Failed">The last attempt to play did not work.</param>
+/// <param name="Failed">The last command did not work.</param>
 public sealed record RendererState(TransportState Transport, Uri? Uri, DidlItem? Metadata, string? MetadataXml,
     TimeSpan? Duration, int Volume, bool Mute, bool Failed);
 
@@ -151,7 +151,7 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
                 break;
             case TransportState.PausedPlayback:
                 await CallAsync(_backend.PlayAsync, _hurried, fatal: true).ConfigureAwait(false);
-                Set(_state with { Transport = TransportState.Playing });
+                Set(_state with { Transport = TransportState.Playing, Failed = false });
                 break;
         }
     }, ct);
@@ -162,7 +162,7 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
         if (_state.Transport == TransportState.PausedPlayback) return;
         if (_state.Transport != TransportState.Playing) throw NotNow();
         await CallAsync(_backend.PauseAsync, _hurried, fatal: false).ConfigureAwait(false);
-        Set(_state with { Transport = TransportState.PausedPlayback });
+        Set(_state with { Transport = TransportState.PausedPlayback, Failed = false });
     }, ct);
 
     /// <inheritdoc/>
@@ -173,7 +173,7 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
         if (_state.Transport == TransportState.Stopped) return;
         _generation++;
         await CallAsync(_backend.StopAsync, default, fatal: true).ConfigureAwait(false);
-        Set(_state with { Transport = TransportState.Stopped });
+        Set(_state with { Transport = TransportState.Stopped, Failed = false });
     }, ct, overtakes: true);
 
     /// <inheritdoc/>
@@ -183,7 +183,11 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
         if (position < TimeSpan.Zero || position > _state.Duration)
             throw new UpnpException(new(711), "Illegal seek target");
         if (_state.Transport == TransportState.Stopped) _startAt = position;
-        else await CallAsync(t => _backend.SeekAsync(position, t), _hurried, fatal: false).ConfigureAwait(false);
+        else
+        {
+            await CallAsync(t => _backend.SeekAsync(position, t), _hurried, fatal: false).ConfigureAwait(false);
+            Set(_state with { Failed = false });
+        }
     }, ct);
 
     /// <inheritdoc/>
@@ -191,14 +195,14 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
     {
         var volume = Math.Clamp(percent, 0, 100);
         await CallAsync(t => _backend.SetVolumeAsync(volume, t), _hurried, fatal: false).ConfigureAwait(false);
-        Set(_state with { Volume = volume });
+        Set(_state with { Volume = volume, Failed = _state.Failed && !Running });
     }, ct);
 
     /// <inheritdoc/>
     public Task SetMuteAsync(bool mute, CancellationToken ct) => RunAsync(async _ =>
     {
         await CallAsync(t => _backend.SetMuteAsync(mute, t), _hurried, fatal: false).ConfigureAwait(false);
-        Set(_state with { Mute = mute });
+        Set(_state with { Mute = mute, Failed = _state.Failed && !Running });
     }, ct);
 
     /// <inheritdoc/>
@@ -230,6 +234,10 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
             return null;
         }
     }
+
+    // A failure while running leaves the playback alone, so the next command that works takes it back. Why a
+    // stopped renderer failed stays.
+    private bool Running => _state.Transport is TransportState.Playing or TransportState.PausedPlayback;
 
     // Stop and a new URI must not wait for media that is still loading.
     private void CancelLoad()
@@ -270,6 +278,7 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
     }
 
     // A backend that fails or hangs takes the next command. A failed load, start or stop leaves it stopped.
+    // Every failure shows in the state: a controller that was answered early learns it there only.
     private async Task CallAsync(Func<CancellationToken, Task> call, CancellationToken ct, bool fatal)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct, _stopped.Token);
@@ -299,6 +308,7 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
                 if (_state.Transport != TransportState.NoMediaPresent)
                     Set(_state with { Transport = TransportState.Stopped, Failed = true });
             }
+            else if (Running) Set(_state with { Failed = true });
             throw new UpnpException(UpnpErrorCode.ActionFailed, "Playback failed");
         }
     }

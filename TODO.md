@@ -109,18 +109,20 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Renderer: Stop no longer waits behind a hanging volume or pause call; waiting commands are limited; shutdown
       does not wait a full timeout; oversized metadata is left out of LastChange
 - [x] Renderer: a late Ended does not clear Failed (could not be reproduced, now covered by a test)
-- [ ] Renderer: a late failure of pause, seek or volume is not reported to the controller; needs a decision: how to
-      report it, as TransportStatus stands for a failed load or start
+- [x] Renderer: a late failure of pause, seek or volume shows as `TransportStatus=ERROR_OCCURRED`, like other failures
+      (not for a volume change while stopped)
 - [x] NullPlaybackBackend: a timer callback racing a seek can no longer end the new playback
-- [ ] FactoryDefaults sets the volume to 100; needs a decision: which volume
+- [x] FactoryDefaults sets the volume to 90
 
 ## Phase 6 review, deferred
 
 - [x] Controller: absolute URLs of an IPv6 link-local device are accepted; control characters and direction marks are
       removed from titles; events end with an error when the local address changes; fewer large events are queued
-- [ ] Controller: the watcher can be filled by 256 invented devices; LOCATION may point at another host of the subnet;
-      volume assumes 0 to 100; needs real devices, as stricter rules may lock some of them out
-- [ ] Controller: Ctrl+C at a menu; the prompts get the cancellation token, to check by hand
+- [x] Controller: one host can take at most 32 of the watcher's 256 places (forged source addresses still can fill it)
+- [ ] Controller: LOCATION may point at another host of the subnet; volume assumes 0 to 100; needs real devices, as
+      stricter rules may lock some of them out
+- [x] Controller: Ctrl+C at a menu (checked by the user)
+- [x] Controller app: says that the search takes a few seconds
 - [x] Controller: media URLs may name any web host: intended (internet radio needs it)
 - [ ] DIGITRADIO 143 answers Pause with NO_MEDIA_PRESENT: check with a second control point; seek not tried on a device;
       needs hardware
@@ -133,11 +135,12 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] A reply too big for a reader holds fewer objects
 - [ ] Link swapped in between the check and the open of a file (needs write access to a media folder); left open:
       there is no portable way to close the race
-- [ ] Overlapping media folders list files twice; needs a decision: listing both may be wanted
+- [x] Overlapping media folders list files twice: intended, each folder stands for itself
 - [x] Unreadable tags are logged; embedded art above 10 MiB is not served (it is still parsed per request)
 - [x] MediaServer app refuses an invalid Port setting
 - [x] Scanner frees the previous index; names differing in unpaired surrogates get IDs of their own
-- [ ] Network interfaces of the media server cannot be chosen; needs a decision: how to name them in the settings
+- [x] Media server: network interfaces can be chosen, named by kind, number and MAC address
+- [ ] Media server: interface selection not tried on Linux (Wi-Fi detection)
 
 - [x] Media server: tag cache and rescan interval ([plan](docs/superpowers/plans/2026-12-24-tag-cache.md))
 
@@ -153,9 +156,10 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 ## Player library review, deferred
 
 - [x] A list is given up after two minutes
-- [ ] A folder is shown only after all its pages arrived; needs a decision: how a growing list treats selection and focus
+- [x] A folder is shown page by page; the list only grows, so that the chosen entry can stay selected
 - [x] A device that does not answer is listed as such in the window
-- [ ] A device that does not answer delays the whole server list; needs a list that fills as answers arrive (as above)
+- [x] A device that does not answer no longer delays the server list, which fills as devices answer
+- [ ] Growing lists: selection and focus not checked by hand in the window
 - [x] Closing the drawer no longer starts a search
 - [x] Backspace at the server list, or an empty folder, no longer moves the focus at a later Refresh
 - [x] An entry without a title says so

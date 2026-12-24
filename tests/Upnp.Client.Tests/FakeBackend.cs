@@ -9,6 +9,7 @@ internal sealed class FakeBackend : IMediaPlaybackBackend
     public TaskCompletionSource? HoldLoad { get; set; }
     public TaskCompletionSource? HoldPlay { get; set; }
     public TaskCompletionSource? HoldVolume { get; set; }
+    public TaskCompletionSource? HoldPause { get; set; }
     public bool IgnoreCancel { get; set; }
     /// <summary>A cancelled load takes a moment to end and then reports a failure.</summary>
     public bool SlowUnwind { get; set; }
@@ -69,7 +70,11 @@ internal sealed class FakeBackend : IMediaPlaybackBackend
         if (HoldPlay is { } hold) await hold.Task.WaitAsync(ct);
     }
 
-    public Task PauseAsync(CancellationToken ct) => Call("pause");
+    public async Task PauseAsync(CancellationToken ct)
+    {
+        await Call("pause");
+        if (HoldPause is { } hold) await hold.Task.WaitAsync(ct);
+    }
     public Task StopAsync(CancellationToken ct) => Call("stop");
     public Task SeekAsync(TimeSpan position, CancellationToken ct) => Call($"seek {position.TotalSeconds}");
     public async Task SetVolumeAsync(int percent, CancellationToken ct)

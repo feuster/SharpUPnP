@@ -18,7 +18,9 @@ public sealed partial class LibraryDrawer : UserControl
         var entries = _list = this.FindControl<ListBox>("Entries")!;
         entries.PropertyChanged += (_, change) =>
         {
-            if (change.Property == ItemsControl.ItemsSourceProperty) Dispatcher.UIThread.Post(Refocus);
+            // A list fills after it is shown.
+            if (change.Property == ItemsControl.ItemsSourceProperty || change.Property == ItemsControl.ItemCountProperty)
+                Dispatcher.UIThread.Post(Refocus);
         };
         // Who presses it is at the button, not in the list.
         this.FindControl<Button>("Refresh")!.Click += (_, _) => _refocus = false;

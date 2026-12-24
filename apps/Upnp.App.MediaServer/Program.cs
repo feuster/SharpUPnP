@@ -2,8 +2,10 @@ using System.Globalization;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Upnp.Hosting;
 using Upnp.Server;
+using Upnp.Ssdp;
 
 // A Windows service starts in System32, so the settings are looked for beside the program.
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
@@ -46,6 +48,14 @@ if (settings["Port"] is { Length: > 0 } number)
     }
     port = parsed;
 }
+var interfaces = settings.GetSection("Interfaces").GetChildren().Select(c => c.Value)
+    .OfType<string>().Where(v => !string.IsNullOrWhiteSpace(v)).ToList();
+if (interfaces.FirstOrDefault(i => NetworkInterfaceProvider.MacOf(i) is null) is { } wrong)
+{
+    Console.Error.WriteLine($"MediaServer:Interfaces: '{wrong}' holds no MAC address. Available:");
+    foreach (var adapter in NetworkInterfaceProvider.GetAdapters()) Console.Error.WriteLine($"  {adapter.Name}");
+    return 1;
+}
 // systemd sets STATE_DIRECTORY for a unit with StateDirectory=.
 var state = settings["StateDirectory"] is { Length: > 0 } directory
     ? directory
@@ -56,6 +66,7 @@ builder.Services.AddSingleton(folders);
 builder.Services.AddUpnpDeviceHost(o =>
 {
     if (port is { } fixedPort) o.Port = fixedPort;
+    foreach (var adapter in interfaces) o.Adapters.Add(adapter);
 });
 builder.Services.AddUpnpMediaServer<FolderLibrary>(o =>
 {
@@ -64,6 +75,12 @@ builder.Services.AddUpnpMediaServer<FolderLibrary>(o =>
 });
 
 var app = builder.Build();
+var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Upnp.App.MediaServer");
+var adapters = NetworkInterfaceProvider.GetAdapters();
+log.LogInformation("Network interfaces: {Interfaces}", string.Join(", ", adapters.Select(a => a.Name)));
+// Not an error: an adapter may be plugged in later.
+foreach (var missing in interfaces.Where(i => adapters.All(a => a.Mac != NetworkInterfaceProvider.MacOf(i))))
+    log.LogWarning("Network interface {Interface} is not there", missing);
 var services = app.Services.GetServices<IHostedService>().OfType<BackgroundService>().ToList();
 await app.RunAsync();
 // The host only logs a failed service; a non-zero code lets systemd restart it.

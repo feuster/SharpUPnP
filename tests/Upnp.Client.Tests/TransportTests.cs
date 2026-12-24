@@ -110,6 +110,21 @@ public sealed class TransportTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_late_failure_of_pause_reaches_the_controller()
+    {
+        await SetUri();
+        await Call("Play", ("Speed", "1"));
+        _backend.HoldPause = new();
+        await Call("Pause");
+        _backend.HoldPause.SetException(new IOException("late"));
+        for (var i = 0; i < 100 && (await Call("GetTransportInfo"))["CurrentTransportStatus"] == "OK"; i++)
+            await Task.Delay(20, Ct);
+        var info = await Call("GetTransportInfo");
+        Assert.Equal(("PLAYING", "ERROR_OCCURRED"),
+            (info["CurrentTransportState"], info["CurrentTransportStatus"]));
+    }
+
+    [Fact]
     public async Task A_throwing_subscriber_does_not_silence_the_events()
     {
         await using var control = new MediaRendererControl(_backend);

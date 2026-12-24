@@ -170,7 +170,7 @@ public sealed class ControlTests : IAsyncDisposable
         _backend.Fail = true;
         Assert.Equal(501, await Error(_control.SetVolumeAsync(10, Ct)));
         Assert.Equal(501, await Error(_control.PauseAsync(Ct)));
-        Assert.Equal((TransportState.Playing, false), (Transport, _control.State.Failed));
+        Assert.Equal((TransportState.Playing, true), (Transport, _control.State.Failed));
     }
 
     [Fact]
@@ -255,6 +255,19 @@ public sealed class ControlTests : IAsyncDisposable
         await third;
         Assert.Equal((TransportState.PausedPlayback, A), (Transport, _control.State.Uri));
         Assert.Equal(1, _backend.Calls.Count(c => c == "play"));
+    }
+
+    [Fact]
+    public async Task A_failed_volume_change_is_reported_in_the_state_until_one_works()
+    {
+        await _control.SetUriAsync(A, null, Ct);
+        await _control.PlayAsync(Ct);
+        _backend.Fail = true;
+        Assert.Equal(501, await Error(_control.SetVolumeAsync(10, Ct)));
+        Assert.Equal((TransportState.Playing, true), (Transport, _control.State.Failed));
+        _backend.Fail = false;
+        await _control.SetVolumeAsync(10, Ct);
+        Assert.Equal((TransportState.Playing, false), (Transport, _control.State.Failed));
     }
 
     [Fact]

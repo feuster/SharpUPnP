@@ -22,6 +22,7 @@ try
     switch (args)
     {
         case ["discover"]:
+            AnnounceSearch();
             var players = await FindAsync(MediaRenderer);
             // A server is listed with the address the renderers can reach.
             foreach (var device in await FindAsync(MediaServer))
@@ -99,6 +100,9 @@ ContentDirectoryClient Content(RemoteDevice device) => new(Need(device, ContentD
 async Task<AVTransportClient> TransportAsync(string location) =>
     new(Need(await ConnectAsync(location), AvTransport));
 
+// On stderr: the output of discover is for reading by programs.
+static void AnnounceSearch() => Console.Error.WriteLine("searching for devices, this takes a few seconds ...");
+
 Task<IReadOnlyList<RemoteDevice>> FindAsync(string deviceType) => point.FindAsync(discovery, deviceType,
     (location, e) => Console.Error.WriteLine($"skipped {location}: {Clean(e.Message)}"), ct);
 
@@ -121,6 +125,7 @@ Task<int> AskAsync(string question) => new TextPrompt<int>(question).ShowAsync(A
 
 async Task InteractiveAsync()
 {
+    AnnounceSearch();
     var servers = await FindAsync(MediaServer);
     var renderers = await FindAsync(MediaRenderer);
     if (servers.Count == 0 || renderers.Count == 0)

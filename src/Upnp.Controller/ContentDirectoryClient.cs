@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using Upnp.Core;
 
 namespace Upnp.Controller;
@@ -19,6 +20,9 @@ public interface IContentDirectoryClient
 
     /// <summary>All children, asked for page by page.</summary>
     Task<IReadOnlyList<DidlObject>> BrowseAllAsync(string containerId, CancellationToken ct);
+
+    /// <summary>All children, each page as soon as it is there.</summary>
+    IAsyncEnumerable<IReadOnlyList<DidlObject>> BrowsePagesAsync(string containerId, CancellationToken ct);
 
     /// <summary>The object itself, null when the answer holds none.</summary>
     Task<DidlObject?> GetAsync(string objectId, CancellationToken ct);
@@ -42,19 +46,28 @@ public sealed class ContentDirectoryClient(RemoteService service) : IContentDire
     public async Task<IReadOnlyList<DidlObject>> BrowseAllAsync(string containerId, CancellationToken ct)
     {
         var all = new List<DidlObject>();
+        await foreach (var page in BrowsePagesAsync(containerId, ct).ConfigureAwait(false)) all.AddRange(page);
+        return all;
+    }
+
+    /// <inheritdoc/>
+    public async IAsyncEnumerable<IReadOnlyList<DidlObject>> BrowsePagesAsync(string containerId,
+        [EnumeratorCancellation] CancellationToken ct)
+    {
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        for (var start = 0; start < MaxObjects && all.Count < MaxObjects;)
+        var count = 0;
+        for (var start = 0; start < MaxObjects && count < MaxObjects;)
         {
             var page = await BrowseAsync(containerId, start, PageSize, ct).ConfigureAwait(false);
-            var before = all.Count;
-            all.AddRange(page.Objects.Where(o => seen.Add(o.Id)).Take(MaxObjects - before));
+            IReadOnlyList<DidlObject> fresh = [.. page.Objects.Where(o => seen.Add(o.Id)).Take(MaxObjects - count)];
+            count += fresh.Count;
+            if (fresh.Count > 0) yield return fresh;
             // Nothing new: the server does not page.
-            if (page.Objects.Count > 0 && all.Count == before) break;
+            else if (page.Objects.Count > 0) break;
             if (page.NumberReturned <= 0) break;
             start += Math.Min(page.NumberReturned, MaxObjects);
             if (page.TotalMatches > 0 && start >= page.TotalMatches) break;
         }
-        return all;
     }
 
     /// <inheritdoc/>

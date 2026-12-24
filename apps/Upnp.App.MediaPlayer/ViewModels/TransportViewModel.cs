@@ -130,7 +130,7 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
         // Not through the property: that would send the value back.
         SetProperty(ref _volume, state.Volume, nameof(Volume));
         Duration = state.Duration?.TotalSeconds ?? 0;
-        if (state.Failed) Message = Failed;
+        if (state.Failed && state.Transport == TransportState.Stopped) Message = Failed;
         else if (Message == Failed) Message = "";
         Tick();
     }
