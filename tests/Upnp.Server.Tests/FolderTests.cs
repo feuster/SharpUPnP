@@ -274,10 +274,14 @@ public sealed class FolderTests : IDisposable
         Assert.Equal(MediaFolder.Png(), await Read(await library.OpenArtAsync(Id(audio[1].AlbumArtUri!), Ct)));
     }
 
-    [Fact]
-    public async Task Avi_has_duration_and_resolution()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3599)]
+    [InlineData(5335)]
+    [InlineData(7300)]
+    public async Task Avi_has_duration_and_resolution(int seconds)
     {
-        // Main header, then one video stream of 25 frames at 25 per second.
+        // Main header, then one video stream at 25 frames per second.
         var bytes = new MemoryStream();
         using var writer = new BinaryWriter(bytes);
         writer.Write("RIFF"u8);
@@ -286,17 +290,17 @@ public sealed class FolderTests : IDisposable
         writer.Write(4 + 64 + 12 + 64);
         writer.Write("hdrlavih"u8);
         writer.Write(56);
-        foreach (var value in (int[])[40000, 0, 0, 0, 25, 0, 1, 0, 320, 240, 0, 0, 0, 0]) writer.Write(value);
+        foreach (var value in (int[])[40000, 0, 0, 0, seconds * 25, 0, 1, 0, 320, 240, 0, 0, 0, 0]) writer.Write(value);
         writer.Write("LIST"u8);
         writer.Write(4 + 64);
         writer.Write("strlstrh"u8);
         writer.Write(56);
         writer.Write("vidsMJPG"u8);
-        foreach (var value in (int[])[0, 0, 0, 1, 25, 0, 25, 0, 0, 0, 0, 0]) writer.Write(value);
+        foreach (var value in (int[])[0, 0, 0, 1, 25, 0, seconds * 25, 0, 0, 0, 0, 0]) writer.Write(value);
         _folder.File("v.avi", bytes.ToArray());
 
         var resource = (await All(await Scan(_folder.Library())))[0].Resources[0];
-        Assert.Equal((TimeSpan.FromSeconds(1), "320x240"), (resource.Duration, resource.Resolution));
+        Assert.Equal((TimeSpan.FromSeconds(seconds), "320x240"), (resource.Duration, resource.Resolution));
     }
 
     [Fact]

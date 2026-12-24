@@ -145,10 +145,13 @@ internal sealed record MediaMetadata(string? Title = null, string? Artist = null
             Resolution: width > 0 ? $"{width}x{height}" : null);
     }
 
-    // The library has the AVI duration only as text.
+    // The library has the AVI duration only as text, and counts every full hour twice (MetadataExtractor 2.10.0):
+    // 3600 seconds are "02:00:00". The test with long files fails when that changes.
     private static TimeSpan? AviDuration(IReadOnlyList<Directory> directories) =>
         TimeSpan.TryParse(directories.OfType<AviDirectory>().FirstOrDefault()?.GetString(AviDirectory.TagDuration),
-            CultureInfo.InvariantCulture, out var duration) ? duration : null;
+            CultureInfo.InvariantCulture, out var duration)
+            ? duration - TimeSpan.FromHours((int)duration.TotalHours / 2)
+            : null;
 
     private static int? Number(Directory directory, string name) =>
         directory.Tags.FirstOrDefault(t => t.Name == name) is { } tag && directory.TryGetInt32(tag.Type, out var value)
