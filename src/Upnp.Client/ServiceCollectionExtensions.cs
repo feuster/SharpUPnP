@@ -73,7 +73,18 @@ public static class ServiceCollectionExtensions
                 options.FriendlyName);
             await using var running = await host.StartAsync(device, stoppingToken).ConfigureAwait(false);
             Device = running;
-            Started?.Invoke(this, EventArgs.Empty);
+            foreach (var handler in Delegate.EnumerateInvocationList(Started))
+            {
+                try
+                {
+                    handler(this, EventArgs.Empty);
+                }
+                catch (Exception e)
+                {
+                    // A status display must not take the device off the network.
+                    UpnpDiagnostics.Report(e);
+                }
+            }
             await Task.Delay(Timeout.Infinite, stoppingToken).ConfigureAwait(false);
         }
     }

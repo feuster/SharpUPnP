@@ -364,4 +364,41 @@ public sealed class ControlTests : IAsyncDisposable
         await control.PlayAsync(Ct);
         await WaitAsync(() => control.State.Transport == TransportState.Stopped);
     }
+
+    [Fact]
+    public async Task Stop_does_not_wait_for_a_hanging_volume_call()
+    {
+        await using var control = new MediaRendererControl(_backend, TimeSpan.FromMinutes(1));
+        await control.SetUriAsync(A, null, Ct);
+        await control.PlayAsync(Ct);
+        _backend.HoldVolume = new();
+        var volume = control.SetVolumeAsync(20, Ct);
+        await control.StopAsync(Ct).WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        Assert.Equal(TransportState.Stopped, control.State.Transport);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => volume);
+    }
+
+    [Fact]
+    public async Task A_flood_of_commands_is_refused_but_stop_is_not()
+    {
+        await using var control = new MediaRendererControl(_backend, TimeSpan.FromMinutes(1));
+        await control.SetUriAsync(A, null, Ct);
+        _backend.HoldVolume = new();
+        var flood = Enumerable.Range(0, 100).Select(_ => control.SetVolumeAsync(20, Ct)).ToList();
+        Assert.True(flood.Count(t => t.IsFaulted) >= 30);
+        var stop = control.StopAsync(Ct);
+        await stop.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+    }
+
+    [Fact]
+    public async Task An_end_reported_after_a_failure_does_not_hide_it()
+    {
+        await _control.SetUriAsync(A, null, Ct);
+        await _control.PlayAsync(Ct);
+        _backend.Raise(PlaybackState.Failed);
+        _backend.Raise(PlaybackState.Ended);
+        // Runs after both reports. Not a stop: that would call them off.
+        await _control.SetVolumeAsync(50, Ct);
+        Assert.True(_control.State.Failed);
+    }
 }

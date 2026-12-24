@@ -60,6 +60,8 @@ public interface IMediaRendererControl
 public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposable
 {
     private static readonly TimeSpan Unwind = TimeSpan.FromSeconds(2);
+    // Each waiting command holds memory, and any controller can send them.
+    private const int MaxWaiting = 64;
     private readonly IMediaPlaybackBackend _backend;
     private readonly TimeSpan _timeout;
     private readonly Channel<Func<Task>> _commands = Channel.CreateUnbounded<Func<Task>>();
@@ -67,6 +69,10 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
     private readonly Task _worker;
     private readonly Lock _lock = new();
     private CancellationTokenSource _load = new();
+    // Cancelled a while after a stop or a new URI: a call that hangs must not hold them up.
+    private CancellationTokenSource _hurry = new();
+    private CancellationToken _hurried;
+    private int _waiting;
     private volatile RendererState _state;
     private volatile int _generation;
     private TimeSpan? _startAt;
@@ -144,7 +150,7 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
                 await StartAsync(load, play: true).ConfigureAwait(false);
                 break;
             case TransportState.PausedPlayback:
-                await CallAsync(_backend.PlayAsync, default, fatal: true).ConfigureAwait(false);
+                await CallAsync(_backend.PlayAsync, _hurried, fatal: true).ConfigureAwait(false);
                 Set(_state with { Transport = TransportState.Playing });
                 break;
         }
@@ -155,7 +161,7 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
     {
         if (_state.Transport == TransportState.PausedPlayback) return;
         if (_state.Transport != TransportState.Playing) throw NotNow();
-        await CallAsync(_backend.PauseAsync, default, fatal: false).ConfigureAwait(false);
+        await CallAsync(_backend.PauseAsync, _hurried, fatal: false).ConfigureAwait(false);
         Set(_state with { Transport = TransportState.PausedPlayback });
     }, ct);
 
@@ -177,21 +183,21 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
         if (position < TimeSpan.Zero || position > _state.Duration)
             throw new UpnpException(new(711), "Illegal seek target");
         if (_state.Transport == TransportState.Stopped) _startAt = position;
-        else await CallAsync(t => _backend.SeekAsync(position, t), default, fatal: false).ConfigureAwait(false);
+        else await CallAsync(t => _backend.SeekAsync(position, t), _hurried, fatal: false).ConfigureAwait(false);
     }, ct);
 
     /// <inheritdoc/>
     public Task SetVolumeAsync(int percent, CancellationToken ct) => RunAsync(async _ =>
     {
         var volume = Math.Clamp(percent, 0, 100);
-        await CallAsync(t => _backend.SetVolumeAsync(volume, t), default, fatal: false).ConfigureAwait(false);
+        await CallAsync(t => _backend.SetVolumeAsync(volume, t), _hurried, fatal: false).ConfigureAwait(false);
         Set(_state with { Volume = volume });
     }, ct);
 
     /// <inheritdoc/>
     public Task SetMuteAsync(bool mute, CancellationToken ct) => RunAsync(async _ =>
     {
-        await CallAsync(t => _backend.SetMuteAsync(mute, t), default, fatal: false).ConfigureAwait(false);
+        await CallAsync(t => _backend.SetMuteAsync(mute, t), _hurried, fatal: false).ConfigureAwait(false);
         Set(_state with { Mute = mute });
     }, ct);
 
@@ -300,7 +306,8 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
     // Whatever went wrong, nothing shall go on playing behind a STOPPED state.
     private async Task SilenceAsync()
     {
-        using var limit = new CancellationTokenSource(_timeout);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(_stopped.Token);
+        limit.CancelAfter(_timeout);
         try
         {
             await Task.Run(() => _backend.StopAsync(limit.Token), CancellationToken.None).WaitAsync(limit.Token)
@@ -385,20 +392,28 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
         var cancelled = Task.CompletedTask;
         lock (_lock)
         {
+            // Stop and a new URI are always taken.
+            if (!overtakes && _waiting >= MaxWaiting)
+                return Task.FromException(new UpnpException(UpnpErrorCode.ActionFailed, "Too many commands"));
             if (overtakes)
             {
+                _hurry.CancelAfter(Unwind);
+                _hurry = new();
                 // Not Cancel: the backend's callbacks would run here, under the lock and on the caller's thread.
                 cancelled = _load.CancelAsync();
                 _load = new();
             }
             var load = _load.Token;
+            var hurry = _hurry.Token;
+            _waiting++;
             var queued = _commands.Writer.TryWrite(async () =>
             {
                 try
                 {
                     if (!overtakes) ct.ThrowIfCancellationRequested();
-                    await Task.WhenAny(cancelled, Task.Delay(_timeout)).ConfigureAwait(false);
+                    await Task.WhenAny(cancelled, Task.Delay(_timeout, _stopped.Token)).ConfigureAwait(false);
                     _ = cancelled.Exception;
+                    _hurried = hurry;
                     await command(load).ConfigureAwait(false);
                     done.TrySetResult();
                 }
@@ -409,6 +424,10 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
                 catch (Exception e)
                 {
                     done.TrySetException(e);
+                }
+                finally
+                {
+                    lock (_lock) _waiting--;
                 }
             });
             ObjectDisposedException.ThrowIf(!queued, this);

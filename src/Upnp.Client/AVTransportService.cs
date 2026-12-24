@@ -1,3 +1,4 @@
+using System.Security;
 using Upnp.Core;
 using static Upnp.Client.ServiceCalls;
 
@@ -8,6 +9,7 @@ internal sealed class AVTransportService : IUpnpService, IDisposable
 {
     private const string Unknown = "NOT_IMPLEMENTED";
     private const string UnknownCount = "2147483647";
+    private const int MaxEventedMetadata = 100 * 1024;
     private readonly IMediaRendererControl _control;
     private readonly TimeSpan _reply;
     private readonly LastChangeQueue _lastChange;
@@ -176,6 +178,8 @@ internal sealed class AVTransportService : IUpnpService, IDisposable
     {
         var state = _control.State;
         var metadata = state.MetadataXml ?? "";
+        // It is sent twice, escaped, and must stay readable. GetMediaInfo still has it.
+        if (SecurityElement.Escape(metadata).Length > MaxEventedMetadata) metadata = "";
         LastChangeVariable V(string name, string value) => new(name, value, 0, null);
         return
         [

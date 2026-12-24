@@ -157,6 +157,12 @@ public sealed class NullPlaybackBackend : IMediaPlaybackBackend
         lock (_lock)
         {
             if (!_running.IsRunning) return;
+            // A callback that was on its way when the position moved, or a timer that is early.
+            if (Duration - _before - _running.Elapsed > TimeSpan.FromMilliseconds(20))
+            {
+                Schedule();
+                return;
+            }
             _running.Reset();
             _before = default;
         }

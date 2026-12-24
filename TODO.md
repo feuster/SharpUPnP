@@ -97,7 +97,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] Player: cover art is decoded on the UI thread without a pixel limit
 - [ ] Player: the log shows only the outer error message
 - [ ] Player: MP3 radio that starts inside a frame is refused; MP4 sound sent as video/mp4 shows no time
-- [ ] Renderer service: a throwing `Started` subscriber ends it
+- [x] Renderer service: a throwing `Started` subscriber no longer ends it
 - [x] Docs: summary of `IHostedUpnpDevice`; `Volume` and `Mute` missing in ARCHITECTURE.md 3.6
 
 ## Test devices
@@ -106,11 +106,13 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 
 ## Phase 7 review, deferred
 
-- [ ] Renderer: Stop waits behind a hanging volume or pause call; the command queue is unbounded; shutdown can wait a
-      full timeout; a late Ended can clear Failed; a late failure of pause, seek or volume is not reported to the
-      controller; metadata up to 64 KiB can produce a LastChange too large to read
-- [ ] NullPlaybackBackend: a timer callback racing a seek can end the new playback
-- [ ] FactoryDefaults sets the volume to 100
+- [x] Renderer: Stop no longer waits behind a hanging volume or pause call; waiting commands are limited; shutdown
+      does not wait a full timeout; oversized metadata is left out of LastChange
+- [x] Renderer: a late Ended does not clear Failed (could not be reproduced, now covered by a test)
+- [ ] Renderer: a late failure of pause, seek or volume is not reported to the controller; needs a decision: how to
+      report it, as TransportStatus stands for a failed load or start
+- [x] NullPlaybackBackend: a timer callback racing a seek can no longer end the new playback
+- [ ] FactoryDefaults sets the volume to 100; needs a decision: which volume
 
 ## Phase 6 review, deferred
 
