@@ -84,6 +84,52 @@ public sealed class CacheTests : IDisposable
         Assert.Equal("Kept", await Scan());
     }
 
+    // "E:\\" or "/" as the media folder ends in a separator already.
+    [Fact]
+    public void A_whole_drive_that_is_away_keeps_its_entries()
+    {
+        var drive = Path.GetPathRoot(_folder.Root)!;
+        var song = Path.Combine(drive, "away", "a.wav");
+        var written = DateTime.UtcNow;
+        var scan = new Snapshot();
+        scan.Files[song] = (1, written, new(Title: "Kept"));
+        var cache = new MetadataCache(Cache, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        cache.Update(scan, [drive]);
+        cache.Update(new Snapshot(), [drive]);
+        Assert.Equal("Kept", cache.Find(song, 1, written)?.Title);
+    }
+
+    // A share that drops out must not leave "no tags" behind for good: the tag reader swallows the error.
+    [Theory]
+    [InlineData((int)MediaKind.Audio)]
+    [InlineData((int)MediaKind.Video)]
+    public void A_file_that_stops_being_readable_counts_as_failed(int kind)
+    {
+        using var stream = new Breaking(MediaFolder.Wav(), 12);
+        Assert.True(MediaMetadata.Read(stream, (MediaKind)kind, "audio/wav").Failed);
+    }
+
+    private sealed class Breaking(byte[] content, int good) : MemoryStream(content)
+    {
+        public override int Read(byte[] buffer, int offset, int count) => Position < good
+            ? base.Read(buffer, offset, (int)Math.Min(count, good - Position))
+            : throw new IOException("gone");
+
+        public override int Read(Span<byte> buffer)
+        {
+            var copy = new byte[buffer.Length];
+            var read = Read(copy, 0, copy.Length);
+            copy.AsSpan(0, read).CopyTo(buffer);
+            return read;
+        }
+
+        public override int ReadByte()
+        {
+            var one = new byte[1];
+            return Read(one, 0, 1) == 1 ? one[0] : -1;
+        }
+    }
+
     [Theory]
     [InlineData("not json {")]
     [InlineData("null")]

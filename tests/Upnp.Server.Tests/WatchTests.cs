@@ -84,6 +84,30 @@ public sealed class WatchTests : IDisposable
         await run;
     }
 
+    // On Linux a watcher dies without a word when its folder is mounted over or replaced.
+    [Theory]
+    [InlineData(200, true)]
+    [InlineData(0, false)]
+    public async Task Each_timed_rescan_watches_anew(int interval, bool anew)
+    {
+        var library = Library(_folder.Root, TimeSpan.FromMilliseconds(interval));
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        var run = library.RunAsync(stop.Token);
+        for (var i = 0; i < 40 && library.Watched < 2; i++) await Task.Delay(50, Ct);
+        Assert.Equal(anew, library.Watched >= 2);
+        await stop.CancelAsync();
+        await run;
+    }
+
+    [Fact]
+    public void Only_a_lost_watch_counts_as_one()
+    {
+        // An unreadable subfolder or a burst of changes leaves the watcher working.
+        Assert.False(FolderWatcher.Deafens(new UnauthorizedAccessException()));
+        Assert.False(FolderWatcher.Deafens(new InternalBufferOverflowException()));
+        Assert.True(FolderWatcher.Deafens(new IOException("inotify watch limit")));
+    }
+
     [Fact]
     public async Task Stopping_during_a_scan_ends_cleanly()
     {

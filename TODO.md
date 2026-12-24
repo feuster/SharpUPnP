@@ -116,7 +116,16 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] Scanner keeps the previous index in memory; names differing only in unpaired surrogates share an ID
 - [ ] Network interfaces of the media server cannot be chosen
 
-- [ ] Media server: tag cache and rescan interval ([plan](docs/superpowers/plans/2026-12-24-tag-cache.md))
+- [x] Media server: tag cache and rescan interval ([plan](docs/superpowers/plans/2026-12-24-tag-cache.md))
+
+## Tag cache review, deferred
+
+- [ ] The tag cache is written only after a complete scan; an interrupted first scan starts over
+- [ ] A kill while saving leaves a temporary file beside the cache
+- [ ] A cancelled `ScanAsync` can publish without raising `Changed`
+- [ ] A library `RescanInterval` above 49 days ends the watcher (the app cannot set one)
+- [ ] A locked file is tried again only at the next scan
+- [ ] The watcher behaviour on Linux is derived from the runtime code, not tried: unreadable subfolder, watch limit, remount
 
 ## Player library review, deferred
 

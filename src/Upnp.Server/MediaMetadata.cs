@@ -22,12 +22,27 @@ internal sealed record MediaMetadata(string? Title = null, string? Artist = null
         {
             // Opened by us: others may go on writing, renaming and deleting.
             using var stream = Open(path);
-            return kind == MediaKind.Audio ? Audio(stream, mimeType) : Visual(stream);
+            return Read(stream, kind, mimeType);
+        }
+        catch (Exception e)
+        {
+            return new(Failed: e is IOException or UnauthorizedAccessException);
+        }
+    }
+
+    internal static MediaMetadata Read(Stream content, MediaKind kind, string mimeType)
+    {
+        using var stream = new WatchedStream(content);
+        try
+        {
+            var metadata = kind == MediaKind.Audio ? Audio(stream, mimeType) : Visual(stream);
+            // ATL swallows read errors and returns an empty answer.
+            return stream.Broke ? new(Failed: true) : metadata;
         }
         catch (Exception e)
         {
             // Only a file that could not be read is worth another try, not an unknown format.
-            return new(Failed: e is IOException or UnauthorizedAccessException);
+            return new(Failed: stream.Broke || e is IOException or UnauthorizedAccessException);
         }
     }
 

@@ -51,8 +51,8 @@ internal sealed class MetadataCache(string file, ILogger logger)
         var next = scan.Files.Where(f => !f.Value.Metadata.Failed).ToDictionary(f => f.Key,
             f => new CachedFile(f.Key, f.Value.Size, f.Value.Written, f.Value.Metadata), StringComparer.Ordinal);
         // A folder without any file may be a disk that is not mounted yet: what is known of it stays.
-        var silent = roots.Select(r => System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(r))
-                + System.IO.Path.DirectorySeparatorChar)
+        var silent = roots.Select(r => System.IO.Path.GetFullPath(r))
+            .Select(r => System.IO.Path.EndsInDirectorySeparator(r) ? r : r + System.IO.Path.DirectorySeparatorChar)
             .Where(r => !scan.Files.Keys.Any(k => k.StartsWith(r, StringComparison.Ordinal))).ToList();
         foreach (var (path, known) in _files)
             if (silent.Any(r => path.StartsWith(r, StringComparison.Ordinal))) next.TryAdd(path, known);

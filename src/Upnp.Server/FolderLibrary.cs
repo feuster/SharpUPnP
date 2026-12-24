@@ -32,7 +32,7 @@ public sealed class FolderLibrary : IRefreshingLibrary
     private readonly ILogger _logger;
     private readonly FolderScanner _scanner;
     private readonly MetadataCache? _cache;
-    private int _scans;
+    private int _scans, _watched;
     private readonly SemaphoreSlim _scan = new(1, 1);
     private volatile Snapshot _current;
     private uint _updateId = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -51,6 +51,11 @@ public sealed class FolderLibrary : IRefreshingLibrary
     internal FolderLibraryOptions Options { get; }
 
     internal int Scans => Volatile.Read(ref _scans);
+
+    // How many watchers were started.
+    internal int Watched => Volatile.Read(ref _watched);
+
+    internal void CountWatcher() => Interlocked.Increment(ref _watched);
 
     /// <inheritdoc/>
     public IReadOnlyList<string> MimeTypes => MediaFormats.MimeTypes;

@@ -20,7 +20,8 @@ Changes are noticed at once by watching the folders (inotify on Linux). The resc
 changes another computer makes on a network share, above all. Switch it off only for local disks that are always
 mounted. A folder that cannot be watched is rescanned every 5 minutes regardless.
 
-The tag cache holds file paths and tags. It only saves time at the next start and may be deleted.
+The tag cache holds file paths and tags. It only saves time at the next start and may be deleted. Delete it too
+if a tag editor kept both the size and the time of a file, so that the old tags stay.
 
 Published by extension: audio (MP3, FLAC, M4A, AAC, OGG, Opus, WAV, AIFF, WMA, APE, WavPack, DSD, AC3, DTS and more),
 video (MP4, MKV, WebM, AVI, DivX, MOV, MPEG, TS, M2TS, VOB, WMV, FLV, 3GP, OGV) and images (JPEG, PNG, GIF, BMP,

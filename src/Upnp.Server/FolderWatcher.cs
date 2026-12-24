@@ -12,14 +12,19 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
     // Continuous writing must not put a scan off for ever.
     private const int MaxDebounceRounds = 15;
 
-    // For a folder that exists but cannot be watched.
+    // For a folder that exists but cannot be watched completely.
     private static readonly TimeSpan Unwatched = TimeSpan.FromMinutes(5);
 
     private readonly Channel<bool> _changes =
         Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
     private readonly Dictionary<string, FileSystemWatcher> _watchers = new(StringComparer.Ordinal);
-    // Folders whose watcher gave up, and when.
-    private readonly ConcurrentDictionary<string, long> _failed = new(StringComparer.Ordinal);
+    // Folders of which parts are not watched.
+    private readonly ConcurrentDictionary<string, bool> _partial = new(StringComparer.Ordinal);
+    private bool _renew;
+
+    /// <summary>False for errors that leave a watcher working: an unreadable subfolder, a burst of changes.</summary>
+    internal static bool Deafens(Exception e) =>
+        e is not (InternalBufferOverflowException or UnauthorizedAccessException);
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -59,13 +64,18 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
     {
         var missing = Roots.Where(r => !Directory.Exists(r)).ToList();
         var due = library.Options.RescanInterval is var every && every > TimeSpan.Zero ? every : TimeSpan.MaxValue;
-        if (Roots.Any(r => !_watchers.ContainsKey(r) && !missing.Contains(r)) && due > Unwatched) due = Unwatched;
+        if (Roots.Any(r => !missing.Contains(r) && (!_watchers.ContainsKey(r) || _partial.ContainsKey(r)))
+            && due > Unwatched) due = Unwatched;
 
         var since = Stopwatch.StartNew();
         while (true)
         {
             var wait = due == TimeSpan.MaxValue ? Timeout.InfiniteTimeSpan : due - since.Elapsed;
-            if (wait != Timeout.InfiniteTimeSpan && wait <= TimeSpan.Zero) return;
+            if (wait != Timeout.InfiniteTimeSpan && wait <= TimeSpan.Zero)
+            {
+                _renew = true;
+                return;
+            }
             if (missing.Count > 0 && (wait == Timeout.InfiniteTimeSpan || wait > library.Options.RetryInterval))
                 wait = library.Options.RetryInterval;
             using var timer = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -77,7 +87,11 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
-                if (missing.Exists(Directory.Exists)) return;
+                if (missing.Exists(Directory.Exists))
+                {
+                    _renew = true;
+                    return;
+                }
             }
         }
 
@@ -90,17 +104,19 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
 
     private void Watch()
     {
+        // A watcher may be dead without having said so, so a timed rescan starts over.
+        if (_renew)
+        {
+            Dispose();
+            _partial.Clear();
+            _renew = false;
+        }
         foreach (var root in Roots)
         {
-            var exists = Directory.Exists(root);
-            var failed = _failed.TryGetValue(root, out var at);
-            if (!exists || failed)
+            if (!Directory.Exists(root))
             {
                 if (_watchers.Remove(root, out var gone)) gone.Dispose();
-                // A new watcher that fails at once would cause one scan after the other.
-                if (exists && Stopwatch.GetElapsedTime(at) < Unwatched) continue;
-                _failed.TryRemove(root, out _);
-                if (!exists) continue;
+                continue;
             }
             if (_watchers.ContainsKey(root)) continue;
             FileSystemWatcher? watcher = null;
@@ -111,21 +127,25 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
                 watcher.Changed += OnChange;
                 watcher.Deleted += OnChange;
                 watcher.Renamed += OnChange;
-                // Events were lost; the next full scan finds them.
+                // Reaching the inotify watch limit is reported here too, once for every folder left out.
+                bool enabled = false, told = false;
                 watcher.Error += (_, e) =>
                 {
-                    logger.LogWarning(e.GetException(), "Watching {Folder} lost events", root);
-                    // After an overflow the watcher goes on. Anything else may have left it dead or partly deaf.
-                    if (e.GetException() is not InternalBufferOverflowException)
-                        _failed[root] = Stopwatch.GetTimestamp();
-                    _changes.Writer.TryWrite(true);
+                    var error = e.GetException();
+                    if (!told) logger.LogWarning(error, "Watching {Folder} has gaps", root);
+                    told = true;
+                    if (Deafens(error)) _partial[root] = true;
+                    // Lost events are found by a scan. Gaps found while starting get one anyway.
+                    if (enabled && error is not UnauthorizedAccessException) _changes.Writer.TryWrite(true);
                 };
                 watcher.EnableRaisingEvents = true;
+                enabled = true;
+                library.CountWatcher();
                 _watchers.Add(root, watcher);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
             {
-                // For example the inotify limit of Linux; the periodic rescan still works.
+                // For example too many inotify instances on Linux; the periodic rescan still works.
                 logger.LogWarning(e, "{Folder} cannot be watched", root);
                 watcher?.Dispose();
             }
