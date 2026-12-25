@@ -175,9 +175,15 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Folders are listed first, then tags; the opened folder goes first
 - [x] Setup: icons for the start menu links
 - [x] Commit in the version of the programs; About dialog in the web page
-- [ ] Commit in the version of the setups and in their file names
-- [ ] Check with the installed service: the new setup, `LocalService` reads the drive, the tray icon and its menu
-- [ ] The first scan of a large USB drive may take a day or more (387 of 81,496 files after ten minutes): find out what a file costs there
+- [x] Commit in the version of the setups and in their file names
+- [x] Installed service checked (2026-12-25): setup, `LocalService` reads the drive, tray icon, service description
+- [x] The first scan of a large USB drive took days: MetadataExtractor seeked through every Matroska video (about 20 s
+      each) for nothing that was used; it is left out for them (0.1 s with MediaInfo)
+- [x] Playlists (radio, TV, music) are there during the first scan, not only at its end
+- [x] Web page: *..* with an arrow leads one folder up, never above a shared folder
+- [x] Setup: the license page holds all included licenses below the MIT license
+- [x] Version 0.9.0
+- [ ] Large PNG files are slow too (about 17 s for 100 MB, rare): their size stands at the start of the file
 
 ## Test devices
 

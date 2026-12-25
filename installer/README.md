@@ -2,8 +2,12 @@
 
 `./publish-release.ps1` builds them with the release archives into `artifacts/release/<version>`; `-NoSetup` leaves the
 Windows setup and the AppImage out. Nothing is signed.
+The file names carry the version and the commit (`-dirty` with uncommitted changes); a build without git has no commit
+in them. The setup shows both under *Installed apps*.
+Its license page is made at each build (`make-license-rtf.ps1`): the MIT license of SharpUPnP, then the third-party
+notices and the license texts of the components. `SHA256SUMS.txt` lists the files of the last build's commit.
 
-## Windows (`SharpUPnP-<version>-win-<arch>.msi`)
+## Windows (`SharpUPnP-<version>-<commit>-win-<arch>.msi`)
 
 Installs into `C:\Program Files\SharpUPnP`, one folder per program. Choose the programs, and under the media server:
 
@@ -50,11 +54,11 @@ sudo ./install.sh --uninstall
 It adds `sharpupnp-server`, `sharpupnp-launcher`, `sharpupnp-controller` and `sharpupnp-player` to `/usr/local/bin` and menu entries for the
 player and the launcher. macOS has no setup.
 
-## Linux player (`SharpUPnP-Player-<version>-<arch>.AppImage`)
+## Linux player (`SharpUPnP-Player-<version>-<commit>-<arch>.AppImage`)
 
 ```
-chmod +x SharpUPnP-Player-<version>-x86_64.AppImage
-./SharpUPnP-Player-<version>-x86_64.AppImage
+chmod +x SharpUPnP-Player-<version>-<commit>-x86_64.AppImage
+./SharpUPnP-Player-<version>-<commit>-x86_64.AppImage
 ```
 
 An AppImage mounts itself with FUSE (`fusermount`); without it, start it with `--appimage-extract-and-run`.

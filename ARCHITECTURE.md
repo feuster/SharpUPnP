@@ -180,7 +180,8 @@ reads their tags afterwards, the folder last browsed first. While there is nothi
 the progress are published; the web interface asks `api/status` how far it is. Metadata comes from
 [ATL](https://www.nuget.org/packages/z440.atl.core) (audio tags, duration, cover art) and
 [MetadataExtractor](https://www.nuget.org/packages/MetadataExtractor) (image size and date, MP4/MOV/AVI duration and
-resolution); other containers such as MKV get name, size and MIME type only, unless an `IMediaProbe` is set in
+resolution); it is not run on Matroska and WebM video, where it would seek through every cluster (seconds per file
+on a slow disk) for nothing that is used. Other containers such as MKV get name, size and MIME type only, unless an `IMediaProbe` is set in
 `FolderLibraryOptions.Probe`. It is asked only for what is still missing, and its identity is stored with the cache.
 
 The add-on package `Upnp.Server.MediaInfo` is such a probe. It calls
@@ -541,6 +542,8 @@ Also usable with plain commands for scripts and headless hosts; `watch <renderer
 - The media server installs itself (`service install`) as a Windows service of `LocalService`, or as a systemd unit.
 - Publish targets (`publish-release.ps1`): `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, and `osx-x64`,
   `osx-arm64` without the player, whose LibVLC setup covers Windows and Linux only.
+- Setup file names carry version and commit. The license page of the MSI is made at each build from the staged release:
+  the MIT license, then `THIRD-PARTY-NOTICES.md` and the license texts of the components.
 - Setups (`installer/`): a WiX 5 MSI per Windows architecture, whose optional service feature runs the server's own
   `service` command, and `install.sh` in the Linux archives.
 - AOT: libraries are marked AOT compatible; releases are JIT.

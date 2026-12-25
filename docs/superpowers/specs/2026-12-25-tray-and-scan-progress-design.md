@@ -32,7 +32,7 @@ The folder last browsed (web page or UPnP) goes first, then what is below it, th
 
 While the last completed scan has found no media, what there is gets published after phase 1, then every 30 seconds,
 and a few seconds after the opened folder is read through. Otherwise the old content stays until the scan ends. An
-interim has no playlists. Each raises `SystemUpdateID`; after one, the final result is always published.
+interim has the playlists too. Each raises `SystemUpdateID`; after one, the final result is always published.
 
 ## Progress (`Upnp.Server`, web page)
 

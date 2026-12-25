@@ -88,7 +88,12 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - An installed service shows nothing itself (session 0): its tray icon is the launcher with `--tray`.
 - After a change to `installer/sharpupnp.wxs` check the order of its actions in the built `.msi`; whether it installs
   only the user can tell.
-- `Directory.Build.targets` adds the commit to the version (`-dirty` with uncommitted changes).
+- `Directory.Build.targets` adds the commit to the version (`-dirty` with uncommitted changes); the version itself is in
+  `VERSION`.
+- The license page of the setup is made from the staged release (`installer/make-license-rtf.ps1`): a new component
+  needs its text in `licenses/components` and a row in `THIRD-PARTY-NOTICES.md`, nothing in the setup.
+- A scan must stay cheap per file: the user's drive holds over 80,000 files on a slow disk. Do not let a reader seek
+  through whole files (ARCHITECTURE.md), and do not hold anything back until the scan ends.
 - The web page (`apps/Upnp.App.MediaServer/web`) is embedded in the program: rebuild and restart to see a change.
 - The web page is served below `<device>/web/`; `/` only redirects there, and `api/...` is below it too.
 - Its Content-Security-Policy (`UpnpWebServer.PageAsync`) allows no inline scripts or styles and no scripts from
