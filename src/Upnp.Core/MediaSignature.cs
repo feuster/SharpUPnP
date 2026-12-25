@@ -15,6 +15,7 @@ public static class MediaSignature
             || head.StartsWith("RIFF"u8) || head.StartsWith("FORM"u8) || head.StartsWith("FLV\u0001"u8)
             || head.StartsWith("MAC "u8) || head.StartsWith("wvpk"u8) || head.StartsWith("DSD "u8)
             || head.StartsWith("GIF8"u8) || head.StartsWith("BM"u8)
+            || IsMusepack(head) || IsDsdiff(head) || IsTiff(head)
             || head.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47])
             || head.StartsWith((ReadOnlySpan<byte>)[0x30, 0x26, 0xB2, 0x75]) // ASF, WMA, WMV
             || head.StartsWith((ReadOnlySpan<byte>)[0x1A, 0x45, 0xDF, 0xA3]) // Matroska, WebM
@@ -65,7 +66,9 @@ public static class MediaSignature
         if (head.StartsWith("BM"u8)) return head[6..10].IndexOfAnyExcept((byte)0) < 0 ? ["image/bmp"] : [];
         if (head.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47])) return ["image/png"];
         if (head.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF])) return ["image/jpeg"];
-        if (head.StartsWith("II*\0"u8) || head.StartsWith("MM\0*"u8)) return ["image/tiff"];
+        if (IsTiff(head)) return ["image/tiff"];
+        if (IsMusepack(head)) return ["audio/x-musepack"];
+        if (IsDsdiff(head)) return ["audio/x-dff"];
         if (head.StartsWith((ReadOnlySpan<byte>)[0x30, 0x26, 0xB2, 0x75]))
             return ["video/x-ms-asf", "audio/x-ms-wma", "video/x-ms-wmv"];
         if (head.StartsWith((ReadOnlySpan<byte>)[0x1A, 0x45, 0xDF, 0xA3]))
@@ -94,6 +97,16 @@ public static class MediaSignature
         if (brand.StartsWith("3g"u8)) return ["video/3gpp", "video/mp4", "audio/mp4"];
         return ["video/mp4", "audio/mp4", "video/quicktime", "video/3gpp"];
     }
+
+    private static bool IsTiff(ReadOnlySpan<byte> head) => head.StartsWith("II*\0"u8) || head.StartsWith("MM\0*"u8);
+
+    // Stream version 8, and version 7 whose next byte is no letter of a text.
+    private static bool IsMusepack(ReadOnlySpan<byte> head) =>
+        head.StartsWith("MPCK"u8) || (head.StartsWith("MP+"u8) && head[3] < 0x20);
+
+    // The form type follows the eight bytes of the size.
+    private static bool IsDsdiff(ReadOnlySpan<byte> head) =>
+        head.Length >= 16 && head.StartsWith("FRM8"u8) && head[12..16].SequenceEqual("DSD "u8);
 
     // Plain and with time codes.
     private static bool IsTransportStream(ReadOnlySpan<byte> head) =>

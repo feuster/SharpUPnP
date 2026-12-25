@@ -41,6 +41,26 @@ public class MediaSignatureTests
     public void An_unclear_start_says_nothing(string start) =>
         Assert.Null(MediaSignature.MimeType(Head(start), "audio/x-dff"));
 
+    [Theory]
+    [InlineData("MPCK", "audio/x-musepack")]
+    [InlineData("MP+\u0007", "audio/x-musepack")]
+    [InlineData("FRM8\0\0\0\0\0\0\u0010\0DSD ", "audio/x-dff")]
+    [InlineData("II*\0", "image/tiff")]
+    [InlineData("MM\0*", "image/tiff")]
+    public void Every_published_format_without_text_in_it_is_known(string start, string expected)
+    {
+        Assert.True(MediaSignature.IsMedia(Head(start)));
+        Assert.Equal(expected, MediaSignature.MimeType(Head(start)));
+    }
+
+    [Theory]
+    [InlineData("#EXTM3U")]
+    [InlineData("[playlist]")]
+    [InlineData("<?xml version=")]
+    [InlineData("MPC is a text")]
+    [InlineData("FRM8 is a text, too")]
+    public void A_playlist_or_other_text_stays_refused(string start) => Assert.False(MediaSignature.IsMedia(Head(start)));
+
     [Fact]
     public void A_text_is_not_media()
     {
