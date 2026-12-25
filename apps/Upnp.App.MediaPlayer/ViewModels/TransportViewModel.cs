@@ -16,22 +16,25 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
     private int _volume;
     private string _message = "";
 
-    private readonly ISubtitles? _subtitles;
+    private readonly ITracks? _tracks;
     private bool _filling;
 
-    public TransportViewModel(IMediaRendererControl control, Action<Action> post, ISubtitles? subtitles = null)
+    public TransportViewModel(IMediaRendererControl control, Action<Action> post, ITracks? tracks = null)
     {
         _control = control;
         _post = post;
-        _subtitles = subtitles;
-        if (subtitles is not null) subtitles.Changed += (_, _) => _post(() =>
+        _tracks = tracks;
+        if (tracks is not null) tracks.Changed += (_, _) => _post(() =>
         {
             // A list that gets new entries sets a choice of its own.
             _filling = true;
             OnPropertyChanged(nameof(Subtitles));
             OnPropertyChanged(nameof(HasSubtitles));
+            OnPropertyChanged(nameof(AudioTracks));
+            OnPropertyChanged(nameof(HasAudioTracks));
             _filling = false;
             OnPropertyChanged(nameof(Subtitle));
+            OnPropertyChanged(nameof(AudioTrack));
         });
         PlayPauseCommand = new AsyncRelayCommand(() =>
             RunAsync(IsPlaying ? _control.PauseAsync : _control.PlayAsync));
@@ -48,15 +51,33 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
         Apply();
     }
 
-    public IReadOnlyList<SubtitleChoice> Subtitles => _subtitles?.Choices ?? [];
+    public IReadOnlyList<TrackChoice> Subtitles => _tracks?.Subtitles ?? [];
     public bool HasSubtitles => Subtitles.Count > 0;
 
-    public SubtitleChoice? Subtitle
+    public TrackChoice? Subtitle
     {
-        get => Subtitles.FirstOrDefault(c => c.Id == _subtitles!.Selected);
+        get => Subtitles.FirstOrDefault(c => c.Id == _tracks!.Subtitle);
         set
         {
-            if (value is not null && !_filling) _subtitles?.Select(value.Id);
+            if (value is null || _filling) return;
+            _tracks?.SelectSubtitle(value.Id);
+            // There is more than one bar showing it.
+            OnPropertyChanged(nameof(Subtitle));
+        }
+    }
+
+    public IReadOnlyList<TrackChoice> AudioTracks => _tracks?.AudioTracks ?? [];
+    public bool HasAudioTracks => AudioTracks.Count > 0;
+
+    public TrackChoice? AudioTrack
+    {
+        get => AudioTracks.FirstOrDefault(c => c.Id == _tracks!.AudioTrack);
+        set
+        {
+            if (value is null || _filling) return;
+            _tracks?.SelectAudioTrack(value.Id);
+            // There is more than one bar showing it.
+            OnPropertyChanged(nameof(AudioTrack));
         }
     }
 

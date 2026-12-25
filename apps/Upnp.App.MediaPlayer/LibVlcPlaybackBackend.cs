@@ -14,7 +14,7 @@ public sealed class LibVlcMissingException(Exception inner) : Exception(
         : "LibVLC is missing. Install libvlc5, vlc-plugin-base and vlc-plugin-video-output.", inner);
 
 /// <summary>Plays through LibVLC. <see cref="Player"/> is what a video view shows.</summary>
-public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ISubtitles
+public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks
 {
     private readonly LibVLC _vlc;
     private readonly Lock _lock = new();
@@ -31,6 +31,8 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ISubtitles
     private bool _disposed;
     // Off until chosen: LibVLC would show a default or forced track by itself.
     private int _subtitle = -1;
+    // -1 until one is chosen: LibVLC picks the sound by itself.
+    private int _audio = -1;
 
     static LibVlcPlaybackBackend()
     {
@@ -62,9 +64,9 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ISubtitles
 
         // LibVLC raises these on its own threads, where calling back into it can deadlock.
         // Tracks appear, and LibVLC selects one, also after playing has begun.
-        Player.ESAdded += (_, e) => { if (e.Type == TrackType.Text) Later(ReadSubtitles); };
-        Player.ESDeleted += (_, e) => { if (e.Type == TrackType.Text) Later(ReadSubtitles); };
-        Player.ESSelected += (_, e) => { if (e.Type == TrackType.Text) Later(ReadSubtitles); };
+        Player.ESAdded += (_, e) => { if (e.Type != TrackType.Video) Later(ReadTracks); };
+        Player.ESDeleted += (_, e) => { if (e.Type != TrackType.Video) Later(ReadTracks); };
+        Player.ESSelected += (_, e) => { if (e.Type != TrackType.Video) Later(ReadTracks); };
         Player.Playing += (_, _) =>
         {
             _starting?.TrySetResult();
@@ -122,11 +124,13 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ISubtitles
     public event EventHandler<MetadataChangedEventArgs>? MetadataChanged { add { } remove { } }
     public event EventHandler<VolumeChangedEventArgs>? VolumeChanged;
 
-    public IReadOnlyList<SubtitleChoice> Choices { get; private set; } = [];
-    public int Selected => _subtitle;
+    public IReadOnlyList<TrackChoice> Subtitles { get; private set; } = [];
+    public int Subtitle => _subtitle;
+    public IReadOnlyList<TrackChoice> AudioTracks { get; private set; } = [];
+    public int AudioTrack { get; private set; } = -1;
     public event EventHandler? Changed;
 
-    public void Select(int id)
+    public void SelectSubtitle(int id)
     {
         lock (_lock)
         {
@@ -136,18 +140,36 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ISubtitles
         }
     }
 
-    private void ReadSubtitles()
+    public void SelectAudioTrack(int id)
+    {
+        lock (_lock)
+        {
+            if (_disposed) return;
+            _audio = AudioTrack = id;
+            if (_started) Player.SetAudioTrack(id);
+        }
+    }
+
+    private void ReadTracks()
     {
         lock (_lock)
         {
             if (_disposed || !_started) return;
             if (Player.Spu != _subtitle) Player.SetSpu(_subtitle);
+            if (_audio >= 0 && Player.AudioTrack != _audio) Player.SetAudioTrack(_audio);
             var tracks = Player.SpuDescription.Where(t => t.Id >= 0)
-                .Select(t => new SubtitleChoice(t.Id, t.Name)).ToList();
-            List<SubtitleChoice> choices = tracks.Count == 0 ? [] : [new(-1, "No subtitles"), .. tracks];
+                .Select(t => new TrackChoice(t.Id, t.Name)).ToList();
+            List<TrackChoice> subtitles = tracks.Count == 0 ? [] : [new(-1, "No subtitles"), .. tracks];
+            List<TrackChoice> sounds = [.. Player.AudioTrackDescription.Where(t => t.Id >= 0)
+                .Select(t => new TrackChoice(t.Id, t.Name))];
+            if (sounds.Count < 2) sounds = [];
+            var sound = _audio >= 0 ? _audio : Player.AudioTrack;
             // Told only of a change: a list that is filled again loses what was chosen in it.
-            if (choices.SequenceEqual(Choices)) return;
-            Choices = choices;
+            if (subtitles.SequenceEqual(Subtitles) && sounds.SequenceEqual(AudioTracks) && sound == AudioTrack) return;
+            // The same list stays the same object, so that its choice does, too.
+            if (!subtitles.SequenceEqual(Subtitles)) Subtitles = subtitles;
+            if (!sounds.SequenceEqual(AudioTracks)) AudioTracks = sounds;
+            AudioTrack = sound;
         }
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -322,10 +344,10 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ISubtitles
         _started = false;
         _media?.Dispose();
         _media = null;
-        _subtitle = -1;
-        if (Choices.Count > 0)
+        _subtitle = _audio = AudioTrack = -1;
+        if (Subtitles.Count > 0 || AudioTracks.Count > 0)
         {
-            Choices = [];
+            Subtitles = AudioTracks = [];
             // Not from under the lock.
             ThreadPool.QueueUserWorkItem(_ => Changed?.Invoke(this, EventArgs.Empty));
         }
