@@ -98,6 +98,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       ([plan](docs/superpowers/plans/2026-12-25-server-settings.md)); start and stop of the server tried on Windows 11
 - [ ] Launcher not tried: its service buttons (administrator prompt), file and folder pickers, Linux, macOS; on Windows
       "Stop" ends the server without its goodbye on the network
+- [ ] Release archives: only win-x64 was built with the launcher (2026-12-25), the other five not yet
 - [ ] Setups are not signed
 - [ ] The Windows setup runs the server program as SYSTEM to install the service: it unpacks its
   libraries with GetTempPath2. Observed on Windows 11: `C:\Windows\SystemTemp\.net`, writable by SYSTEM and

@@ -25,6 +25,9 @@ service get the same:
 - the port of the web page, 1 to 65535; empty shares port 8290 with the device. A silent setup takes `WEBPORT=`,
   `MEDIAFOLDER=`, `MEDIAFOLDER2=` to `MEDIAFOLDER8=` and `FFMPEG=`.
 
+With the *Windows service* feature installed, an upgrade installs the service again with the values saved by the setup:
+settings changed with the launcher are lost then.
+
 *Change* asks only when a feature is added: to change the settings of an installed service, remove the service and add
 it again.
 
