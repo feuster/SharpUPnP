@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Automation;
@@ -35,6 +37,8 @@ internal sealed class MainWindow : Window
     private readonly Button _stop;
     private readonly Queue<string> _lines = new();
     private Process? _server;
+    // Ending the server on Windows gives a code that would otherwise look like a failure.
+    private bool _stopping;
 
     public MainWindow()
     {
@@ -246,6 +250,10 @@ internal sealed class MainWindow : Window
             RedirectStandardError = true,
         };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        // Redirected, a .NET program writes in the code page of its console, which on Windows is the OEM one.
+        if (OperatingSystem.IsWindows())
+            start.StandardOutputEncoding = start.StandardErrorEncoding = CodePagesEncodingProvider.Instance
+                .GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage) ?? Encoding.UTF8;
         var server = new Process { StartInfo = start, EnableRaisingEvents = true };
         server.OutputDataReceived += (_, e) => Log(e.Data);
         server.ErrorDataReceived += (_, e) => Log(e.Data);
@@ -261,6 +269,7 @@ internal sealed class MainWindow : Window
             return;
         }
         _server = server;
+        _stopping = false;
         _lines.Clear();
         _log.Text = "";
         _start.IsEnabled = false;
@@ -273,6 +282,7 @@ internal sealed class MainWindow : Window
     private void Stop()
     {
         if (_server is not { } server) return;
+        _stopping = true;
         try
         {
             // shortcut: on Windows the server is ended without its goodbye on the network, so control points list it
@@ -293,7 +303,7 @@ internal sealed class MainWindow : Window
         _server = null;
         _start.IsEnabled = true;
         _stop.IsEnabled = false;
-        _status.Text = code == 0 ? "The server has stopped." : $"The server has ended with code {code}, see the log.";
+        _status.Text = _stopping || code == 0 ? "The server has stopped." : $"The server has ended with code {code}, see the log.";
     }
 
     private void Log(string? line)
