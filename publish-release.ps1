@@ -41,6 +41,9 @@ Set-Location $PSScriptRoot
 
 $version = (Get-Content VERSION -Raw).Trim()
 $release = Join-Path $PSScriptRoot "artifacts/release/$version"
+# The commit, as in the programs (Directory.Build.targets), so that two builds of one version can be told apart.
+$commit = try { git describe --always --dirty '--exclude=*' 2>$null } catch { $null }
+$build = if ($commit) { "$version-$commit" } else { $version }
 $bundle = if ($NoMediaInfo) { 'false' } else { 'true' }
 $suffix = if ($NoMediaInfo) { '-nomediainfo' } else { '' }
 
@@ -68,7 +71,7 @@ function New-TarGz([string] $Folder, [string] $Archive) {
 }
 
 foreach ($target in $Rid) {
-    $name = "SharpUPnP-$version-$target$suffix"
+    $name = "SharpUPnP-$build-$target$suffix"
     $folder = Join-Path $release "staging/$name"
     if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
 
@@ -102,7 +105,7 @@ foreach ($target in $Rid) {
         [IO.Compression.ZipFile]::CreateFromDirectory($folder, $archive, 'Optimal', $true)
         if (-not $NoSetup) {
             ./installer/build-msi.ps1 -Staging $folder -Arch $target.Substring(4) -Version $version `
-                -Output (Join-Path $release "$name.msi")
+                -Commit "$commit" -Output (Join-Path $release "$name.msi")
         }
     }
     else {
@@ -114,13 +117,15 @@ foreach ($target in $Rid) {
         New-TarGz $folder (Join-Path $release "$name.tar.gz")
         if ($target.StartsWith('linux') -and -not $NoSetup) {
             $arch = if ($target.EndsWith('arm64')) { 'aarch64' } else { 'x86_64' }
-            ./installer/build-appimage.ps1 -Staging $folder -Arch $arch -Version $version `
-                -Output (Join-Path $release "SharpUPnP-Player-$version-$arch$suffix.AppImage")
+            ./installer/build-appimage.ps1 -Staging $folder -Arch $arch -Version $build `
+                -Output (Join-Path $release "SharpUPnP-Player-$build-$arch$suffix.AppImage")
         }
     }
 }
 
+# Only the files of this build: those of earlier commits stay in the folder.
 Get-ChildItem $release -File -Filter 'SharpUPnP-*' |
+    Where-Object Name -match "-$([regex]::Escape($build))-(win|linux|osx|x86_64|aarch64)" |
     ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLowerInvariant())  $($_.Name)" } |
     Set-Content (Join-Path $release 'SHA256SUMS.txt')
 Get-ChildItem $release -File | Format-Table Name, Length
