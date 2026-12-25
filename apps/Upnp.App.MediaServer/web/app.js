@@ -300,6 +300,18 @@ function converted(media, item, about, box, fail) {
   if (tracks) controls.append(tracks);
   // Only for a picture: the text of one subtitle track, fetched as a whole and moved to where the stream began.
   let text = null, shifted = 0;
+  // The page draws the text itself: browsers can leave a longer line painted behind a shorter one.
+  const caption = element('div', { className: 'caption' });
+  const draw = () => caption.replaceChildren(...[...text?.track.activeCues ?? []]
+    .map(cue => element('div', {}, cue.getCueAsHTML())));
+  // Only the newest line counts: what began earlier ends where it begins.
+  const trim = () => {
+    let next = Infinity, later = Infinity;
+    for (const cue of [...text?.track.cues ?? []].sort((a, b) => b.startTime - a.startTime)) {
+      if (cue.startTime < later) { next = later; later = cue.startTime; }
+      if (cue.endTime > next) cue.endTime = next;
+    }
+  };
   const align = () => {
     const delta = from - shifted;
     for (const cue of [...text?.track.cues ?? []]) { cue.startTime -= delta; cue.endTime -= delta; }
@@ -308,8 +320,11 @@ function converted(media, item, about, box, fail) {
   const subtitles = box && about.subtitles?.length ? element('select', { ariaLabel: 'Subtitles' },
     element('option', { value: '', textContent: 'No subtitles' }),
     ...about.subtitles.map((s, i) => element('option', { value: s.track,
-      textContent: 'Subtitles ' + (i + 1) + (s.language ? ' (' + s.language + ')' : '') }))) : null;
-  if (subtitles) controls.append(subtitles);
+      textContent: (s.title || 'Subtitles ' + (i + 1)) + (s.language ? ' (' + s.language + ')' : '') }))) : null;
+  if (subtitles) {
+    controls.append(subtitles);
+    box.append(caption);
+  }
   // An iPhone can put no part of a page in full screen.
   if (box && document.fullscreenEnabled) {
     const full = element('button', { type: 'button', className: 'full', textContent: 'Full screen',
@@ -339,15 +354,19 @@ function converted(media, item, about, box, fail) {
   volume.oninput = () => { media.volume = Number(volume.value); };
   if (tracks) tracks.onchange = () => { track = Number(tracks.value); go(position()); };
   if (subtitles) subtitles.onchange = () => {
+    if (text) text.track.mode = 'disabled';
     text?.remove();
     text = null;
     shifted = 0;
+    draw();
     if (!subtitles.value) return;
     text = element('track', { kind: 'subtitles', src: 'api/subtitles?id=' + encodeURIComponent(item.id)
       + '&track=' + subtitles.value });
-    text.onload = align;
+    text.onload = () => { trim(); align(); draw(); };
     media.append(text);
-    text.track.mode = 'showing';
+    // Hidden: the cues are timed, drawn by draw().
+    text.track.mode = 'hidden';
+    text.track.oncuechange = draw;
     // Again from here, so that the picture and the text's times agree.
     go(position());
   };
@@ -382,6 +401,7 @@ function converted(media, item, about, box, fail) {
   endings.set(media, () => {
     media.onplay = media.onpause = media.ontimeupdate = media.onloadedmetadata = media.onended = media.onerror = null;
     text?.remove();
+    caption.remove();
     controls.remove();
   });
   go(0);
@@ -639,8 +659,17 @@ $('search').oninput = () => {
   }, 300);
 };
 
-function show() {
-  folder = decodeURIComponent(location.hash.slice(1)) || '0';
+// Where each folder was left, to come back to the same place.
+const places = new Map();
+history.scrollRestoration = 'manual';
+
+async function show() {
+  const next = decodeURIComponent(location.hash.slice(1)) || '0';
+  if (folder) places.set(folder, { y: scrollY, shown });
+  // Only on the way up, by "..", the path or the browser's Back: what is entered begins at the top.
+  const back = trail.some(part => part.id === next) ? places.get(next) : null;
+  const child = back && trail[trail.findIndex(part => part.id === next) + 1]?.id;
+  folder = next;
   const searched = folder.startsWith('search=') ? folder.slice(7) : '';
   if ($('search').value.trim() !== searched) $('search').value = searched;
   shown = 0;
@@ -649,7 +678,16 @@ function show() {
   frames = [];
   items.replaceChildren();
   if (viewer.open) viewer.close();
-  load();
+  scrollTo(0, 0);
+  await load();
+  if (!back) return;
+  // As many pages as were there before.
+  while (folder === next && shown < back.shown && !more.hidden) await load();
+  if (folder !== next) return;
+  scrollTo(0, back.y);
+  const at = listed.findIndex(item => item.id === child);
+  if (at >= 0) items.children[items.children.length - listed.length + at]
+    .querySelector('a, button')?.focus({ preventScroll: true });
 }
 
 // How far the server is with reading its folders; what it has read by then is listed.
