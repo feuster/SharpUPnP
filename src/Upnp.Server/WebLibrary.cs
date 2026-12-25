@@ -208,6 +208,7 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
                     json.WriteStartObject();
                     json.WriteNumber("track", subtitle.Track);
                     json.WriteString("language", subtitle.Language);
+                    json.WriteString("title", subtitle.Title);
                     json.WriteEndObject();
                 }
                 json.WriteEndArray();

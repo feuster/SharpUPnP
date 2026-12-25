@@ -228,6 +228,22 @@ public sealed class ConverterTests : IDisposable
     }
 
     [Fact]
+    public void A_subtitle_track_takes_the_title_below_it()
+    {
+        var source = FFmpegConverter.Parse("""
+              Stream #0:0: Video: h264
+              Stream #0:1(ger): Subtitle: subrip (default)
+                Metadata:
+                  title           : Deutsch (für Hörgeschädigte)
+              Stream #0:2(eng): Subtitle: subrip
+              Stream #0:3: Audio: aac
+                Metadata:
+                  title           : Surround
+            """)!;
+        Assert.Equal([new(0, "ger", "Deutsch (für Hörgeschädigte)"), new SubtitleTrack(1, "eng")], source.Subtitles);
+    }
+
+    [Fact]
     public void Subtitles_of_text_are_listed_with_their_place_among_all_of_them()
     {
         var source = FFmpegConverter.Parse("""

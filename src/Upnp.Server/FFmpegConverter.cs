@@ -8,7 +8,8 @@ namespace Upnp.Server;
 /// <summary>A subtitle track of text.</summary>
 /// <param name="Track">Its place among all subtitle tracks of the file, pictures included.</param>
 /// <param name="Language">For example "ger", empty when the file does not say.</param>
-internal sealed record SubtitleTrack(int Track, string Language);
+/// <param name="Title">The name the file gives it, or empty.</param>
+internal sealed record SubtitleTrack(int Track, string Language, string Title = "");
 
 /// <summary>What ffmpeg says about a file.</summary>
 /// <param name="Seconds">Length, 0 when unknown.</param>
@@ -135,7 +136,7 @@ public sealed partial class FFmpegConverter
             {
                 track++;
                 if (stream.Groups["codec"].Value is "subrip" or "srt" or "ass" or "ssa" or "mov_text" or "webvtt" or "text")
-                    subtitles.Add(new(track, language));
+                    subtitles.Add(new(track, language, Title(description, stream.Index + stream.Length)));
             }
             else if (video is null)
             {
@@ -267,6 +268,8 @@ public sealed partial class FFmpegConverter
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            // ffmpeg writes names as UTF-8, whatever the console uses.
+            StandardErrorEncoding = System.Text.Encoding.UTF8,
         };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         var process = Process.Start(start) ?? throw new InvalidOperationException("No process was started.");
@@ -306,6 +309,17 @@ public sealed partial class FFmpegConverter
             UpnpDiagnostics.Report(e);
         }
     }
+
+    // The title stands in the lines below its stream, before the next one.
+    private static string Title(string description, int from)
+    {
+        var next = StreamLine().Match(description, from);
+        var lines = description[from..(next.Success ? next.Index : description.Length)];
+        return TitleLine().Match(lines) is { Success: true } found ? found.Groups[1].Value.Trim() : "";
+    }
+
+    [GeneratedRegex(@"^\s+title\s*: (.*)$", RegexOptions.Multiline)]
+    private static partial Regex TitleLine();
 
     [GeneratedRegex(@"^\s*Stream #0:\d+(\[0x[0-9a-f]+\])?(\((?<language>[a-z]{2,3})\))?.*?: (?<kind>Video|Audio|Subtitle): (?<codec>[a-z0-9_]+).*$", RegexOptions.Multiline)]
     private static partial Regex StreamLine();
