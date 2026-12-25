@@ -48,7 +48,8 @@ public sealed class InterimTests : IDisposable
 
         // Everything is there by name before the first file has been read through.
         Assert.Equal(2, early.Count);
-        Assert.Empty(lists);
+        // Playlists too: a long scan must not keep radio and TV back.
+        Assert.Single(lists);
         Assert.NotEqual(start, earlyId);
         Assert.True(changes >= 2);
         Assert.True(status.GetProperty("scanning").GetBoolean());
@@ -66,9 +67,8 @@ public sealed class InterimTests : IDisposable
     public async Task A_scan_that_was_ended_is_made_good_by_the_next_one()
     {
         await CancelAtSecond();
-        // Still an interim: playlists come at the end only.
         Assert.NotEmpty(await Found("object.item"));
-        Assert.Empty(await Found("object.container.playlistContainer"));
+        Assert.Single(await Found("object.container.playlistContainer"));
 
         await _library.ScanAsync(Ct);
 

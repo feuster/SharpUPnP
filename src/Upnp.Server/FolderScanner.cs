@@ -276,7 +276,8 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
         _shown = Stopwatch.GetTimestamp();
     }
 
-    // The tree of what has been listed. Playlists name files of any folder, so only a complete one has them.
+    // The tree of what has been listed. Playlists name files of any folder: while folders are still being listed,
+    // theirs may be short of entries, but radio and TV lists are whole from the start.
     private Snapshot Build(bool complete, CancellationToken ct)
     {
         _next = new();
@@ -293,11 +294,11 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
         {
             var directory = new DirectoryInfo(root);
             var name = directory.Name.TrimEnd(Path.DirectorySeparatorChar);
-            if (Folder(root, directory, folders.Id, name, complete, ct) is { } found) Add(folders.Id, found);
+            if (Folder(root, directory, folders.Id, name, ct) is { } found) Add(folders.Id, found);
         }
 
         // Only now: an entry may name a file of any folder.
-        FillPlaylists(ct);
+        FillPlaylists(complete, ct);
         Finish();
         return _next;
     }
@@ -341,7 +342,7 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
     private void Add(string parent, DidlObject child) => _next.Children[parent].Add(child);
 
     // Null for a folder without any media.
-    private DidlContainer? Folder(string root, DirectoryInfo directory, string parent, string title, bool complete,
+    private DidlContainer? Folder(string root, DirectoryInfo directory, string parent, string title,
         CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -370,7 +371,6 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
             {
                 if (entry is FileInfo list && Playlists.IsPlaylist(list.Name))
                 {
-                    if (!complete) continue;
                     var playlist = Container(Hash($"playlist|{root}|{Relative(root, list.FullName)}"), id,
                         Path.GetFileNameWithoutExtension(list.Name), Playlist);
                     // A changed playlist is a change too.
@@ -380,7 +380,7 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
                 }
                 else if (entry is DirectoryInfo child)
                 {
-                    if (Folder(root, child, id, child.Name, complete, ct) is { } found) Add(id, found);
+                    if (Folder(root, child, id, child.Name, ct) is { } found) Add(id, found);
                 }
                 else if (entry is FileInfo file && !IsCover(file.Name)
                     && MediaFormats.TryGet(file.Name, out var format))
@@ -404,7 +404,7 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
         return null;
     }
 
-    private void FillPlaylists(CancellationToken ct)
+    private void FillPlaylists(bool complete, CancellationToken ct)
     {
         if (_playlists.Count == 0) return;
         // The files the scan found are all a playlist can name: nothing else is looked for on the disk.
@@ -443,7 +443,8 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
             {
                 logger.LogWarning(e, "{Path} cannot be read", file.FullName);
             }
-            if (missing > 0)
+            // Before the end a file may just not be listed yet.
+            if (missing > 0 && complete)
                 logger.LogWarning("{Count} entries of {Path} name nothing that is shared", missing, file.FullName);
             RemoveIfEmpty(id);
         }
