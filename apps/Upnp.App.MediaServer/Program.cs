@@ -159,6 +159,12 @@ if (verb is not null && (access.WebUpload || access.Ftp)
 }
 // The settings have been checked: a service with wrong ones is not installed.
 if (verb is not null) return ServiceCommand.Run(verb, args);
+using var only = SingleInstance.Take();
+if (only is null)
+{
+    Console.Error.WriteLine("A SharpUPnP media server is already running on this computer, perhaps as a service.");
+    return 1;
+}
 // systemd sets STATE_DIRECTORY for a unit with StateDirectory=.
 var state = settings["StateDirectory"] is { Length: > 0 } directory
     ? directory
