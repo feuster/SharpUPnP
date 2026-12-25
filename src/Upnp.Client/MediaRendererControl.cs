@@ -28,7 +28,37 @@ public enum TransportState
 /// <param name="Mute">Whether sound is off.</param>
 /// <param name="Failed">The last command did not work.</param>
 public sealed record RendererState(TransportState Transport, Uri? Uri, DidlItem? Metadata, string? MetadataXml,
-    TimeSpan? Duration, int Volume, bool Mute, bool Failed);
+    TimeSpan? Duration, int Volume, bool Mute, bool Failed)
+{
+    /// <summary>How the queue is repeated.</summary>
+    public RepeatMode Repeat { get; init; }
+    /// <summary>The number of the media in the queue, from 1; 0 without media.</summary>
+    public int Track { get; init; }
+    /// <summary>How many the queue holds; 1 for media that is no queue, 0 without media.</summary>
+    public int Tracks { get; init; }
+    /// <summary>Whether there is one to go on to.</summary>
+    public bool HasNext => Tracks > 1 && (Repeat == RepeatMode.All || Track < Tracks);
+    /// <summary>Whether there is one to go back to.</summary>
+    public bool HasPrevious => Tracks > 1 && (Repeat == RepeatMode.All || Track > 1);
+    /// <summary>Whether the media is part of a queue; repeating applies only then.</summary>
+    public bool Queued { get; init; }
+}
+
+/// <summary>How a queue is repeated.</summary>
+public enum RepeatMode
+{
+    /// <summary>It is played once.</summary>
+    Off,
+    /// <summary>The same track again and again.</summary>
+    One,
+    /// <summary>After the last comes the first.</summary>
+    All,
+}
+
+/// <summary>One track of a queue.</summary>
+/// <param name="Uri">Where it is, http or https.</param>
+/// <param name="Item">Its description.</param>
+public sealed record QueueEntry(Uri Uri, DidlItem? Item);
 
 /// <summary>The only way to change what a renderer does, for controllers and a local user interface alike.</summary>
 /// <remarks>Refused commands throw <see cref="UpnpException"/>.</remarks>
@@ -42,6 +72,13 @@ public interface IMediaRendererControl
     event EventHandler<RendererState>? StateChanged;
     /// <summary>Sets the media; an empty URI removes it. A playing renderer goes on with the new one.</summary>
     Task SetUriAsync(Uri? uri, string? didlMetadata, CancellationToken ct);
+    /// <summary>Plays the entry at <paramref name="index"/> and, after it, those that follow. Setting a URI ends the
+    /// queue.</summary>
+    Task PlayQueueAsync(IReadOnlyList<QueueEntry> queue, int index, CancellationToken ct);
+    /// <summary>Goes <paramref name="tracks"/> on in the queue, backwards when negative.</summary>
+    Task SkipAsync(int tracks, CancellationToken ct);
+    /// <summary>Repeats the queue, one track of it, or nothing.</summary>
+    Task SetRepeatAsync(RepeatMode mode, CancellationToken ct);
     /// <summary>Starts or resumes.</summary>
     Task PlayAsync(CancellationToken ct);
     /// <summary>Pauses.</summary>
@@ -76,6 +113,9 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
     private volatile RendererState _state;
     private volatile int _generation;
     private TimeSpan? _startAt;
+    // Null when the media was set on its own, by a controller.
+    private IReadOnlyList<QueueEntry>? _queue;
+    private int _index;
     // Of the start that ran last: its cancellation, and whether it was to end paused.
     private CancellationToken _loading;
     private bool _startsPaused;
@@ -113,13 +153,71 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
             return Task.FromException(new UpnpException(new(716), "Only http and https can be played"));
         var item = Read(didlMetadata);
 
-        return RunAsync(async load =>
+        return RunAsync(load =>
         {
+            _queue = null;
+            return ReplaceAsync(uri, item, didlMetadata, load, play: false);
+        }, ct, overtakes: true);
+    }
+
+    /// <inheritdoc/>
+    public Task PlayQueueAsync(IReadOnlyList<QueueEntry> queue, int index, CancellationToken ct)
+    {
+        if (index < 0 || index >= queue.Count) return Task.FromException(new UpnpException(new(711), "No such track"));
+        if (queue.Any(e => !(e.Uri.IsAbsoluteUri && e.Uri.Scheme is "http" or "https")))
+            return Task.FromException(new UpnpException(new(716), "Only http and https can be played"));
+        return RunAsync(load =>
+        {
+            _queue = queue;
+            return EntryAsync(index, load, play: true);
+        }, ct, overtakes: true);
+    }
+
+    /// <inheritdoc/>
+    public Task SkipAsync(int tracks, CancellationToken ct)
+    {
+        var state = _state;
+        // Refused here: a command that overtakes ends the load that runs, also when it then does nothing.
+        if (tracks == 0 || !(tracks > 0 ? state.HasNext : state.HasPrevious)) return Task.FromException(NotNow());
+        return RunAsync(load =>
+        {
+            if (_queue is not { } queue) return Task.CompletedTask;
+            var index = _index + tracks;
+            if (_state.Repeat == RepeatMode.All) index = ((index % queue.Count) + queue.Count) % queue.Count;
+            // A second press may come before the first has arrived: at the end it stays on the last.
+            index = Math.Clamp(index, 0, queue.Count - 1);
+            var paused = _state.Transport == TransportState.PausedPlayback
+                || (_state.Transport == TransportState.Transitioning && _startsPaused);
+            return EntryAsync(index, load, play: !paused, start: true);
+        }, ct, overtakes: true);
+    }
+
+    /// <inheritdoc/>
+    public Task SetRepeatAsync(RepeatMode mode, CancellationToken ct) => RunAsync(_ =>
+    {
+        Set(_state with { Repeat = mode });
+        return Task.CompletedTask;
+    }, ct);
+
+    private Task EntryAsync(int index, CancellationToken load, bool play, bool start = true)
+    {
+        _index = index;
+        var entry = _queue![index];
+        var xml = entry.Item is null ? null : DidlLiteSerializer.Write([entry.Item]);
+        return ReplaceAsync(entry.Uri, entry.Item, xml, load, play, start);
+    }
+
+    // With start the media runs afterwards, else only what ran before goes on.
+    private async Task ReplaceAsync(Uri? uri, DidlItem? item, string? didlMetadata, CancellationToken load, bool play,
+        bool start = false)
+    {
             var before = _state.Transport;
             var resume = uri is not null && before is TransportState.Playing or TransportState.Transitioning
                 or TransportState.PausedPlayback;
             var paused = before == TransportState.PausedPlayback
                 || (before == TransportState.Transitioning && _startsPaused);
+            // A queue starts by itself; a track of it that is picked while paused stays paused.
+            if (start || play) (resume, paused) = (uri is not null, !play);
             if (before is not (TransportState.NoMediaPresent or TransportState.Stopped))
                 await CallAsync(_backend.StopAsync, default, fatal: true).ConfigureAwait(false);
             _generation++;
@@ -134,9 +232,11 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
                 // Zero means unknown.
                 Duration = item?.Resources.FirstOrDefault(r => r.Duration > TimeSpan.Zero)?.Duration,
                 Failed = false,
+                Track = uri is null ? 0 : _queue is null ? 1 : _index + 1,
+                Tracks = uri is null ? 0 : _queue?.Count ?? 1,
+                Queued = uri is not null && _queue is not null,
             });
             if (resume) await StartAsync(load, play: !paused).ConfigureAwait(false);
-        }, ct, overtakes: true);
     }
 
     /// <inheritdoc/>
@@ -351,14 +451,59 @@ public sealed class MediaRendererControl : IMediaRendererControl, IAsyncDisposab
     {
         if (e.State is not (PlaybackState.Ended or PlaybackState.Failed)) return;
         var generation = _generation;
-        _commands.Writer.TryWrite(() =>
+        // Taken now: a stop or a new URI that comes from here on also ends the load of the next track.
+        CancellationToken load;
+        lock (_lock) load = _load.Token;
+        _commands.Writer.TryWrite(async () =>
         {
             // News about media that has been replaced meanwhile is of no interest.
-            if (generation == _generation && !_loading.IsCancellationRequested
-                && _state.Transport is not (TransportState.NoMediaPresent or TransportState.Stopped))
-                Set(_state with { Transport = TransportState.Stopped, Failed = e.State == PlaybackState.Failed });
-            return Task.CompletedTask;
+            if (generation != _generation || _loading.IsCancellationRequested
+                || _state.Transport is TransportState.NoMediaPresent or TransportState.Stopped) return;
+            if (e.State == PlaybackState.Ended && !load.IsCancellationRequested && Following() is { } next)
+            {
+                try
+                {
+                    await AdvanceAsync(next, load).ConfigureAwait(false);
+                }
+                // The state says that it failed; this worker has to go on.
+                catch (Exception x)
+                {
+                    UpnpDiagnostics.Report(x);
+                }
+                return;
+            }
+            Set(_state with { Transport = TransportState.Stopped, Failed = e.State == PlaybackState.Failed });
         });
+    }
+
+    // The track that comes by itself. A station that ends has broken off: it does not lead to the next one.
+    private int? Following()
+    {
+        if (_queue is not { } queue
+            || queue[_index].Item?.UpnpClass.EndsWith("Broadcast", StringComparison.Ordinal) == true) return null;
+        if (_state.Repeat == RepeatMode.One) return _index;
+        if (_index + 1 < queue.Count) return _index + 1;
+        return _state.Repeat == RepeatMode.All ? 0 : null;
+    }
+
+    // Without a STOPPED in between: a controller would take that for the end.
+    private Task AdvanceAsync(int index, CancellationToken load)
+    {
+        _index = index;
+        var entry = _queue![index];
+        _startAt = null;
+        _generation++;
+        Set(_state with
+        {
+            Transport = TransportState.Transitioning,
+            Uri = entry.Uri,
+            Metadata = entry.Item,
+            MetadataXml = entry.Item is null ? null : DidlLiteSerializer.Write([entry.Item]),
+            Duration = entry.Item?.Resources.FirstOrDefault(r => r.Duration > TimeSpan.Zero)?.Duration,
+            Failed = false,
+            Track = index + 1,
+        });
+        return StartAsync(load, play: true);
     }
 
     // The values are read when the update runs, so that an older event cannot undo a newer change.

@@ -4,7 +4,7 @@ using static Upnp.Client.ServiceCalls;
 
 namespace Upnp.Client;
 
-/// <summary>AVTransport:1 with the one instance 0 and one track.</summary>
+/// <summary>AVTransport:1 with the one instance 0; its tracks are those of the renderer's queue.</summary>
 internal sealed class AVTransportService : IUpnpService, IDisposable
 {
     private const string Unknown = "NOT_IMPLEMENTED";
@@ -63,7 +63,7 @@ internal sealed class AVTransportService : IUpnpService, IDisposable
             Variable("PlaybackStorageMedium", "NETWORK", "NONE"),
             Variable("RecordStorageMedium", Unknown),
             Variable("PossiblePlaybackStorageMedia"), Variable("PossibleRecordStorageMedia"),
-            Variable("CurrentPlayMode", "NORMAL"),
+            Variable("CurrentPlayMode", "NORMAL", "REPEAT_ONE", "REPEAT_ALL"),
             Variable("RecordMediumWriteStatus", Unknown),
             Variable("CurrentRecordQualityMode", Unknown),
             Variable("PossibleRecordQualityModes"),
@@ -111,14 +111,16 @@ internal sealed class AVTransportService : IUpnpService, IDisposable
                 await AnswerAsync(_control.StopAsync(default), _reply, ct).ConfigureAwait(false);
                 break;
             case "Seek":
-                await AnswerAsync(_control.SeekAsync(Target(request), default), _reply, ct).ConfigureAwait(false);
+                await AnswerAsync(Seek(request, state), _reply, ct).ConfigureAwait(false);
                 break;
             case "Next" or "Previous":
-                throw new UpnpException(UpnpErrorCode.TransitionNotAvailable, "Transition not available");
+                await AnswerAsync(_control.SkipAsync(request.ActionName == "Next" ? 1 : -1, default), _reply, ct)
+                    .ConfigureAwait(false);
+                break;
             case "GetMediaInfo":
                 result =
                 [
-                    new("NrTracks", Tracks(state)), new("MediaDuration", Duration(state)),
+                    new("NrTracks", Text(state.Tracks)), new("MediaDuration", Duration(state)),
                     new("CurrentURI", Address(state)), new("CurrentURIMetaData", state.MetadataXml ?? ""),
                     new("NextURI", Unknown), new("NextURIMetaData", Unknown),
                     new("PlayMedium", state.Uri is null ? "NONE" : "NETWORK"), new("RecordMedium", Unknown),
@@ -135,7 +137,7 @@ internal sealed class AVTransportService : IUpnpService, IDisposable
             case "GetPositionInfo":
                 result =
                 [
-                    new("Track", Tracks(state)), new("TrackDuration", Duration(state)),
+                    new("Track", Text(state.Track)), new("TrackDuration", Duration(state)),
                     new("TrackMetaData", state.MetadataXml ?? ""), new("TrackURI", Address(state)),
                     new("RelTime", UpnpDuration.Format(_control.Position)), new("AbsTime", Unknown),
                     new("RelCount", UnknownCount), new("AbsCount", UnknownCount),
@@ -145,10 +147,10 @@ internal sealed class AVTransportService : IUpnpService, IDisposable
                 result = [new("PlayMedia", "NETWORK"), new("RecMedia", Unknown), new("RecQualityModes", Unknown)];
                 break;
             case "GetTransportSettings":
-                result = [new("PlayMode", "NORMAL"), new("RecQualityMode", Unknown)];
+                result = [new("PlayMode", Mode(state)), new("RecQualityMode", Unknown)];
                 break;
             case "GetCurrentTransportActions":
-                result = [new("Actions", Actions(state.Transport))];
+                result = [new("Actions", Actions(state))];
                 break;
         }
         return new(request.ServiceType, request.ActionName, result);
@@ -162,13 +164,23 @@ internal sealed class AVTransportService : IUpnpService, IDisposable
 
     private void OnState(object? sender, RendererState state) => _lastChange.Poke();
 
-    private static TimeSpan Target(SoapRequest request)
+    private Task Seek(SoapRequest request, RendererState state)
+    {
+        var target = Argument(request, "Target");
+        // Another track of the queue; the one that plays starts over.
+        if (Argument(request, "Unit") == "TRACK_NR" && int.TryParse(target, out var track) && track >= 1
+            && track <= state.Tracks && track != state.Track)
+            return _control.SkipAsync(track - state.Track, default);
+        return _control.SeekAsync(Target(request, state), default);
+    }
+
+    private static TimeSpan Target(SoapRequest request, RendererState state)
     {
         var target = Argument(request, "Target");
         return Argument(request, "Unit") switch
         {
             "REL_TIME" when UpnpDuration.TryParse(target, out var time) => time,
-            "TRACK_NR" when target == "1" => TimeSpan.Zero,
+            "TRACK_NR" when target == Text(Math.Max(1, state.Track)) => TimeSpan.Zero,
             "REL_TIME" or "TRACK_NR" => throw new UpnpException(new(711), "Illegal seek target"),
             _ => throw new UpnpException(new(710), "Seek mode not supported"),
         };
@@ -184,13 +196,13 @@ internal sealed class AVTransportService : IUpnpService, IDisposable
         return
         [
             V("TransportState", Name(state.Transport)), V("TransportStatus", Status(state)),
-            V("TransportPlaySpeed", "1"), V("CurrentPlayMode", "NORMAL"),
+            V("TransportPlaySpeed", "1"), V("CurrentPlayMode", Mode(state)),
             V("PlaybackStorageMedium", state.Uri is null ? "NONE" : "NETWORK"),
-            V("NumberOfTracks", Tracks(state)), V("CurrentTrack", Tracks(state)),
+            V("NumberOfTracks", Text(state.Tracks)), V("CurrentTrack", Text(state.Track)),
             V("CurrentTrackDuration", Duration(state)), V("CurrentMediaDuration", Duration(state)),
             V("AVTransportURI", Address(state)), V("CurrentTrackURI", Address(state)),
             V("AVTransportURIMetaData", metadata), V("CurrentTrackMetaData", metadata),
-            V("CurrentTransportActions", Actions(state.Transport)),
+            V("CurrentTransportActions", Actions(state)),
         ];
     }
 
@@ -204,6 +216,18 @@ internal sealed class AVTransportService : IUpnpService, IDisposable
     };
 
     // The same rules as the control's.
+    private static string Actions(RendererState state) => Actions(state.Transport)
+        + (state.HasNext ? ",Next" : "") + (state.HasPrevious ? ",Previous" : "");
+
+    private static string Mode(RendererState state) => (state.Queued ? state.Repeat : RepeatMode.Off) switch
+    {
+        RepeatMode.One => "REPEAT_ONE",
+        RepeatMode.All => "REPEAT_ALL",
+        _ => "NORMAL",
+    };
+
+    private static string Text(int number) => number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
     private static string Actions(TransportState state) => state switch
     {
         TransportState.Stopped => "Play,Stop,Seek",
@@ -213,8 +237,6 @@ internal sealed class AVTransportService : IUpnpService, IDisposable
     };
 
     private static string Status(RendererState state) => state.Failed ? "ERROR_OCCURRED" : "OK";
-
-    private static string Tracks(RendererState state) => state.Uri is null ? "0" : "1";
 
     private static string Address(RendererState state) => state.Uri?.OriginalString ?? "";
 
