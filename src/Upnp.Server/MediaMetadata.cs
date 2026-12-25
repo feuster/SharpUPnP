@@ -43,6 +43,9 @@ internal sealed record MediaMetadata(string? Title = null, string? Artist = null
 
     internal static MediaMetadata Read(Stream content, MediaKind kind, string mimeType)
     {
+        // MetadataExtractor seeks past every cluster of a Matroska video, which takes seconds on a slow disk, and
+        // nothing it finds there is used. Duration and resolution are the probe's.
+        if (mimeType is "video/x-matroska" or "video/webm") return new();
         using var stream = new WatchedStream(content);
         try
         {

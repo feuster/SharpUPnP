@@ -195,6 +195,17 @@ public sealed class CacheTests : IDisposable
         Assert.True(MediaMetadata.Read(stream, (MediaKind)kind, "audio/wav").Failed);
     }
 
+    // MetadataExtractor walks every cluster of such a file, seconds for each on a slow disk, for nothing we use.
+    [Theory]
+    [InlineData("video/x-matroska")]
+    [InlineData("video/webm")]
+    public void A_Matroska_video_is_not_walked_through(string mimeType)
+    {
+        // A read would throw, and count as failed.
+        using var stream = new Breaking([0x1A, 0x45, 0xDF, 0xA3, 0, 0, 0, 0], 0);
+        Assert.Equal(new MediaMetadata(), MediaMetadata.Read(stream, MediaKind.Video, mimeType));
+    }
+
     private sealed class Breaking(byte[] content, int good) : MemoryStream(content)
     {
         public override int Read(byte[] buffer, int offset, int count) => Position < good
