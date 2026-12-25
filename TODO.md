@@ -44,8 +44,8 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       The FRITZ!Box send `*` for JPEG (one of them) and no `transferMode`; of the MiniDLNA servers one file each was
       read. A Technisat AudioMaster MR3, a DIGITRADIO 143 and a Wegavision TV played our MP3 or MP4 with pause and
       seek, the TV also a JPEG
-- [ ] `TransportTests.A_controller_plays_a_track` failed once in a full library run (2026-12-24) and passed in the
-      eleven runs after it; cause not found
+- [x] `TransportTests.A_controller_plays_a_track` failed once in a full library run (2026-12-24): the test let the
+      service answer after 200 ms, so a busy machine read a half-done state (reproduced with a slow fake player)
 - [x] Discovery between two machines (phase 2): Windows and Debian, both directions, IPv4 and IPv6, 2026-12-23
 - [x] SSDP minor: a change during `ssdp:update` keeps the announced `BOOTID`; unicast search to a second address of one
       subnet is answered; a flood of spoofed sources no longer resets the reply limit of a busy one; no pause after
