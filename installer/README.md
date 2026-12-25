@@ -8,7 +8,9 @@ Windows setup and the AppImage out. Nothing is signed.
 Installs into `C:\Program Files\SharpUPnP`, one folder per program. Choose the programs, and under the media server:
 
 - **Windows service** (off unless chosen): installs and starts the service `SharpUPnPMediaServer` for the
-  media folders asked for, running as `LocalService`. It replaces a service of that name installed by hand.
+  media folders asked for, running as `LocalService`. It replaces a service of that name installed by hand. It also
+  starts the launcher's [tray icon](../apps/Upnp.App.MediaServer.Launcher/README.md#tray-icon) at the end of the setup
+  and at every logon. An upgrade or removal ends a running launcher.
 - **Windows Firewall rule**: private networks, local subnet.
 
 The media server brings its [launcher](../apps/Upnp.App.MediaServer.Launcher/README.md), with a start menu entry of its

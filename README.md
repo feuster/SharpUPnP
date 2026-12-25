@@ -10,7 +10,7 @@ The project is before release 1.0: the libraries and apps work, hardening is sti
 | App | What it does |
 |---|---|
 | [Media server](apps/Upnp.App.MediaServer/README.md) | Publishes folders of audio, video and images with their playlists (music, internet radio, TV), also as a web page, which plays TV in Firefox too (with [hls.js](THIRD-PARTY-NOTICES.md)) and more files, with their subtitles, with an installed [ffmpeg](apps/Upnp.App.MediaServer/README.md#conversion-with-ffmpeg). Runs as a Windows service or systemd unit. |
-| [Media server launcher](apps/Upnp.App.MediaServer.Launcher/README.md) | A window for all settings of the media server; starts it or installs it as a service. |
+| [Media server launcher](apps/Upnp.App.MediaServer.Launcher/README.md) | A window for all settings of the media server; starts it or installs it as a service. As a tray icon it reaches the installed service. |
 | [Media player](apps/Upnp.App.MediaPlayer/README.md) | A renderer with a window, which can also browse media servers by itself. |
 | [Controller](apps/Upnp.App.Controller/README.md) | Command line control point: find devices, browse, play. |
 
@@ -36,13 +36,22 @@ The packages are not published on a feed; they are built into `artifacts/package
 (see [installer/README.md](installer/README.md); the Linux archives have an `install.sh`):
 
 ```
-./publish-release.ps1                    # all targets
-./publish-release.ps1 -Rid <rid>         # one target
-./publish-release.ps1 -NoMediaInfo       # without MediaInfoLib
+./publish-release.ps1                          # all targets
+./publish-release.ps1 -Rid <rid>[,<rid>...]    # only these targets
+./publish-release.ps1 -NoMediaInfo             # without MediaInfoLib
+./publish-release.ps1 -NoSetup                 # archives only
+Get-Help ./publish-release.ps1 -Detailed       # help
 ```
 
-`<rid>` is `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64` or `osx-arm64`. The macOS archives have no
-player. Notices of the included components are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); notes for Linux
+| Argument | Values | Default | Effect |
+|---|---|---|---|
+| `-Rid` | `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64` | all six | Targets to build |
+| `-NoMediaInfo` | switch | off | Leaves MediaInfoLib out; file names end in `-nomediainfo` |
+| `-NoSetup` | switch | off | No Windows setup (.msi) and no AppImage |
+
+The arguments can be combined. They need a `pwsh` prompt: "Run with PowerShell" in the Explorer starts the script
+without arguments, so it builds everything. The macOS archives have no player. Notices of the included components
+are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); notes for Linux
 and macOS are in the [media server README](apps/Upnp.App.MediaServer/README.md#quick-start).
 
 ## Build
@@ -90,7 +99,8 @@ UPnP has no authentication. Use these apps only in a network you trust, and do n
 - [ROADMAP.md](ROADMAP.md): delivery phases
 - [TODO.md](TODO.md): state and open points
 
-The version of all libraries, packages and apps is in [VERSION](VERSION).
+The version of all libraries, packages and apps is in [VERSION](VERSION). A build from a git checkout adds the commit,
+with `-dirty` when files were changed since.
 
 ## License
 

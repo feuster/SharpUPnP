@@ -175,7 +175,9 @@ The library interface is the extension point. `FolderLibrary` is the ready one: 
 albums) from audio, video and images, watches for changes (`FileSystemWatcher`, inotify on Linux, plus a rescan
 every hour by default, since watching misses changes on network shares), never follows links, and keeps its index in
 memory. Tags are cached in a JSON file, so that a restart reads only new and changed files. Object and resource IDs are
-opaque and stable across restarts; paths are never taken from a request. Metadata comes from
+opaque and stable across restarts; paths are never taken from a request. A scan lists the files first and
+reads their tags afterwards, the folder last browsed first. While there is nothing else to show, the listing and then
+the progress are published; the web interface asks `api/status` how far it is. Metadata comes from
 [ATL](https://www.nuget.org/packages/z440.atl.core) (audio tags, duration, cover art) and
 [MetadataExtractor](https://www.nuget.org/packages/MetadataExtractor) (image size and date, MP4/MOV/AVI duration and
 resolution); other containers such as MKV get name, size and MIME type only, unless an `IMediaProbe` is set in

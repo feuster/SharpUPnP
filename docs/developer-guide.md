@@ -177,7 +177,8 @@ return 0;
 ### Your own content
 
 A web interface is optional: give the server your pages, and they are served below `web/` and on `localhost`. They get
-the library's content as JSON from `api/browse?id=&start=` and `api/search?q=&start=`. Everyone who reaches the server can use them.
+the library's content as JSON from `api/browse?id=&start=` and `api/search?q=&start=`, and from `api/status` how far a `FolderLibrary` is with reading
+(`scanning`, `listing`, `files`, `total`, `update`). Everyone who reaches the server can use them.
 
 The pages are sent with a Content-Security-Policy: scripts and styles have to be files of your own (nothing inline, no
 CDN). Only media and `fetch` may also reach other `http` and `https` addresses, and media and workers may use `blob:`,

@@ -83,6 +83,12 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   `dotnet test --solution Upnp.Apps.slnx`. Warnings are errors.
 - MediaInfo and ffmpeg tests are skipped where the library or program is missing.
 - A running app locks its `bin` folder; leave the user's processes alone and build elsewhere with `-o <folder>`.
+- `FolderScanner` lists the files first and reads their tags afterwards, the folder last browsed first; what is shown
+  meanwhile is always a new copy of the tree, never the scanner's own collections.
+- An installed service shows nothing itself (session 0): its tray icon is the launcher with `--tray`.
+- After a change to `installer/sharpupnp.wxs` check the order of its actions in the built `.msi`; whether it installs
+  only the user can tell.
+- `Directory.Build.targets` adds the commit to the version (`-dirty` with uncommitted changes).
 - The web page (`apps/Upnp.App.MediaServer/web`) is embedded in the program: rebuild and restart to see a change.
 - The web page is served below `<device>/web/`; `/` only redirects there, and `api/...` is below it too.
 - Its Content-Security-Policy (`UpnpWebServer.PageAsync`) allows no inline scripts or styles and no scripts from

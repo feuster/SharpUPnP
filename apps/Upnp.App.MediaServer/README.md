@@ -85,6 +85,10 @@ Settings (`appsettings.json`, section `MediaServer`, or the command line):
 | `StateDirectory` | Where the device ID and the tag cache (`metadata.json`) are kept. |
 | `RescanInterval` | `hh:mm:ss` between full rescans, default `01:00:00`; `00:00:00` for never. |
 
+A scan first looks through the folders, then reads the tags; the folder last opened goes first. The web page shows how
+far it is. As long as there is nothing else to show (the first start, or a drive that was not there), every file is
+listed by its name as soon as it is found, and tags follow every 30 seconds; playlists come at the end.
+
 Changes are noticed at once by watching the folders (inotify on Linux). The rescan catches what watching misses:
 changes another computer makes on a network share, above all. Switch it off only for local disks that are always
 mounted. A folder that cannot be watched is rescanned every 5 minutes regardless. A file that
@@ -138,7 +142,7 @@ are refused, so that web pages of others cannot reach the server through your br
 port, the server logs a warning and tries again every few seconds; it is not on the network until the port is free.
 
 The page lists the folders, searches the titles, plays or shows what the browser can, and downloads every file.
-Previews can be switched off on the page. With ffmpeg (below) a picture's preview is a small copy; without it, it is the
+*About* shows the version. Previews can be switched off on the page. With ffmpeg (below) a picture's preview is a small copy; without it, it is the
 picture itself, so large photo folders load slowly. Video previews are taken by the browser, or by ffmpeg where it
 cannot read the file; without either, and for music without a cover, an icon for the type is shown. A double click on the preview of a video or picture opens it in full screen, another one leaves it; on music or
 internet radio it starts playing, and on what is already playing it stops. In full screen a click shows the controls of

@@ -15,6 +15,16 @@ server program on its command line; `appsettings.json` is not changed.
   Linux the launcher shows the `sudo` command to run in a terminal. To change an installed service, remove and install it.
   A service does not see mapped drives and must be able to read the folders.
 
+## Tray icon
+
+`--tray` shows an icon beside the clock for the installed service, which cannot show one itself. Its menu opens the web
+page, copies its address for other devices, opens this window, and starts or stops the service (Windows asks for
+administrator rights). The address is taken from the installed service, not from the values of this window. Without a web
+port the page is opened by the computer's address in the network. On Linux start and stop are greyed out: use `sudo`.
+
+With an installed service the window shows the service's values (its command line and the `appsettings.json` beside the
+program), not the saved ones. Without one it shows the saved values.
+
 The values are saved for the user, in `SharpUPnP/mediaserver-launcher.json` below the application data folder.
 
 ```

@@ -166,6 +166,19 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Renderer service: a throwing `Started` subscriber no longer ends it
 - [x] Docs: summary of `IHostedUpnpDevice`; `Volume` and `Mute` missing in ARCHITECTURE.md 3.6
 
+## Tray icon and scan progress ([design](docs/superpowers/specs/2026-12-25-tray-and-scan-progress-design.md))
+
+- [x] Design approved
+- [x] Interim results while the first scan runs
+- [x] Scan progress in the web page
+- [x] Tray icon (`Launcher --tray`), autostart in the setup
+- [x] Folders are listed first, then tags; the opened folder goes first
+- [x] Setup: icons for the start menu links
+- [x] Commit in the version of the programs; About dialog in the web page
+- [ ] Commit in the version of the setups and in their file names
+- [ ] Check with the installed service: the new setup, `LocalService` reads the drive, the tray icon and its menu
+- [ ] The first scan of a large USB drive may take a day or more (387 of 81,496 files after ten minutes): find out what a file costs there
+
 ## Test devices
 
 - BubbleUPnP on an Android phone is available for future tests (controller and renderer checks)
