@@ -34,7 +34,7 @@ function New-TarGz([string] $Folder, [string] $Archive) {
         foreach ($item in Get-ChildItem $Folder -Recurse -File) {
             $name = [IO.Path]::GetRelativePath($parent, $item.FullName).Replace('\', '/')
             $entry = [Formats.Tar.PaxTarEntry]::new([Formats.Tar.TarEntryType]::RegularFile, $name)
-            $runs = $item.Name -match '^(Upnp\.App\.(MediaServer|MediaPlayer|Controller)|createdump|install\.sh)$'
+            $runs = $item.Name -match '^(Upnp\.App\.(MediaServer(\.Launcher)?|MediaPlayer|Controller)|createdump|install\.sh)$'
             $entry.Mode = [IO.UnixFileMode]($runs ? 493 : 420) # 0755 : 0644
             $entry.DataStream = $item.OpenRead()
             try { $tar.WriteEntry($entry) } finally { $entry.DataStream.Dispose() }
@@ -52,22 +52,24 @@ foreach ($target in $Rid) {
     $folder = Join-Path $release "staging/$name"
     if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
 
-    $apps = [ordered]@{ 'media-server' = 'MediaServer'; 'controller' = 'Controller' }
+    # Project = folder. The launcher goes beside the server, where it looks for it.
+    $apps = [ordered]@{ 'MediaServer' = 'media-server'; 'MediaServer.Launcher' = 'media-server'
+        'Controller' = 'controller' }
     # The player is set up for the LibVLC of Windows and Linux only.
-    if (-not $target.StartsWith('osx')) { $apps['media-player'] = 'MediaPlayer' }
+    if (-not $target.StartsWith('osx')) { $apps['MediaPlayer'] = 'media-player' }
     foreach ($app in $apps.GetEnumerator()) {
         # LibVLC looks for its plugins in folders: the Windows player unpacks all it holds, the others only native code.
-        $unpack = $app.Value -eq 'MediaPlayer' -and $target.StartsWith('win') ?
+        $unpack = $app.Key -eq 'MediaPlayer' -and $target.StartsWith('win') ?
             'IncludeAllContentForSelfExtract' : 'IncludeNativeLibrariesForSelfExtract'
-        dotnet publish "apps/Upnp.App.$($app.Value)" -c Release -r $target --self-contained `
-            -o (Join-Path $folder $app.Key) "-p:BundleMediaInfo=$bundle" `
+        dotnet publish "apps/Upnp.App.$($app.Key)" -c Release -r $target --self-contained `
+            -o (Join-Path $folder $app.Value) "-p:BundleMediaInfo=$bundle" `
             -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true "-p:$unpack=true"
         # Debug symbols of SkiaSharp and HarfBuzz: tens of megabytes beside the player.
-        Remove-Item (Join-Path $folder "$($app.Key)/*.pdb")
+        Remove-Item (Join-Path $folder "$($app.Value)/*.pdb")
     }
     Copy-Item LICENSE, THIRD-PARTY-NOTICES.md $folder
     # The player holds LibVLCSharp everywhere, and on Windows LibVLC too.
-    if ($apps.Contains('media-player')) {
+    if ($apps.Contains('MediaPlayer')) {
         New-Item -ItemType Directory (Join-Path $folder 'media-player/licenses') -Force | Out-Null
         Copy-Item licenses/LibVLC (Join-Path $folder 'media-player/licenses') -Recurse
     }

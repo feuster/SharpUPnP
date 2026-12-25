@@ -11,9 +11,25 @@
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of SharpUPnP is installed already." />
     <MediaTemplate EmbedCab="yes" />
 
-    <!-- The media folder and ffmpeg of the server; an upgrade takes them from the registry. -->
+    <!-- The media folders, ffmpeg and web port of the server; an upgrade takes them from the registry. -->
     <Property Id="MEDIAFOLDER" Secure="yes" />
     <Property Id="FFMPEG" Secure="yes" />
+    <Property Id="WEBPORT" Secure="yes" />
+    <?foreach N in 2;3;4;5;6;7;8 ?>
+    <Property Id="MEDIAFOLDER$(var.N)" Secure="yes" />
+    <Property Id="OLDSERVICEFOLDER$(var.N)" Secure="yes">
+      <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="ServiceMediaFolder$(var.N)" Type="raw" />
+    </Property>
+    <Property Id="OLDMEDIAFOLDER$(var.N)" Secure="yes">
+      <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="MediaFolder$(var.N)" Type="raw" />
+    </Property>
+    <?endforeach?>
+    <Property Id="OLDSERVICEWEBPORT" Secure="yes">
+      <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="ServiceWebPort" Type="raw" />
+    </Property>
+    <Property Id="OLDWEBPORT" Secure="yes">
+      <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="WebPort" Type="raw" />
+    </Property>
     <!-- What a service was last installed with counts before what the server was: "Change" writes only the former. -->
     <Property Id="OLDSERVICEFOLDER" Secure="yes">
       <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="ServiceMediaFolder" Type="raw" />
@@ -27,6 +43,19 @@
     <Property Id="OLDFFMPEG" Secure="yes">
       <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="FFmpegPath" Type="raw" />
     </Property>
+    <!-- The further folders come from the same place as the first, and not at all when that one was given. -->
+    <?foreach N in 2;3;4;5;6;7;8 ?>
+    <SetProperty Action="ServiceFolder$(var.N)Before" Id="MEDIAFOLDER$(var.N)" Value="[OLDSERVICEFOLDER$(var.N)]"
+                 Before="ServiceFolderBefore" Sequence="first"
+                 Condition="NOT MEDIAFOLDER AND NOT MEDIAFOLDER$(var.N) AND OLDSERVICEFOLDER AND OLDSERVICEFOLDER$(var.N)" />
+    <SetProperty Action="ServerFolder$(var.N)Before" Id="MEDIAFOLDER$(var.N)" Value="[OLDMEDIAFOLDER$(var.N)]"
+                 Before="ServiceFolderBefore" Sequence="first"
+                 Condition="NOT MEDIAFOLDER AND NOT MEDIAFOLDER$(var.N) AND NOT OLDSERVICEFOLDER AND OLDMEDIAFOLDER$(var.N)" />
+    <?endforeach?>
+    <SetProperty Action="ServiceWebPortBefore" Id="WEBPORT" Value="[OLDSERVICEWEBPORT]" After="AppSearch"
+                 Sequence="first" Condition="NOT WEBPORT AND OLDSERVICEWEBPORT" />
+    <SetProperty Action="ServerWebPortBefore" Id="WEBPORT" Value="[OLDWEBPORT]" After="ServiceWebPortBefore"
+                 Sequence="first" Condition="NOT WEBPORT AND NOT OLDSERVICEFOLDER AND OLDWEBPORT" />
     <!-- In both sequences: a field left empty must never reach the service, "\." alone would be the whole drive. -->
     <SetProperty Action="ServiceFolderBefore" Id="MEDIAFOLDER" Value="[OLDSERVICEFOLDER]" After="AppSearch"
                  Sequence="both" Condition="NOT MEDIAFOLDER AND OLDSERVICEFOLDER" />
@@ -40,6 +69,16 @@
     <SetProperty Action="ServerFFmpegBefore" Id="FFMPEG" Value="[OLDFFMPEG]" After="ServiceFFmpegBefore"
                  Sequence="first" Condition="NOT FFMPEG AND OLDFFMPEG" />
 
+    <!-- What the server is started with, by the shortcut and by the service. A part in braces is left out when its
+         property is empty: "\." alone would share the whole drive. The "\." after a folder keeps its trailing backslash
+         from escaping the closing quote. -->
+    <SetProperty Id="SERVERARGS" After="CostFinalize" Sequence="execute"
+                 Value="&quot;--MediaServer:Folders:0=[MEDIAFOLDER]\.&quot; &quot;--MediaServer:FFmpegPath=[FFMPEG]&quot;{ &quot;--MediaServer:Folders:1=[MEDIAFOLDER2]\.&quot;}{ &quot;--MediaServer:Folders:2=[MEDIAFOLDER3]\.&quot;}{ &quot;--MediaServer:Folders:3=[MEDIAFOLDER4]\.&quot;}{ &quot;--MediaServer:Folders:4=[MEDIAFOLDER5]\.&quot;}{ &quot;--MediaServer:Folders:5=[MEDIAFOLDER6]\.&quot;}{ &quot;--MediaServer:Folders:6=[MEDIAFOLDER7]\.&quot;}{ &quot;--MediaServer:Folders:7=[MEDIAFOLDER8]\.&quot;}{ &quot;--MediaServer:WebPort=[WEBPORT]&quot;}" />
+
+    <!-- Only holds what the folder dialog works on. -->
+    <StandardDirectory Id="TARGETDIR">
+      <Directory Id="PICKFOLDER" Name="pick" />
+    </StandardDirectory>
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="SharpUPnP">
         <Directory Id="ServerDir" Name="media-server" />
@@ -57,13 +96,22 @@
         <RemoveFolder Id="RemoveMenuServer" Directory="MenuFolder" On="uninstall" />
         <File Id="ServerExe" Source="$(var.Staging)\media-server\Upnp.App.MediaServer.exe" KeyPath="yes">
           <Shortcut Id="ServerShortcut" Name="SharpUPnP Media Server" Directory="MenuFolder" Advertise="yes"
-                    WorkingDirectory="ServerDir"
-                    Arguments="&quot;--MediaServer:Folders:0=[MEDIAFOLDER]\.&quot; &quot;--MediaServer:FFmpegPath=[FFMPEG]&quot;" />
+                    WorkingDirectory="ServerDir" Arguments="[SERVERARGS]" />
         </File>
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="MediaFolder" Type="string" Value="[MEDIAFOLDER]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="FFmpegPath" Type="string" Value="[FFMPEG]" />
+        <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="WebPort" Type="string" Value="[WEBPORT]" />
+        <?foreach N in 2;3;4;5;6;7;8 ?>
+        <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="MediaFolder$(var.N)" Type="string" Value="[MEDIAFOLDER$(var.N)]" />
+        <?endforeach?>
         <!-- Stops an installed service before its program is replaced or removed. -->
         <ServiceControl Id="StopServer" Name="SharpUPnPMediaServer" Stop="both" Wait="yes" />
+      </Component>
+      <Component Directory="ServerDir">
+        <File Id="LauncherExe" Source="$(var.Staging)\media-server\Upnp.App.MediaServer.Launcher.exe" KeyPath="yes">
+          <Shortcut Id="LauncherShortcut" Name="SharpUPnP Media Server Launcher" Directory="MenuFolder" Advertise="yes"
+                    WorkingDirectory="ServerDir" />
+        </File>
       </Component>
       <!-- Kept when it exists: it may have been edited. -->
       <Component Directory="ServerDir" Permanent="yes" NeverOverwrite="yes">
@@ -85,6 +133,11 @@
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="Service" Type="integer" Value="1" KeyPath="yes" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceMediaFolder" Type="string" Value="[MEDIAFOLDER]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceFFmpegPath" Type="string" Value="[FFMPEG]" />
+        <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceWebPort" Type="string" Value="[WEBPORT]" />
+        <?foreach N in 2;3;4;5;6;7;8 ?>
+        <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceMediaFolder$(var.N)" Type="string"
+                       Value="[MEDIAFOLDER$(var.N)]" />
+        <?endforeach?>
       </Component>
     </ComponentGroup>
 
@@ -134,7 +187,7 @@
       <ComponentGroupRef Id="Server" />
       <ComponentGroupRef Id="Notices" />
       <Feature Id="Service" Title="Windows service" Level="2" AllowAdvertise="no"
-               Description="Starts with Windows and shares the media folder asked for next.">
+               Description="Starts with Windows and shares the media folders asked for next.">
         <ComponentGroupRef Id="Service" />
       </Feature>
       <Feature Id="ServerFirewall" Title="Windows Firewall rule" AllowAdvertise="no"
@@ -170,9 +223,8 @@
                  Sequence="execute" />
     <CustomAction Id="ServiceUndo" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
                   Execute="rollback" Impersonate="no" Return="ignore" />
-    <!-- "\." keeps a trailing backslash of the folder from escaping the closing quote. -->
     <SetProperty Id="ServiceAdd" Before="ServiceAdd" Sequence="execute"
-                 Value="&quot;[ServerDir]Upnp.App.MediaServer.exe&quot; service install &quot;--MediaServer:Folders:0=[MEDIAFOLDER]\.&quot; &quot;--MediaServer:FFmpegPath=[FFMPEG]&quot;" />
+                 Value="&quot;[ServerDir]Upnp.App.MediaServer.exe&quot; service install [SERVERARGS]" />
     <CustomAction Id="ServiceAdd" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
                   Execute="deferred" Impersonate="no" Return="check" />
     <SetProperty Id="ServiceRun" Value="&quot;[ServerDir]Upnp.App.MediaServer.exe&quot; service start" Before="ServiceRun"
@@ -188,34 +240,185 @@
       <Custom Action="ServiceRun" After="ServiceAdd" Condition="&amp;Service=3" />
     </InstallExecuteSequence>
 
-    <!-- Dialogs: the feature tree, then the media folder when the server is being installed. -->
+    <!-- Dialogs: the feature tree, then the server's folders and settings when it is being installed. -->
     <ui:WixUI Id="WixUI_FeatureTree" />
     <WixVariable Id="WixUILicenseRtf" Value="$(var.Here)\License.rtf" />
     <UI>
-      <Dialog Id="MediaFolderDlg" Width="370" Height="270" Title="[ProductName] Setup">
-        <Control Id="Title" Type="Text" X="15" Y="15" Width="340" Height="17" Transparent="yes" NoPrefix="yes"
-                 Text="{\WixUI_Font_Title}Media server" />
-        <Control Id="FolderLabel" Type="Text" X="20" Y="55" Width="330" Height="12" Text="Folder with your media:" />
-        <Control Id="Folder" Type="Edit" X="20" Y="68" Width="330" Height="18" Property="MEDIAFOLDER" />
-        <Control Id="FFmpegLabel" Type="Text" X="20" Y="100" Width="330" Height="12"
-                 Text="ffmpeg.exe, to play more in the browser (optional):" />
-        <Control Id="FFmpeg" Type="Edit" X="20" Y="113" Width="330" Height="18" Property="FFMPEG" />
-        <Control Id="Note" Type="Text" X="20" Y="142" Width="330" Height="70" NoPrefix="yes"
-                 Text="The service runs as LocalService: it must be able to read this folder, and it cannot see mapped drives. Keep ffmpeg in a folder only administrators can change, such as one under Program Files." />
+      <Dialog Id="FoldersDlg" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="Title" Type="Text" X="15" Y="15" Width="340" Height="17" NoPrefix="yes"
+                 Text="{\WixUI_Font_Title}Media folders" />
+        <Control Id="Label" Type="Text" X="20" Y="35" Width="330" Height="12" Text="Folders with your media; leave the rest empty:" />
+        <Control Id="Folder1" Type="Edit" X="20" Y="48" Width="268" Height="18" Property="MEDIAFOLDER" />
+        <Control Id="Browse1" Type="PushButton" X="294" Y="48" Width="56" Height="18" Text="Browse...">
+          <Publish Property="PICKTARGET" Value="1" Order="1" />
+          <Publish Property="PICKBACK" Value="FoldersDlg" Order="2" />
+          <Publish Property="PICKFOLDER" Value="[%PUBLIC]\" Order="3" />
+          <Publish Property="PICKFOLDER" Value="[MEDIAFOLDER]" Order="4" Condition="MEDIAFOLDER" />
+          <Publish Event="SetTargetPath" Value="PICKFOLDER" Order="5" />
+          <Publish Event="NewDialog" Value="PickFolderDlg" Order="6" />
+        </Control>
+        <Control Id="Folder2" Type="Edit" X="20" Y="71" Width="268" Height="18" Property="MEDIAFOLDER2" />
+        <Control Id="Browse2" Type="PushButton" X="294" Y="71" Width="56" Height="18" Text="Browse...">
+          <Publish Property="PICKTARGET" Value="2" Order="1" />
+          <Publish Property="PICKBACK" Value="FoldersDlg" Order="2" />
+          <Publish Property="PICKFOLDER" Value="[%PUBLIC]\" Order="3" />
+          <Publish Property="PICKFOLDER" Value="[MEDIAFOLDER2]" Order="4" Condition="MEDIAFOLDER2" />
+          <Publish Event="SetTargetPath" Value="PICKFOLDER" Order="5" />
+          <Publish Event="NewDialog" Value="PickFolderDlg" Order="6" />
+        </Control>
+        <Control Id="Folder3" Type="Edit" X="20" Y="94" Width="268" Height="18" Property="MEDIAFOLDER3" />
+        <Control Id="Browse3" Type="PushButton" X="294" Y="94" Width="56" Height="18" Text="Browse...">
+          <Publish Property="PICKTARGET" Value="3" Order="1" />
+          <Publish Property="PICKBACK" Value="FoldersDlg" Order="2" />
+          <Publish Property="PICKFOLDER" Value="[%PUBLIC]\" Order="3" />
+          <Publish Property="PICKFOLDER" Value="[MEDIAFOLDER3]" Order="4" Condition="MEDIAFOLDER3" />
+          <Publish Event="SetTargetPath" Value="PICKFOLDER" Order="5" />
+          <Publish Event="NewDialog" Value="PickFolderDlg" Order="6" />
+        </Control>
+        <Control Id="Folder4" Type="Edit" X="20" Y="117" Width="268" Height="18" Property="MEDIAFOLDER4" />
+        <Control Id="Browse4" Type="PushButton" X="294" Y="117" Width="56" Height="18" Text="Browse...">
+          <Publish Property="PICKTARGET" Value="4" Order="1" />
+          <Publish Property="PICKBACK" Value="FoldersDlg" Order="2" />
+          <Publish Property="PICKFOLDER" Value="[%PUBLIC]\" Order="3" />
+          <Publish Property="PICKFOLDER" Value="[MEDIAFOLDER4]" Order="4" Condition="MEDIAFOLDER4" />
+          <Publish Event="SetTargetPath" Value="PICKFOLDER" Order="5" />
+          <Publish Event="NewDialog" Value="PickFolderDlg" Order="6" />
+        </Control>
+        <Control Id="Folder5" Type="Edit" X="20" Y="140" Width="268" Height="18" Property="MEDIAFOLDER5" />
+        <Control Id="Browse5" Type="PushButton" X="294" Y="140" Width="56" Height="18" Text="Browse...">
+          <Publish Property="PICKTARGET" Value="5" Order="1" />
+          <Publish Property="PICKBACK" Value="FoldersDlg" Order="2" />
+          <Publish Property="PICKFOLDER" Value="[%PUBLIC]\" Order="3" />
+          <Publish Property="PICKFOLDER" Value="[MEDIAFOLDER5]" Order="4" Condition="MEDIAFOLDER5" />
+          <Publish Event="SetTargetPath" Value="PICKFOLDER" Order="5" />
+          <Publish Event="NewDialog" Value="PickFolderDlg" Order="6" />
+        </Control>
+        <Control Id="Folder6" Type="Edit" X="20" Y="163" Width="268" Height="18" Property="MEDIAFOLDER6" />
+        <Control Id="Browse6" Type="PushButton" X="294" Y="163" Width="56" Height="18" Text="Browse...">
+          <Publish Property="PICKTARGET" Value="6" Order="1" />
+          <Publish Property="PICKBACK" Value="FoldersDlg" Order="2" />
+          <Publish Property="PICKFOLDER" Value="[%PUBLIC]\" Order="3" />
+          <Publish Property="PICKFOLDER" Value="[MEDIAFOLDER6]" Order="4" Condition="MEDIAFOLDER6" />
+          <Publish Event="SetTargetPath" Value="PICKFOLDER" Order="5" />
+          <Publish Event="NewDialog" Value="PickFolderDlg" Order="6" />
+        </Control>
+        <Control Id="Folder7" Type="Edit" X="20" Y="186" Width="268" Height="18" Property="MEDIAFOLDER7" />
+        <Control Id="Browse7" Type="PushButton" X="294" Y="186" Width="56" Height="18" Text="Browse...">
+          <Publish Property="PICKTARGET" Value="7" Order="1" />
+          <Publish Property="PICKBACK" Value="FoldersDlg" Order="2" />
+          <Publish Property="PICKFOLDER" Value="[%PUBLIC]\" Order="3" />
+          <Publish Property="PICKFOLDER" Value="[MEDIAFOLDER7]" Order="4" Condition="MEDIAFOLDER7" />
+          <Publish Event="SetTargetPath" Value="PICKFOLDER" Order="5" />
+          <Publish Event="NewDialog" Value="PickFolderDlg" Order="6" />
+        </Control>
+        <Control Id="Folder8" Type="Edit" X="20" Y="209" Width="268" Height="18" Property="MEDIAFOLDER8" />
+        <Control Id="Browse8" Type="PushButton" X="294" Y="209" Width="56" Height="18" Text="Browse...">
+          <Publish Property="PICKTARGET" Value="8" Order="1" />
+          <Publish Property="PICKBACK" Value="FoldersDlg" Order="2" />
+          <Publish Property="PICKFOLDER" Value="[%PUBLIC]\" Order="3" />
+          <Publish Property="PICKFOLDER" Value="[MEDIAFOLDER8]" Order="4" Condition="MEDIAFOLDER8" />
+          <Publish Event="SetTargetPath" Value="PICKFOLDER" Order="5" />
+          <Publish Event="NewDialog" Value="PickFolderDlg" Order="6" />
+        </Control>
         <Control Id="Line" Type="Line" X="0" Y="234" Width="370" Height="0" />
         <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="&amp;Back">
           <Publish Event="NewDialog" Value="CustomizeDlg" />
         </Control>
         <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="&amp;Next">
-          <Publish Event="NewDialog" Value="VerifyReadyDlg" />
+          <Publish Event="NewDialog" Value="ServerSettingsDlg" Condition="MEDIAFOLDER" />
+          <Publish Event="SpawnDialog" Value="NoFolderDlg" Condition="NOT MEDIAFOLDER" />
         </Control>
         <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
           <Publish Event="SpawnDialog" Value="CancelDlg" />
         </Control>
       </Dialog>
-      <Publish Dialog="CustomizeDlg" Control="Next" Event="NewDialog" Value="MediaFolderDlg" Order="5"
+
+      <Dialog Id="ServerSettingsDlg" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="Title" Type="Text" X="15" Y="15" Width="340" Height="17" NoPrefix="yes"
+                 Text="{\WixUI_Font_Title}Media server" />
+        <Control Id="FFmpegLabel" Type="Text" X="20" Y="45" Width="330" Height="12"
+                 Text="ffmpeg.exe, to play more in the browser (optional):" />
+        <Control Id="FFmpeg" Type="Edit" X="20" Y="58" Width="268" Height="18" Property="FFMPEG" />
+        <Control Id="BrowseFFmpeg" Type="PushButton" X="294" Y="58" Width="56" Height="18" Text="Browse...">
+          <Publish Property="PICKTARGET" Value="ffmpeg" Order="1" />
+          <Publish Property="PICKBACK" Value="ServerSettingsDlg" Order="2" />
+          <Publish Property="PICKFOLDER" Value="[%PUBLIC]\" Order="3" />
+          <Publish Event="SetTargetPath" Value="PICKFOLDER" Order="5" />
+          <Publish Event="NewDialog" Value="PickFolderDlg" Order="6" />
+        </Control>
+        <Control Id="PortLabel" Type="Text" X="20" Y="90" Width="330" Height="12"
+                 Text="Port of the web page (empty: 8290, shared with the device):" />
+        <Control Id="Port" Type="Edit" X="20" Y="103" Width="60" Height="18" Property="WEBPORT" />
+        <Control Id="Note" Type="Text" X="20" Y="135" Width="330" Height="80" NoPrefix="yes"
+                 Text="The service runs as LocalService: it must be able to read the media folders, and it cannot see mapped drives. Keep ffmpeg in a folder only administrators can change, such as one under Program Files." />
+        <Control Id="Line" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="&amp;Back">
+          <Publish Event="NewDialog" Value="FoldersDlg" />
+        </Control>
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="&amp;Next">
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" Condition="NOT WEBPORT OR (WEBPORT &gt;= 1 AND WEBPORT &lt;= 65535)" />
+          <Publish Event="SpawnDialog" Value="BadPortDlg" Condition="NOT (NOT WEBPORT OR (WEBPORT &gt;= 1 AND WEBPORT &lt;= 65535))" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+
+      <!-- An empty first folder would be filled again when installing, with the old one. -->
+      <Dialog Id="NoFolderDlg" Width="260" Height="80" Title="[ProductName] Setup">
+        <Control Id="Text" Type="Text" X="15" Y="15" Width="230" Height="24" Text="The first folder must be filled in." />
+        <Control Id="OK" Type="PushButton" X="102" Y="52" Width="56" Height="17" Default="yes" Cancel="yes" Text="OK">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="BadPortDlg" Width="260" Height="80" Title="[ProductName] Setup">
+        <Control Id="Text" Type="Text" X="15" Y="15" Width="230" Height="24"
+                 Text="The port must be empty or a number from 1 to 65535." />
+        <Control Id="OK" Type="PushButton" X="102" Y="52" Width="56" Height="17" Default="yes" Cancel="yes" Text="OK">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+      </Dialog>
+
+      <!-- A folder picker of our own: the one of WixUI changes install directories only. NewDialog, not a dialog on
+           top, so that the page behind shows the new path. -->
+      <Dialog Id="PickFolderDlg" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="Title" Type="Text" X="15" Y="15" Width="340" Height="17" NoPrefix="yes"
+                 Text="{\WixUI_Font_Title}Choose a folder" />
+        <Control Id="Combo" Type="DirectoryCombo" X="20" Y="45" Width="290" Height="60" Property="PICKFOLDER"
+                 Fixed="yes" Remote="yes">
+          <Subscribe Event="IgnoreChange" Attribute="IgnoreChange" />
+        </Control>
+        <Control Id="Up" Type="PushButton" X="318" Y="44" Width="32" Height="18" Text="Up">
+          <Publish Event="DirectoryListUp" Value="0" />
+        </Control>
+        <Control Id="List" Type="DirectoryList" X="20" Y="68" Width="330" Height="125" Property="PICKFOLDER"
+                 Sunken="yes" />
+        <Control Id="Path" Type="PathEdit" X="20" Y="200" Width="330" Height="18" Property="PICKFOLDER" />
+        <Control Id="Line" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="OK" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="OK">
+          <Publish Event="SetTargetPath" Value="PICKFOLDER" Order="1" />
+          <Publish Property="MEDIAFOLDER" Value="[PICKFOLDER]" Order="2" Condition="PICKTARGET = &quot;1&quot;" />
+          <Publish Property="MEDIAFOLDER2" Value="[PICKFOLDER]" Order="2" Condition="PICKTARGET = &quot;2&quot;" />
+          <Publish Property="MEDIAFOLDER3" Value="[PICKFOLDER]" Order="2" Condition="PICKTARGET = &quot;3&quot;" />
+          <Publish Property="MEDIAFOLDER4" Value="[PICKFOLDER]" Order="2" Condition="PICKTARGET = &quot;4&quot;" />
+          <Publish Property="MEDIAFOLDER5" Value="[PICKFOLDER]" Order="2" Condition="PICKTARGET = &quot;5&quot;" />
+          <Publish Property="MEDIAFOLDER6" Value="[PICKFOLDER]" Order="2" Condition="PICKTARGET = &quot;6&quot;" />
+          <Publish Property="MEDIAFOLDER7" Value="[PICKFOLDER]" Order="2" Condition="PICKTARGET = &quot;7&quot;" />
+          <Publish Property="MEDIAFOLDER8" Value="[PICKFOLDER]" Order="2" Condition="PICKTARGET = &quot;8&quot;" />
+          <Publish Property="FFMPEG" Value="[PICKFOLDER]ffmpeg.exe" Order="2" Condition="PICKTARGET = &quot;ffmpeg&quot;" />
+          <Publish Event="NewDialog" Value="FoldersDlg" Order="3" Condition="PICKBACK = &quot;FoldersDlg&quot;" />
+          <Publish Event="NewDialog" Value="ServerSettingsDlg" Order="4" Condition="PICKBACK = &quot;ServerSettingsDlg&quot;" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+          <Publish Event="NewDialog" Value="FoldersDlg" Order="1" Condition="PICKBACK = &quot;FoldersDlg&quot;" />
+          <Publish Event="NewDialog" Value="ServerSettingsDlg" Order="2" Condition="PICKBACK = &quot;ServerSettingsDlg&quot;" />
+        </Control>
+      </Dialog>
+
+      <Publish Dialog="CustomizeDlg" Control="Next" Event="NewDialog" Value="FoldersDlg" Order="5"
                Condition="&amp;Server=3 OR &amp;Service=3" />
-      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MediaFolderDlg" Order="5"
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="ServerSettingsDlg" Order="5"
                Condition="&amp;Server=3 OR &amp;Service=3" />
     </UI>
 

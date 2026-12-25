@@ -7,6 +7,7 @@ set -euo pipefail
 target=/opt/sharpupnp
 bin=/usr/local/bin
 desktop=/usr/share/applications/sharpupnp-player.desktop
+launcher_desktop=/usr/share/applications/sharpupnp-launcher.desktop
 here="$(cd "$(dirname "$0")" && pwd)"
 
 usage() {
@@ -32,7 +33,8 @@ service_exists() { [ -e /etc/systemd/system/upnp-mediaserver.service ]; }
 
 if [ -n "$uninstall" ]; then
   if service_exists && [ -x "$server" ]; then "$server" service uninstall; fi
-  rm -f "$bin/sharpupnp-server" "$bin/sharpupnp-controller" "$bin/sharpupnp-player" "$desktop"
+  rm -f "$bin/sharpupnp-server" "$bin/sharpupnp-launcher" "$bin/sharpupnp-controller" "$bin/sharpupnp-player" \
+    "$desktop" "$launcher_desktop"
   rm -rf /opt/sharpupnp
   echo "Removed."
   exit 0
@@ -69,6 +71,17 @@ chmod -R u=rwX,go=rX "$target"
 
 mkdir -p "$bin"
 ln -sfn "$server" "$bin/sharpupnp-server"
+if [ -x "$server.Launcher" ]; then
+  ln -sfn "$server.Launcher" "$bin/sharpupnp-launcher"
+  mkdir -p "$(dirname "$launcher_desktop")"
+  cat > "$launcher_desktop" <<ENTRY
+[Desktop Entry]
+Type=Application
+Name=SharpUPnP Media Server Launcher
+Exec=$server.Launcher
+Categories=AudioVideo;Settings;
+ENTRY
+fi
 ln -sfn "$target/controller/Upnp.App.Controller" "$bin/sharpupnp-controller"
 if [ -x "$target/media-player/Upnp.App.MediaPlayer" ]; then
   ln -sfn "$target/media-player/Upnp.App.MediaPlayer" "$bin/sharpupnp-player"
