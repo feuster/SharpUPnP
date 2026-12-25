@@ -295,6 +295,18 @@ function converted(media, item, about, box, fail) {
     ...about.tracks.map((language, i) => element('option', { value: i,
       textContent: 'Audio ' + (i + 1) + (language ? ' (' + language + ')' : '') }))) : null;
   if (tracks) controls.append(tracks);
+  // Only for a picture: the text of one subtitle track, fetched as a whole and moved to where the stream began.
+  let text = null, shifted = 0;
+  const align = () => {
+    const delta = from - shifted;
+    for (const cue of [...text?.track.cues ?? []]) { cue.startTime -= delta; cue.endTime -= delta; }
+    if (text?.track.cues?.length) shifted = from;
+  };
+  const subtitles = box && about.subtitles?.length ? element('select', { ariaLabel: 'Subtitles' },
+    element('option', { value: '', textContent: 'No subtitles' }),
+    ...about.subtitles.map((s, i) => element('option', { value: s.track,
+      textContent: 'Subtitles ' + (i + 1) + (s.language ? ' (' + s.language + ')' : '') }))) : null;
+  if (subtitles) controls.append(subtitles);
   // An iPhone can put no part of a page in full screen.
   if (box && document.fullscreenEnabled) {
     const full = element('button', { type: 'button', className: 'full', textContent: 'Full screen',
@@ -306,7 +318,9 @@ function converted(media, item, about, box, fail) {
   const tell = at => { time.textContent = duration(Math.floor(at)) + ' / ' + duration(Math.floor(seconds)); };
   const go = at => {
     from = Math.max(0, Math.min(at, seconds - 1));
-    media.src = 'api/stream?id=' + encodeURIComponent(item.id) + '&viewer=' + viewerId + '&audio=' + track + '&start=' + from.toFixed(1);
+    media.src = 'api/stream?id=' + encodeURIComponent(item.id) + '&viewer=' + viewerId + '&audio=' + track + '&start=' + from.toFixed(1)
+      + (text ? '&exact=1' : '');
+    align();
     media.play().catch(() => {});
     tell(from);
   };
@@ -316,6 +330,19 @@ function converted(media, item, about, box, fail) {
   bar.onchange = () => { dragging = false; go(Number(bar.value)); };
   volume.oninput = () => { media.volume = Number(volume.value); };
   if (tracks) tracks.onchange = () => { track = Number(tracks.value); go(position()); };
+  if (subtitles) subtitles.onchange = () => {
+    text?.remove();
+    text = null;
+    shifted = 0;
+    if (!subtitles.value) return;
+    text = element('track', { kind: 'subtitles', src: 'api/subtitles?id=' + encodeURIComponent(item.id)
+      + '&track=' + subtitles.value });
+    text.onload = align;
+    media.append(text);
+    text.track.mode = 'showing';
+    // Again from here, so that the picture and the text's times agree.
+    go(position());
+  };
   playing.onclick = () => media.paused ? media.play().catch(() => go(position())) : media.pause();
   media.onplay = () => { playing.textContent = 'Pause'; };
   media.onpause = () => { playing.textContent = 'Play'; };
@@ -344,6 +371,7 @@ function converted(media, item, about, box, fail) {
   };
   endings.set(media, () => {
     media.onplay = media.onpause = media.ontimeupdate = media.onended = media.onerror = null;
+    text?.remove();
     controls.remove();
   });
   go(0);

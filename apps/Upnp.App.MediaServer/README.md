@@ -140,6 +140,10 @@ allow other web pages to fetch it (CORS), which not every one does. A channel wi
 above the picture there, not in full screen; browsers with HLS of their own (Chrome, Edge, Safari) do not.
 Channel logos are not shown.
 
+A film the page converts offers the subtitle tracks of text inside it (SRT, ASS, MP4 text). With subtitles on, a jump
+always encodes the picture anew. Files the browser plays itself, subtitle files beside a film and picture subtitles
+(PGS, DVD) have none.
+
 Everyone in the network who reaches the server can use the page, as with UPnP itself.
 
 ## Conversion with ffmpeg
