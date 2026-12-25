@@ -57,6 +57,13 @@ public interface IContentLibrary
     event EventHandler? Changed;
 }
 
+/// <summary>The disk behind the objects of a library, for changes through the web interface.</summary>
+internal interface IFileLibrary
+{
+    string? FolderPath(string containerId);
+    string? FilePath(string objectId);
+}
+
 /// <summary>How far a library is with reading its content, for the web interface.</summary>
 internal interface IScanProgress
 {

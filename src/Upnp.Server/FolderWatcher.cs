@@ -205,5 +205,11 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
         }
     }
 
-    private void OnChange(object sender, FileSystemEventArgs e) => _changes.Writer.TryWrite(true);
+    private void OnChange(object sender, FileSystemEventArgs e)
+    {
+        // A running upload grows all the time and is not shown; its final name is a change of its own.
+        if (e.ChangeType != WatcherChangeTypes.Renamed
+            && e.FullPath.EndsWith(FileStore.UploadSuffix, StringComparison.Ordinal)) return;
+        _changes.Writer.TryWrite(true);
+    }
 }

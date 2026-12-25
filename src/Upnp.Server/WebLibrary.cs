@@ -11,12 +11,15 @@ namespace Upnp.Server;
 /// "api/search?q=&amp;start=" what has the text in its title; the pages that show them come from the
 /// application.</summary>
 internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pages,
-    FFmpegConverter? converter = null) : IWebContentProvider
+    FFmpegConverter? converter = null, WebFiles? files = null) : IWebContentProvider, IWebRequestHandler
 {
     private const int PageSize = 100;
     private const int MaxSearch = 200;
     // Parents are followed for the breadcrumbs; a library of others might go in circles.
     private const int MaxDepth = 64;
+
+    public ValueTask<WebReply?> HandleAsync(WebRequest request, CancellationToken ct) =>
+        files?.HandleAsync(request, ct) ?? ValueTask.FromResult<WebReply?>(null);
 
     public async ValueTask<WebContent?> GetAsync(string path, IReadOnlyDictionary<string, string> query,
         CancellationToken ct)
@@ -89,6 +92,8 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
                 json.WriteStartObject();
                 json.WriteString("id", trail[i].Id);
                 json.WriteString("title", trail[i].Title);
+                // Only folders of the disk take files.
+                if (trail[i].UpnpClass == "object.container.storageFolder") json.WriteBoolean("storage", true);
                 json.WriteEndObject();
             }
             json.WriteEndArray();
@@ -238,6 +243,7 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
         if (entry is DidlContainer folder)
         {
             json.WriteBoolean("folder", true);
+            if (folder.UpnpClass == "object.container.playlistContainer") json.WriteBoolean("playlist", true);
             if (folder.ChildCount is { } count) json.WriteNumber("count", count);
         }
         else if (entry is DidlItem { Resources: [var resource, ..] })

@@ -29,6 +29,9 @@ internal sealed class Snapshot
     /// <summary>The containers that are folders of the disk, and where.</summary>
     public Dictionary<string, string> Folders { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The containers that are playlists, and their files.</summary>
+    public Dictionary<string, string> Playlists { get; } = new(StringComparer.Ordinal);
+
     /// <summary>Differs when any file does.</summary>
     public string Fingerprint { get; set; } = "";
 }
@@ -80,7 +83,7 @@ internal sealed class FolderQueue<T>
 
 /// <summary>Reads the folders into a tree: Folders, Artists, Albums. First what is there, by name, then what the
 /// files say about themselves.</summary>
-internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger, MetadataCache? cache = null,
+internal sealed partial class FolderScanner(IReadOnlyList<string> roots, ILogger logger, MetadataCache? cache = null,
     TimeSpan cacheInterval = default, IMediaProbe? probe = null)
 {
     private const int MaxDepth = 32;
@@ -156,7 +159,7 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
         (entry.Attributes & FileAttributes.ReparsePoint) != 0 && entry.LinkTarget is not null;
 
     // Links could lead anywhere, so none is followed.
-    private static bool Skipped(FileSystemInfo entry) =>
+    internal static bool Skipped(FileSystemInfo entry) =>
         (entry.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0 || IsLink(entry);
 
     private static bool IsCover(string name) => name.ToLowerInvariant() is "cover.jpg" or "folder.jpg";
@@ -327,9 +330,11 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
         foreach (var list in _next.Children.Values)
             for (var i = 0; i < list.Count; i++) list[i] = _next.Objects[list[i].Id];
 
-        _next.Fingerprint = Hash(string.Join('\n', _next.Files
-            .Select(f => $"{f.Key}|{f.Value.Size}|{f.Value.Written.Ticks}|{f.Value.Metadata.Failed}").Order(StringComparer.Ordinal)));
+        _next.Fingerprint = Fingerprint(_next);
     }
+
+    private static string Fingerprint(Snapshot snapshot) => Hash(string.Join('\n', snapshot.Files
+        .Select(f => $"{f.Key}|{f.Value.Size}|{f.Value.Written.Ticks}|{f.Value.Metadata.Failed}").Order(StringComparer.Ordinal)));
 
     private DidlContainer Container(string id, string parent, string title, string upnpClass)
     {
@@ -376,6 +381,7 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
                     // A changed playlist is a change too.
                     _next.Files[list.FullName] = (list.Length, list.LastWriteTimeUtc, new());
                     Add(id, playlist);
+                    _next.Playlists[playlist.Id] = list.FullName;
                     _playlists.Add((playlist.Id, list));
                 }
                 else if (entry is DirectoryInfo child)

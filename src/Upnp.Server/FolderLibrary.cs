@@ -40,7 +40,7 @@ public sealed class FolderLibraryOptions
 
 /// <summary>Publishes folders of audio, video and images. The first scan shows the files by name once they are
 /// listed, and their tags as they are read.</summary>
-public sealed class FolderLibrary : IRefreshingLibrary, IScanProgress
+public sealed class FolderLibrary : IRefreshingLibrary, IScanProgress, IFileLibrary
 {
     private readonly ILogger _logger;
     private readonly FolderScanner _scanner;
@@ -49,6 +49,10 @@ public sealed class FolderLibrary : IRefreshingLibrary, IScanProgress
     private readonly SemaphoreSlim _scan = new(1, 1);
     private volatile Snapshot _current;
     private volatile bool _scanning;
+    // Guards what is published: scans and changes through the server both do.
+    private readonly Lock _publish = new();
+    // Folders changed through the server while a scan ran: its results may have listed them before.
+    private readonly HashSet<string> _touched = new(StringComparer.Ordinal);
     // The media files of the last scan that ran to its end; null before one has.
     private int? _completed;
     // What is shown is an interim: the next result replaces it, whatever it holds.
@@ -101,10 +105,15 @@ public sealed class FolderLibrary : IRefreshingLibrary, IScanProgress
         await _scan.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var previous = _current;
+            Snapshot previous;
+            lock (_publish)
+            {
+                previous = _current;
+                _touched.Clear();
+                _scanning = true;
+            }
             // While there is nothing to show, what has been read is better than nothing.
             var first = _completed is null or 0;
-            _scanning = true;
             var next = await Task.Run(() =>
             {
                 _cache?.Load();
@@ -121,14 +130,19 @@ public sealed class FolderLibrary : IRefreshingLibrary, IScanProgress
             }, ct).ConfigureAwait(false);
             _completed = next.Media.Count;
             Interlocked.Increment(ref _scans);
-            var changed = _partial || next.Fingerprint != previous.Fingerprint;
-            _partial = false;
+            bool changed;
             // Published first: writing the cache need not be waited for.
-            if (changed)
+            lock (_publish)
             {
-                _current = next;
-                Interlocked.Increment(ref _updateId);
-                _logger.LogInformation("{Count} media files", next.Files.Count);
+                next = Touched(next);
+                changed = _partial || next.Fingerprint != _current.Fingerprint;
+                _partial = false;
+                if (changed)
+                {
+                    _current = next;
+                    Interlocked.Increment(ref _updateId);
+                    _logger.LogInformation("{Count} media files", next.Files.Count);
+                }
             }
             // Not cancellable: what is published must be announced.
             if (_cache is not null)
@@ -158,11 +172,56 @@ public sealed class FolderLibrary : IRefreshingLibrary, IScanProgress
 
     private void Show(Snapshot partial)
     {
-        _current = partial;
-        _partial = true;
-        Interlocked.Increment(ref _updateId);
+        lock (_publish)
+        {
+            _current = Touched(partial);
+            _partial = true;
+            Interlocked.Increment(ref _updateId);
+        }
         _logger.LogInformation("{Count} media files listed, {Read} read", partial.Media.Count, _scanner.Read);
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // A folder was changed through the server.
+    internal void Refresh(string folder)
+    {
+        lock (_publish)
+        {
+            if (_scanning) _touched.Add(folder);
+            _current = Patch(_current, folder);
+            Interlocked.Increment(ref _updateId);
+        }
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private Snapshot Touched(Snapshot snapshot) => _touched.Aggregate(snapshot, Patch);
+
+    private Snapshot Patch(Snapshot snapshot, string folder)
+    {
+        try
+        {
+            return new FolderScanner([.. Options.Folders], _logger, probe: Options.Probe)
+                .Patch(snapshot, folder, CancellationToken.None);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(e, "Folder {Folder} cannot be read", folder);
+            return snapshot;
+        }
+    }
+
+    string? IFileLibrary.FolderPath(string containerId) => _current.Folders.GetValueOrDefault(containerId);
+
+    // Only what lies in a folder is a file to delete: not the entry of a playlist, an artist or an album.
+    string? IFileLibrary.FilePath(string objectId)
+    {
+        var snapshot = _current;
+        if (snapshot.Objects.GetValueOrDefault(objectId) is not { } found
+            || !snapshot.Folders.ContainsKey(found.ParentId)) return null;
+        if (snapshot.Playlists.TryGetValue(objectId, out var list)) return list;
+        return found is DidlItem { Resources: [var resource, ..] }
+            && resource.Uri.OriginalString is ['m', 'e', 'd', 'i', 'a', '/', .. var key]
+            ? snapshot.Media.GetValueOrDefault(key)?.Path : null;
     }
 
     /// <inheritdoc/>

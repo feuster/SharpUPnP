@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
@@ -311,8 +312,45 @@ public sealed class UpnpWebServer : IUpnpWebServer
         return Task.CompletedTask;
     }
 
+    // False when the call is for the pages.
+    private static async Task<bool> CallAsync(HttpContext context, IWebRequestHandler handler, string path)
+    {
+        var request = context.Request;
+        // A browser names the page a call comes from; one of another server is refused.
+        var origin = request.Headers.Origin.ToString();
+        if (origin.Length > 0 && !HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method)
+            && !origin.Equals($"{request.Scheme}://{request.Headers.Host}", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return true;
+        }
+        var token = request.Headers["X-Token"].ToString();
+        var call = new WebRequest(request.Method, path,
+            request.Query.ToDictionary(q => q.Key, q => q.Value.ToString(), StringComparer.Ordinal),
+            context.Connection.RemoteIpAddress ?? IPAddress.None, token.Length > 0 ? token : null,
+            request.ContentLength, max =>
+            {
+                context.Features.GetRequiredFeature<IHttpMaxRequestBodySizeFeature>().MaxRequestBodySize = max;
+                return request.Body;
+            });
+        if (await handler.HandleAsync(call, context.RequestAborted).ConfigureAwait(false) is not { } reply)
+            return false;
+        var response = context.Response;
+        response.StatusCode = reply.Status;
+        response.Headers.CacheControl = "no-store";
+        response.Headers.XContentTypeOptions = "nosniff";
+        if (reply.Body.Length == 0) return true;
+        response.ContentType = "application/json; charset=utf-8";
+        response.ContentLength = reply.Body.Length;
+        if (!HttpMethods.IsHead(request.Method))
+            await response.Body.WriteAsync(reply.Body, context.RequestAborted).ConfigureAwait(false);
+        return true;
+    }
+
     private static async Task PageAsync(HttpContext context, IWebContentProvider web, string path)
     {
+        if (web is IWebRequestHandler handler && path.StartsWith("api/", StringComparison.Ordinal)
+            && await CallAsync(context, handler, path).ConfigureAwait(false)) return;
         if (!RequestGuard.Allow(context, HttpMethods.Get, HttpMethods.Head)) return;
         var response = context.Response;
         var query = context.Request.Query.ToDictionary(q => q.Key, q => q.Value.ToString(), StringComparer.Ordinal);

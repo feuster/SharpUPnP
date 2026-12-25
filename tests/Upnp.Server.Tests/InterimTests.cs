@@ -139,6 +139,36 @@ public sealed class InterimTests : IDisposable
         Assert.NotEqual(order[0] == 10, order[1] == 10);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task What_is_changed_during_a_scan_stays_changed_when_it_ends(bool rescan)
+    {
+        if (rescan)
+        {
+            await _library.ScanAsync(Ct);
+            foreach (var name in new[] { "music/c.mkv", "music/d.mkv" })
+                _folder.File(name, [0x1A, 0x45, 0xDF, 0xA3, 0, 0, 0, 0, 0]);
+        }
+        var music = Path.Combine(_folder.Root, "music");
+        var calls = 0;
+        _probe.OnEach = _ =>
+        {
+            // The second file of this scan is being read: the list of files has been made.
+            if (++calls != (rescan ? 1 : 2)) return;
+            File.Delete(Path.Combine(music, "a.mkv"));
+            _folder.File("new/e.wav", MediaFolder.Wav());
+            _library.Refresh(music);
+            _library.Refresh(Path.Combine(_folder.Root, "new"));
+        };
+
+        await _library.ScanAsync(Ct);
+
+        var titles = (await Found("object.item")).Select(o => o.Title).ToList();
+        Assert.DoesNotContain("a", titles);
+        Assert.Contains("e", titles);
+    }
+
     private async Task CancelAtSecond()
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);

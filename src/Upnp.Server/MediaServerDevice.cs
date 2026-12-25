@@ -24,6 +24,13 @@ public sealed class MediaServerDevice : IUpnpMediaSource, IDisposable
     }
 
     internal MediaServerDevice(IContentLibrary library, UniqueDeviceName udn, string friendlyName,
+        IWebContentProvider? pages, FFmpegConverter? converter, WebFiles? files)
+        : this(library, udn, friendlyName)
+    {
+        if (pages is not null) Web = new WebLibrary(library, pages, converter, files);
+    }
+
+    internal MediaServerDevice(IContentLibrary library, UniqueDeviceName udn, string friendlyName,
         TimeSpan moderation)
     {
         Udn = udn;
