@@ -6,8 +6,14 @@ A UPnP media renderer with a window: controllers send it music, video and pictur
 dotnet run --project apps/Upnp.App.MediaPlayer
 ```
 
-The player has no arguments of its own. The .NET host settings work, for example
-`--Logging:LogLevel:Default=Debug` for more in the log.
+Files and folders given as arguments play at once, so "Open with" works:
+
+```
+Upnp.App.MediaPlayer "D:\Music\song.mp3"
+```
+
+The .NET host settings work too, for example `--Logging:LogLevel:Default=Debug` for more in the log (write them with
+`=`: an argument without a leading dash is taken as a file).
 
 On Linux, install VLC's libraries first (Ubuntu: `libvlc5`, `vlc-plugin-base`, `vlc-plugin-video-output`). The video
 needs X11 or XWayland. A desktop system has the other libraries the window needs; a minimal one may lack them
@@ -18,6 +24,8 @@ It looks like the media server's web page and follows the light or dark setting 
 
 **Files of this computer** play without a server: **Open files…** (Ctrl+O), **Open folder…** (with its subfolders), or
 drop files and folders on the window. They become the queue; pictures are left out where there is also music or video.
+
+**About** shows the version and the project page, <https://github.com/feuster/SharpUPnP>.
 
 **Full screen:** the button, F11 or a double click on the picture; the same or Esc leads back. A click or a key brings
 the controls up, and they go two seconds after the last action. The player leaves full screen when nothing plays.
@@ -41,4 +49,5 @@ Controllers can send http and https addresses only. Your own files are served to
 so no path of this computer reaches a controller; it learns the title. Another user of the same computer who reads
 that address from the player could fetch the files chosen in this session. Only the files and addresses themselves are played, not playlist files: the media server shows those as folders. HLS
 streams (TV channels) play through a relay inside the player, so that VLC itself opens no address the stream names.
-The device name is set under **Settings** and applies after a restart.
+The device name is set under **Settings** and applies after a restart. The theme (as the system, light or dark) is set
+there too and applies at once; the controller and the launcher use the same choice.

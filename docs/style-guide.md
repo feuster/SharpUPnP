@@ -1,16 +1,20 @@
 # Style guide
 
-The web page of the media server and the windows of the player and the controller look alike. The values live in two
-places; change both together:
+The web page of the media server and the windows of the player, the controller and the launcher look alike:
 
-- web page: `apps/Upnp.App.MediaServer/web/app.css`
-- windows: `apps/Shared/Theme.axaml`, included by the player and the controller
-
-The launcher is not styled this way yet.
+- colour themes: `apps/Shared/Themes.cs`, for the web page and the windows
+- shapes, web page: `apps/Upnp.App.MediaServer/web/app.css`
+- shapes, windows: `apps/Shared/Theme.axaml` and `ThemeWindows.cs`
 
 ## Colours
 
-Light and dark follow the system; there is no switch. Text colours reach at least 4.5:1 against ground and surface.
+A theme is one line in `Themes.All`: an id, a name, whether it builds on the dark or the light look, and eight colours.
+The settings of the windows and of the web page list what is there. A test holds text to at least 4.5:1 against
+ground, surface and accent. *As the system* (the default) switches between `light` and `dark`. The windows share one
+choice (`theme.txt` in the user's application data; open windows of other programs follow at their next start); the web
+page keeps its own per browser. The black video area, and what stands on it, stays dark in every theme.
+
+The two themes that are there:
 
 | Role | Light | Dark | CSS | XAML |
 |---|---|---|---|---|

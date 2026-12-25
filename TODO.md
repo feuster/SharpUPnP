@@ -288,6 +288,18 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] An entry without a title says so
 - [x] An error that several layers report is logged once
 
+## Themes
+
+- [x] Light and dark selectable in all windows and on the web page; a new theme is one line in `Themes.cs`
+- [ ] Untested: the theme settings in Firefox, the player's mini player and full-screen bar in a chosen theme, Linux
+
+## Single server, open from the command line, About
+
+- [x] Only one media server runs on a computer
+- [x] The player plays files and folders given as arguments
+- [x] About in the player; the project page in both About boxes
+- [ ] Untested: the single-instance check against the installed service and on Linux
+
 ## Untested
 
 Needs hardware or a system that was not available.

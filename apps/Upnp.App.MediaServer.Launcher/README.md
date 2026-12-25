@@ -18,6 +18,8 @@ server program on its command line; `appsettings.json` is not changed.
   Linux the launcher shows the `sudo` command to run in a terminal. To change an installed service, remove and install it.
   A service does not see mapped drives and must be able to read the folders.
 
+**Settings** chooses the theme of the windows; the player and the controller use the same choice.
+
 ## Tray icon
 
 `--tray` shows an icon beside the clock for the installed service, which cannot show one itself. Its menu opens the web

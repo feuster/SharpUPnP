@@ -69,7 +69,12 @@ On Windows the service is `SharpUPnPMediaServer` and runs as `NT AUTHORITY\Local
 On Linux the unit is `upnp-mediaserver`, run by a user that systemd makes up for it: the program and the media must be
 readable by everyone, and cannot lie in a home folder that others may not enter. Logs: `journalctl -u upnp-mediaserver`.
 
+Only one server runs on a computer: a second one, also beside the installed service, says so and ends.
+**About** on the web page shows the version and the project page.
+
 ## Settings
+
+**Settings** on the web page chooses the theme (as the system, light or dark); the browser remembers it.
 
 Settings (`appsettings.json`, section `MediaServer`, or the command line):
 
