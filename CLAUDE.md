@@ -104,7 +104,8 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   page, and Chrome plays HLS itself, so hls.js does not run there.
 - The look of the web page (`web/app.css`) and of the player and controller windows (`apps/Shared/Theme.axaml`) is one:
   change both together, and `docs/style-guide.md` with them.
-- The web page draws subtitles itself (`.caption`), and only the newest line; do not leave them to the browser.
+- The web page draws subtitles itself (`.caption`) from all lines of the track and its own clock, only the newest one.
+  Do not leave them to the browser, and do not rely on `activeCues` or `cuechange`: Firefox keeps old lines there.
 - A list in Avalonia that gets new entries writes a selection of its own back: tell it only of real changes.
 - The player never lets LibVLC open an address itself: files and radio go through `HttpInput`, HLS through
   `HlsRelay`. Keep it that way (ARCHITECTURE.md 6.2).

@@ -212,7 +212,10 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Controller window (`Upnp.App.Controller.Gui`), in the setup and the archives
 - [x] Web page: only the current subtitle line, track titles, the old place on the way back up
 - [x] Player: subtitles off until chosen, selectable
-- [ ] Untested: the reported stale subtitle in the user's browser (not reproduced in Chromium), Firefox
+- [x] Firefox: the old subtitle line stayed after a jump, and in full screen every line stayed
+- [x] Player: choice of the sound track
+- [ ] Untested: full screen of the web page with subtitles in Firefox (not reachable by automation)
+- [x] Titles of the sound tracks; version in the window titles
 - [ ] Untested: controller window with a third-party renderer, Linux, screen reader
 - [ ] Controller window: no next file by itself, no search
 - [ ] The launcher does not follow the style guide yet

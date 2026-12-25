@@ -495,8 +495,8 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
   would be made anew. Controls on the video are the content of `VideoView`, a window of its own: keys are handled
   there too, and a double click is read from `ClickCount`, since `DoubleTapped` comes twice there.
 - **Look:** that of the server's web page, in `apps/Shared/Theme.axaml` ([style guide](docs/style-guide.md)).
-- **Subtitles** are off until chosen (`ISubtitles` of the backend). This is a matter of the window: UPnP has no action
-  for it, so it does not go through `IMediaRendererControl`.
+- **Sound and subtitle tracks** are chosen through `ITracks` of the backend; subtitles are off until chosen. This is a
+  matter of the window: UPnP has no action for it, so it does not go through `IMediaRendererControl`.
 - Data flow: `UI command → IMediaRendererControl → backend → state change → { GENA LastChange, UI }`.
   ViewModels never call the backend directly, so local actions are always evented to controllers.
 - Events are marshalled with `Dispatcher.UIThread.Post`. The seek slider ignores updates while being dragged.

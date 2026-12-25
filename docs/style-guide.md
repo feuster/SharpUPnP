@@ -71,7 +71,8 @@ differ too, and the windows give the kind to screen readers.
 
 - The picture keeps the whole screen; controls lie over it at the bottom.
 - They come with a click or a key and go two seconds after the last action, not while a list of theirs is open.
-- Subtitles are off until chosen. The web page draws them white on 75 % black, above the controls.
+- Subtitles are off until chosen. The web page draws them white on 75 % black, above the controls; in full screen their
+  size is 5 % of the screen's height (at most 3.5 % of its width).
 
 ## Messages
 

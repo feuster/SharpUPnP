@@ -22,8 +22,9 @@ drop files and folders on the window. They become the queue; pictures are left o
 **Full screen:** the button, F11 or a double click on the picture; the same or Esc leads back. A click or a key brings
 the controls up, and they go two seconds after the last action. The player leaves full screen when nothing plays.
 
-**Subtitles:** a film with subtitle tracks gets a list beside the volume. They are off until chosen, also forced ones;
-a chosen track shows from its next line on. Controllers cannot choose them.
+**Sound and subtitles:** a film with several sound tracks or with subtitle tracks gets a list for each beside the
+volume. Subtitles are off until chosen, also forced ones; a chosen track shows from its next line on. Controllers cannot
+choose either.
 
 Keys: Space plays or pauses, Ctrl+M mutes, Ctrl+Up and Ctrl+Down change the volume, Ctrl+Left and Ctrl+Right (or
 the media keys) go to the previous and next track. A focused button or list keeps the

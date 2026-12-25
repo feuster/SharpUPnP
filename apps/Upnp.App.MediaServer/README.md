@@ -166,7 +166,7 @@ above the picture there, not in full screen; browsers with HLS of their own (Chr
 Channel logos are not shown.
 
 A film the page converts offers the subtitle tracks of text inside it (SRT, ASS, MP4 text), by the titles the file gives
-them. They are off until chosen; a line ends where the next begins. With subtitles on, a jump
+them, as the sound tracks are. They are off until chosen; a line ends where the next begins. With subtitles on, a jump
 always encodes the picture anew. Files the browser plays itself, subtitle files beside a film and picture subtitles
 (PGS, DVD) have none.
 
