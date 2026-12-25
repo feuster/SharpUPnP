@@ -1,0 +1,22 @@
+# SharpUPnP Media Server Launcher
+
+A window for every setting of the [media server](../Upnp.App.MediaServer/README.md#settings). It passes them to the
+server program on its command line; `appsettings.json` is not changed.
+
+- **Server program:** found by itself when it lies beside the launcher, as after the setup and in the release archives.
+- **Media folders:** one per line, as many as needed; *Add folder* picks them.
+- An empty field is not passed, so `appsettings.json` or the server's default applies. The folders and the ticked
+  network interfaces are complete lists: further entries of `appsettings.json` are switched off.
+- **Command line:** what the server is started with, to copy. It is written for cmd; in PowerShell put `&` before it.
+- **Start / Stop:** runs the server and shows its log. Closing the launcher stops it. On Windows the server is ended
+  without telling the network, so control points may list it for a while.
+- **Install / Start / Stop / Remove service:** the server's
+  [`service` command](../Upnp.App.MediaServer/README.md#run-as-a-service). Windows asks for administrator rights; on
+  Linux the launcher shows the `sudo` command to run in a terminal. To change an installed service, remove and install it.
+  A service does not see mapped drives and must be able to read the folders.
+
+The values are saved for the user, in `SharpUPnP/mediaserver-launcher.json` below the application data folder.
+
+```
+dotnet run --project apps/Upnp.App.MediaServer.Launcher
+```
