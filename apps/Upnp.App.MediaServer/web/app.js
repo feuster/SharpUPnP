@@ -173,6 +173,12 @@ function preview(item) {
   }
   const art = element('div', { className: 'art ' + kind }, image);
   if (kind === 'video' || kind === 'image') art.ondblclick = () => { enqueue(item); open(item); fullScreen(); };
+  // Music and radio play in the dock: twice on what is sounding there stops it, on another one changes to it.
+  if (kind === 'audio') art.ondblclick = () => {
+    if (sounding === item.id && !audio.paused && !audio.error) return $('dock-close').click();
+    enqueue(item);
+    open(item);
+  };
   return art;
 }
 
@@ -230,7 +236,8 @@ function fullScreen() {
 
 // Twice on the picture, there and back. Instead of what a video would do by itself, which leaves the controls behind.
 stage.addEventListener('dblclick', event => {
-  if (!event.target.matches('video, img')) return;
+  // A message in place of the picture has to lead back out of full screen too.
+  if (!event.target.matches('video, img') && !(document.fullscreenElement && stage.querySelector('.problem'))) return;
   event.preventDefault();
   fullScreen();
 });
@@ -433,10 +440,11 @@ async function watch(item) {
   video.src = link(item.url);
 }
 
-let listening = 0;
+let listening = 0, sounding = null;
 
 async function listen(item) {
   const request = ++listening;
+  sounding = item.id;
   stopConverted(audio);
   audio.pause();
   audio.controls = true;

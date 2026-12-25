@@ -109,6 +109,8 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Web page: play what browsers cannot with an installed ffmpeg, converted while playing, two at most
 - [x] Web page: previews from the server, full screen by double click, controls that hide, rotation with the phone
       (checked by the user on Android)
+- [x] Web page: double click on music or internet radio starts and stops it; on the message "cannot play TV streams"
+      it leaves full screen
 - [ ] Web page conversion: no subtitles
 - [x] Media server: AVI files of an hour or more showed too long a duration (MetadataExtractor counts full hours
       twice; corrected, and the tag cache is read again)

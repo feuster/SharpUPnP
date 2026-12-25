@@ -78,7 +78,7 @@ dialog::backdrop { background: rgb(0 0 0 / .75); }
 .time { font-variant-numeric: tabular-nums; font-size: .9rem; }
 #dock .controls { flex: 2 1 16rem; width: auto; padding: 0; }
 .full[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--ground); }
-.art.video, .art.image { touch-action: manipulation; }
+.art.video, .art.image, .art.audio { touch-action: manipulation; }
 #stage:fullscreen { grid-template: 100% / 100%; gap: 0; position: relative; }
 #stage:fullscreen:not(.awake) { cursor: none; }
 /* Over the picture, so that it keeps the whole screen. */

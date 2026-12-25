@@ -126,7 +126,8 @@ port, the server logs a warning and tries again every few seconds; it is not on 
 The page lists the folders, searches the titles, plays or shows what the browser can, and downloads every file.
 Previews can be switched off on the page. With ffmpeg (below) a picture's preview is a small copy; without it, it is the
 picture itself, so large photo folders load slowly. Video previews are taken by the browser, or by ffmpeg where it
-cannot read the file; without either, and for music without a cover, an icon for the type is shown. A double click on a preview opens the file in full screen, another one leaves it. There a click shows the controls of
+cannot read the file; without either, and for music without a cover, an icon for the type is shown. A double click on the preview of a video or picture opens it in full screen, another one leaves it; on music or
+internet radio it starts playing, and on what is already playing it stops. In full screen a click shows the controls of
 a converted video; they go two seconds after the last action. The page turns with the phone as long as the phone's
 rotation is on; in full screen Android may turn it even when rotation is locked, iPhone and iPad do not. Formats such
 as AVI, MPEG-2, HEVC or WMV cannot be played in most browsers, and AC3 or DTS sound stays silent: the server converts
