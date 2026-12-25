@@ -1,0 +1,99 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:Upnp.App.Controller.Gui"
+        xmlns:v="using:Upnp.App.MediaPlayer.Views"
+        x:Class="Upnp.App.Controller.Gui.MainWindow"
+        x:DataType="c:ControllerViewModel"
+        Title="SharpUPnP Controller" Width="900" Height="640" MinWidth="640" MinHeight="480"
+        Icon="avares://Upnp.App.Controller.Gui/Assets/icon.ico">
+  <Window.Styles>
+    <Style Selector="Path.tile">
+      <Setter Property="Stroke" Value="White" />
+      <Setter Property="StrokeThickness" Value="4" />
+      <Setter Property="StrokeJoin" Value="Round" />
+      <Setter Property="StrokeLineCap" Value="Round" />
+    </Style>
+  </Window.Styles>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="12">
+      <WrapPanel ItemSpacing="12" LineSpacing="12">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Name="ServerLabel" Text="Server" VerticalAlignment="Center" Classes="muted" />
+          <ComboBox ItemsSource="{Binding Servers}" SelectedItem="{Binding Server}" Width="260"
+                    AutomationProperties.LabeledBy="{Binding #ServerLabel}" PlaceholderText="No server" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Name="RendererLabel" Text="Renderer" VerticalAlignment="Center" Classes="muted" />
+          <ComboBox ItemsSource="{Binding Renderers}" SelectedItem="{Binding Renderer}" Width="260"
+                    AutomationProperties.LabeledBy="{Binding #RendererLabel}" PlaceholderText="No renderer" />
+        </StackPanel>
+        <Button Content="Search again" Command="{Binding RefreshCommand}" />
+      </WrapPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Classes="bar">
+      <StackPanel Spacing="8" Margin="12">
+        <TextBlock Text="{Binding Title}" Classes="title" TextTrimming="CharacterEllipsis"
+                   IsVisible="{Binding Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" Text="{Binding Time}" VerticalAlignment="Center" Margin="12,0,0,0"
+                     Classes="muted" />
+          <v:SeekSlider x:Name="Seek" Minimum="0" Maximum="{Binding SeekMaximum}" Value="{Binding Position}"
+                      IsEnabled="{Binding CanSeek}" AutomationProperties.Name="Position" />
+        </DockPanel>
+        <WrapPanel ItemSpacing="12" LineSpacing="12" IsEnabled="{Binding CanControl}">
+          <Button Classes="accent" Content="{Binding PlayLabel}" Command="{Binding PlayPauseCommand}" MinWidth="86"
+                  ToolTip.Tip="Space" />
+          <Button Content="Stop" Command="{Binding StopCommand}" />
+          <ToggleButton Content="Mute" ToolTip.Tip="Ctrl+M" IsChecked="{Binding IsMuted, Mode=OneWay}"
+                        Command="{Binding MuteCommand}" IsVisible="{Binding HasVolume}" />
+          <Slider Width="120" Margin="0,-6" Minimum="0" Maximum="100" Value="{Binding Volume}"
+                  IsVisible="{Binding HasVolume}" VerticalAlignment="Center" AutomationProperties.Name="Volume"
+                  ToolTip.Tip="Ctrl+Up / Ctrl+Down" />
+          <TextBlock Text="{Binding State}" VerticalAlignment="Center" Classes="muted" />
+        </WrapPanel>
+        <!-- Never hidden: a screen reader announces it. -->
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+                   Foreground="{DynamicResource ErrorBrush}" AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
+    </Border>
+    <StackPanel DockPanel.Dock="Top" Margin="12,12,12,8" Spacing="8">
+      <StackPanel Orientation="Horizontal" Spacing="12">
+        <Button Content="Back" Command="{Binding BackCommand}" IsEnabled="{Binding CanGoBack}" />
+        <TextBlock Text="{Binding Path}" VerticalAlignment="Center" Classes="muted" />
+      </StackPanel>
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" AutomationProperties.Name="Loading" />
+    </StackPanel>
+    <ListBox Name="Entries" Background="Transparent" Padding="6,0" ItemsSource="{Binding Entries}"
+             AutomationProperties.Name="Library">
+      <ListBox.Styles>
+        <Style Selector="ListBoxItem" x:DataType="c:Entry">
+          <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+          <Setter Property="AutomationProperties.HelpText" Value="{Binding Kind}" />
+        </Style>
+      </ListBox.Styles>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="c:Entry">
+          <DockPanel>
+            <Panel DockPanel.Dock="Left" Width="32" Height="32" Margin="0,0,10,0">
+              <Border CornerRadius="6" Background="{StaticResource FolderBrush}" />
+              <Border CornerRadius="6" Background="{StaticResource AudioBrush}" IsVisible="{Binding IsAudio}" />
+              <Border CornerRadius="6" Background="{StaticResource VideoBrush}" IsVisible="{Binding IsVideo}" />
+              <Border CornerRadius="6" Background="{StaticResource ImageBrush}" IsVisible="{Binding IsImage}" />
+              <Border CornerRadius="6" Background="{StaticResource FileBrush}" IsVisible="{Binding IsFile}" />
+              <Viewbox Margin="6">
+                <Canvas Width="64" Height="64">
+                  <Path Data="{StaticResource folderIcon}" IsVisible="{Binding IsFolder}" Classes="tile" />
+                  <Path Data="{StaticResource audioIcon}" IsVisible="{Binding IsAudio}" Classes="tile" />
+                  <Path Data="{StaticResource videoIcon}" IsVisible="{Binding IsVideo}" Classes="tile" />
+                  <Path Data="{StaticResource imageIcon}" IsVisible="{Binding IsImage}" Classes="tile" />
+                  <Path Data="{StaticResource fileIcon}" IsVisible="{Binding IsFile}" Classes="tile" />
+                </Canvas>
+              </Viewbox>
+            </Panel>
+            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          </DockPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</Window>

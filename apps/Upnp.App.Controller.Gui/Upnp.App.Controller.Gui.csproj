@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- App and window are built in code, never by the runtime XAML loader. -->
+    <NoWarn>$(NoWarn);AVLN3001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Upnp.App.Controller.Gui.Tests" />
+  </ItemGroup>
+
+  <!-- The look and two small pieces are the player's. -->
+  <ItemGroup>
+    <AvaloniaXaml Include="..\Shared\Theme.axaml" Link="Theme.axaml" />
+    <AvaloniaResource Include="..\..\assets\icons\Upnp.App.Controller.ico" Link="Assets\icon.ico" />
+    <Compile Include="..\Upnp.App.MediaPlayer\Views\SeekSlider.cs" Link="SeekSlider.cs" />
+    <Compile Include="..\Upnp.App.MediaPlayer\ViewModels\Text.cs" Link="Text.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Upnp.Controller" />
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+</Project>

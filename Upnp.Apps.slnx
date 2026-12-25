@@ -1,11 +1,13 @@
 <Solution>
   <Folder Name="/apps/">
     <Project Path="apps/Upnp.App.Controller/Upnp.App.Controller.csproj" />
+    <Project Path="apps/Upnp.App.Controller.Gui/Upnp.App.Controller.Gui.csproj" />
     <Project Path="apps/Upnp.App.MediaPlayer/Upnp.App.MediaPlayer.csproj" />
     <Project Path="apps/Upnp.App.MediaServer/Upnp.App.MediaServer.csproj" />
     <Project Path="apps/Upnp.App.MediaServer.Launcher/Upnp.App.MediaServer.Launcher.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Upnp.App.Controller.Gui.Tests/Upnp.App.Controller.Gui.Tests.csproj" />
     <Project Path="tests/Upnp.App.MediaPlayer.Tests/Upnp.App.MediaPlayer.Tests.csproj" />
     <Project Path="tests/Upnp.App.MediaServer.Tests/Upnp.App.MediaServer.Tests.csproj" />
     <Project Path="tests/Upnp.App.MediaServer.Launcher.Tests/Upnp.App.MediaServer.Launcher.Tests.csproj" />
