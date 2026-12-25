@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Text;
 using System.Text.Json;
 using Upnp.WebServer;
 
@@ -21,9 +22,29 @@ internal sealed class WebPages : IWebContentProvider
             json.WriteString("name", "SharpUPnP Media Server");
             json.WriteString("version", Banner.Version);
             json.WriteString("copyright", Banner.Copyright);
+            json.WriteStartArray("themes");
+            foreach (var theme in Themes.All)
+            {
+                json.WriteStartObject();
+                json.WriteString("id", theme.Id);
+                json.WriteString("name", theme.Name);
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
             json.WriteEndObject();
         }
         return new(buffer.WrittenMemory, "application/json; charset=utf-8");
+    }
+
+    // Without a chosen theme the page is light or dark as the system is.
+    private static string ThemeSheet()
+    {
+        static string Rule(string selector, Theme t) => $"{selector} {{ color-scheme: {(t.Dark ? "dark" : "light")}; "
+            + $"--ground: {t.Ground}; --surface: {t.Surface}; --ink: {t.Ink}; --muted: {t.Muted}; --line: {t.Line}; "
+            + $"--accent: {t.Accent}; }}\n";
+        return Rule(":root", Themes.Find("light")!)
+            + "@media (prefers-color-scheme: dark) {\n" + Rule(":root", Themes.Find("dark")!) + "}\n"
+            + string.Concat(Themes.All.Select(t => Rule($":root[data-theme=\"{t.Id}\"]", t)));
     }
 
     private static Dictionary<string, WebContent> Load()
@@ -46,6 +67,7 @@ internal sealed class WebPages : IWebContentProvider
             files[name["web/".Length..]] = new(bytes.ToArray(), type);
         }
         files["about.json"] = About();
+        files["themes.css"] = new(Encoding.UTF8.GetBytes(ThemeSheet()), "text/css; charset=utf-8");
         return files;
     }
 }

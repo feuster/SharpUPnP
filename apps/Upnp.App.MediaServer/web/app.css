@@ -1,10 +1,6 @@
 :root {
-  color-scheme: light dark;
-  --ground: #eef1f4; --surface: #fff; --ink: #14202b; --muted: #52616f; --line: #d5dce3; --accent: #1f5f99;
+  /* The colours of the themes are in themes.css, made from apps/Shared/Themes.cs. These are the kinds of content. */
   --audio: #5b3fa8; --video: #0d6470; --image: #9a4a14; --folder: #3d5a80; --file: #52616f;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --ground: #10161d; --surface: #1a232d; --ink: #e6edf3; --muted: #9fb0bf; --line: #2c3946; --accent: #7db8ee; }
 }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
@@ -27,7 +23,7 @@ h1, h2 { font-family: Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-
 h1 { font-size: 1.7rem; line-height: 1.2; }
 h2 { font-size: 1.15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: auto; }
 #search { font: inherit; flex: 0 1 18rem; min-width: 9rem; padding: .45rem .85rem; border-radius: 2rem; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
-.controls select { font: inherit; font-size: .9rem; padding: .35rem .5rem; border-radius: .5rem; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.controls select, #settings select { font: inherit; font-size: .9rem; padding: .35rem .5rem; border-radius: .5rem; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
 .switch { display: flex; gap: .4rem; align-items: center; cursor: pointer; }
 
 main { padding: 1.5rem clamp(1rem, 4vw, 2.5rem); }
@@ -72,7 +68,10 @@ dialog {
 }
 #about { text-align: center; padding: 1.5rem 2rem; max-width: min(90vw, 26rem); }
 #about p { color: var(--muted); }
+#menu { display: flex; gap: .75rem; }
 #about button { margin-top: 1rem; }
+#settings { padding: 1.5rem; width: min(22rem, 92vw); }
+#settings label { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin: 1rem 0; }
 #signin { padding: 1.5rem 2rem; width: min(90vw, 22rem); }
 #signin label { display: flex; flex-direction: column; gap: .6rem; margin-top: 1rem; }
 #signin input { font: inherit; padding: .4rem .6rem; border-radius: .5rem; border: 1px solid var(--line); background: var(--ground); color: var(--ink); }

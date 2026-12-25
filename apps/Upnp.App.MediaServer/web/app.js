@@ -873,6 +873,24 @@ $('about-open').onclick = async () => {
   $('about').showModal();
 };
 $('about-close').onclick = () => $('about').close();
+
+$('settings-open').onclick = async () => {
+  const select = $('theme');
+  if (!select.options.length) {
+    let themes = [];
+    try { themes = (await (await fetch('about.json')).json()).themes; } catch { /* the system's choice is left */ }
+    select.replaceChildren(element('option', { value: 'system', textContent: 'As the system' }),
+      ...themes.map(t => element('option', { value: t.id, textContent: t.name })));
+  }
+  select.value = savedTheme();
+  $('settings').showModal();
+};
+// At once: there is nothing to confirm.
+$('theme').onchange = () => {
+  showTheme($('theme').value);
+  try { localStorage.setItem('theme', $('theme').value); } catch { /* storage may be blocked */ }
+};
+$('settings-close').onclick = () => $('settings').close();
 addEventListener('hashchange', show);
 show();
 watchScan();

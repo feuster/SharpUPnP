@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Media library</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="themes.css">
   <link rel="stylesheet" href="app.css">
+  <script src="theme.js"></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -14,7 +16,10 @@
     <input type="search" id="search" placeholder="Search titles" aria-label="Search titles" maxlength="200">
     <label class="switch"><input type="checkbox" id="previews" checked> Previews</label>
     <button type="button" id="login" hidden>Log in</button>
-    <button type="button" id="about-open">About</button>
+    <div id="menu">
+      <button type="button" id="settings-open">Settings</button>
+      <button type="button" id="about-open">About</button>
+    </div>
   </header>
   <main>
     <p id="scan" hidden><progress id="scan-bar" aria-label="Reading the media folders"></progress>
@@ -37,7 +42,14 @@
     <h2 id="about-title">SharpUPnP Media Server</h2>
     <p id="about-version"></p>
     <p id="about-copyright"></p>
+    <p><a href="https://github.com/feuster/SharpUPnP" target="_blank" rel="noopener noreferrer">https://github.com/feuster/SharpUPnP</a></p>
     <button type="button" id="about-close">Close</button>
+  </dialog>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <h2 id="settings-title">Settings</h2>
+    <label>Theme <select id="theme"></select></label>
+    <button type="button" id="settings-close">Close</button>
   </dialog>
 
   <dialog id="signin" aria-labelledby="signin-title">
