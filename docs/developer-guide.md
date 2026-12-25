@@ -179,6 +179,10 @@ return 0;
 A web interface is optional: give the server your pages, and they are served below `web/` and on `localhost`. They get
 the library's content as JSON from `api/browse?id=&start=` and `api/search?q=&start=`. Everyone who reaches the server can use them.
 
+The pages are sent with a Content-Security-Policy: scripts and styles have to be files of your own (nothing inline, no
+CDN). Only media and `fetch` may also reach other `http` and `https` addresses, and media and workers may use `blob:`,
+for pages that play streams themselves.
+
 ```csharp
 builder.Services.AddUpnpMediaServer<FolderLibrary>(o => o.WebPages = new Pages());
 

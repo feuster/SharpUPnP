@@ -85,6 +85,12 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - A running app locks its `bin` folder; leave the user's processes alone and build elsewhere with `-o <folder>`.
 - The web page (`apps/Upnp.App.MediaServer/web`) is embedded in the program: rebuild and restart to see a change.
 - The web page is served below `<device>/web/`; `/` only redirects there, and `api/...` is below it too.
+- Its Content-Security-Policy (`UpnpWebServer.PageAsync`) allows no inline scripts or styles and no scripts from
+  elsewhere.
+- `web/hls.min.js` is hls.js, unmodified, the full build (the light one has no separate audio tracks). On an update
+  change the version in `THIRD-PARTY-NOTICES.md` and `licenses/components/hls.js.txt` too.
+- Try the page in Firefox as well as in a Chromium browser: Firefox does not pass clicks on a video's controls to the
+  page, and Chrome plays HLS itself, so hls.js does not run there.
 - The player never lets LibVLC open an address itself: files and radio go through `HttpInput`, HLS through
   `HlsRelay`. Keep it that way (ARCHITECTURE.md 6.2).
 - Commits are `type(scope): subject`, one per area.

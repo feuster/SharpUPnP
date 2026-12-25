@@ -199,6 +199,9 @@ in its title. With a `Converter` there are also `api/info` (length, whether to c
 body: not opened for HEAD, 503 when none is free. Seeking is a new stream; a viewer's new one replaces its old one.
 `MediaServerDevice.Dispose` ends what runs. Nothing converted is stored, thumbnails are kept in memory only.
 UPnP devices always get the file as it is.
+Radio and TV go from their stations straight to the browser. Where it cannot play HLS itself, the media server's page
+does so with hls.js, a file of the page loaded on first use; the station then has to allow that (CORS). The server
+relays nothing.
 
 ### 3.6 Upnp.Client (MediaRenderer)
 
