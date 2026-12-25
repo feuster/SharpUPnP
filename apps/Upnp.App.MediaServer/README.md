@@ -30,6 +30,8 @@ notarized, remove the quarantine mark after unpacking with `xattr -dr com.apple.
 
 ## Run as a service
 
+The [launcher](../Upnp.App.MediaServer.Launcher/README.md) does this from a window.
+
 The program installs itself as a Windows service or a systemd unit that starts with the system. Put it where it is to
 stay first: the service runs it from there.
 
@@ -73,7 +75,7 @@ Settings (`appsettings.json`, section `MediaServer`, or the command line):
 
 | Setting | Meaning |
 |---|---|
-| `Folders` | The media folders. Required. |
+| `Folders` | The media folders. Required. As many as needed, see [Number of media folders](#number-of-media-folders). |
 | `Interfaces` | Network adapters to serve on, e.g. `LAN 1 (00:11:22:33:44:55)`; empty for all. The MAC address selects the adapter. The server logs the names at start. |
 | `FriendlyName` | Name shown by control points. |
 | `Port` | HTTP port, default 8290; 0 picks a free one on every address, different at each start. |
@@ -115,6 +117,18 @@ Upnp.App.MediaServer "--MediaServer:Folders:0=<media-folder>" "--MediaServer:Fol
 (One line in the shell; it is wrapped here only.) `Folders` and `Interfaces` are lists: count up from 0. Environment
 variables work too, with `__` for `:`, for example `MediaServer__Port`; the command line wins over them. The only other
 argument is `service <install|start|stop|uninstall>`, as the first one.
+
+### Number of media folders
+
+The server sets no limit on the number of folders. The system does:
+
+- **Windows:** a command line holds 32767 characters, so a service takes only as many folders as fit;
+  `service install` refuses a longer one. Further folders can be listed in `appsettings.json`,
+  under indexes the command line does not use: of one index the command line wins.
+- **Linux:** watching takes two inotify instances per folder. With the usual `fs.inotify.max_user_instances=128`
+  about 60 folders are watched (measured: 121 instances with 100 folders); the server logs a warning for each of the
+  rest and rescans them every 5 minutes. Raise the setting to watch more.
+- **Windows setup:** it asks for up to 8 folders.
 
 ## Web page
 

@@ -85,11 +85,19 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Windows setup (MSI) with optional service and firewall rules; Linux `install.sh`, tried in Debian (WSL)
 - [x] Windows setup (x64, silent, Windows 11, 2026-12-25): install, add and remove the service, uninstall with the
       service running; no service, firewall rule, menu entry or registry key left, `appsettings.json` stays
-- [ ] Windows setup: dialogs not clicked through; firewall rules not tried from another device (test network was
+- [ ] Windows setup: licence to *Install* not run through by hand; firewall rules not tried from another device (test network was
       "Public", the rules are for private networks); browsing the media folder of the service not checked
 - [x] Icons and setup pictures ("Triad"): programs, player windows, web page and Windows setup
 - [x] UPnP device icons of server and player (`IUpnpDevice.Icons`)
 - [x] Linux AppImage of the player (`installer/build-appimage.ps1`; x86_64 starts in WSL)
+- [x] Windows setup: pages for up to 8 media folders (with folder picker), ffmpeg and the port of the web page;
+      dialogs, picker, empty first folder, wrong port and missing drive tried, nothing installed (2026-12-25)
+- [ ] Windows setup with the new settings: install, *Change*, upgrade, silent install and uninstall not run; the start
+      menu entry with several long folder paths not checked (it may be cut off)
+- [x] Media server launcher: a window for all settings and the service
+      ([plan](docs/superpowers/plans/2026-12-25-server-settings.md)); start and stop of the server tried on Windows 11
+- [ ] Launcher not tried: its service buttons (administrator prompt), file and folder pickers, Linux, macOS; on Windows
+      "Stop" ends the server without its goodbye on the network
 - [ ] Setups are not signed
 - [ ] The Windows setup runs the server program as SYSTEM to install the service: it unpacks its
   libraries with GetTempPath2. Observed on Windows 11: `C:\Windows\SystemTemp\.net`, writable by SYSTEM and

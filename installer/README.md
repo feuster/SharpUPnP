@@ -8,8 +8,25 @@ Windows setup and the AppImage out. Nothing is signed.
 Installs into `C:\Program Files\SharpUPnP`, one folder per program. Choose the programs, and under the media server:
 
 - **Windows service** (off unless chosen): installs and starts the service `SharpUPnPMediaServer` for the
-  media folder asked for, running as `LocalService`. It replaces a service of that name installed by hand.
+  media folders asked for, running as `LocalService`. It replaces a service of that name installed by hand.
 - **Windows Firewall rule**: private networks, local subnet.
+
+The media server brings its [launcher](../apps/Upnp.App.MediaServer.Launcher/README.md), with a start menu entry of its
+own. A service installed from the launcher while the *Windows service* feature is off is not known to the setup: remove it
+with the launcher before uninstalling.
+
+When the server or the service is being installed, two pages ask for its settings; the start menu entry and the
+service get the same:
+
+- up to 8 media folders, typed or chosen with *Browse*; more can be listed in `media-server\appsettings.json`, from
+  index 8 on, written as `"Folders": { "8": "E:\\Music" }` (a field filled in the setup replaces the file's entry of the
+  same index);
+- `ffmpeg.exe` (*Browse* picks its folder);
+- the port of the web page, 1 to 65535; empty shares port 8290 with the device. A silent setup takes `WEBPORT=`,
+  `MEDIAFOLDER=`, `MEDIAFOLDER2=` to `MEDIAFOLDER8=` and `FFMPEG=`.
+
+*Change* asks only when a feature is added: to change the settings of an installed service, remove the service and add
+it again.
 
 To add or remove the service later, run the setup again, or choose *Change* under *Installed apps*. Uninstalling removes
 the service. `media-server\appsettings.json` is kept, also after uninstalling.
@@ -25,8 +42,8 @@ sudo ./install.sh --service <media-folder> --ffmpeg <ffmpeg>
 sudo ./install.sh --uninstall
 ```
 
-It adds `sharpupnp-server`, `sharpupnp-controller` and `sharpupnp-player` to `/usr/local/bin` and a menu entry for the
-player. macOS has no setup.
+It adds `sharpupnp-server`, `sharpupnp-launcher`, `sharpupnp-controller` and `sharpupnp-player` to `/usr/local/bin` and menu entries for the
+player and the launcher. macOS has no setup.
 
 ## Linux player (`SharpUPnP-Player-<version>-<arch>.AppImage`)
 

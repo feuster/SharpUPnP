@@ -10,6 +10,7 @@ The project is before release 1.0: the libraries and apps work, hardening is sti
 | App | What it does |
 |---|---|
 | [Media server](apps/Upnp.App.MediaServer/README.md) | Publishes folders of audio, video and images with their playlists (music, internet radio, TV), also as a web page, which plays TV in Firefox too (with [hls.js](THIRD-PARTY-NOTICES.md)) and more files, with their subtitles, with an installed [ffmpeg](apps/Upnp.App.MediaServer/README.md#conversion-with-ffmpeg). Runs as a Windows service or systemd unit. |
+| [Media server launcher](apps/Upnp.App.MediaServer.Launcher/README.md) | A window for all settings of the media server; starts it or installs it as a service. |
 | [Media player](apps/Upnp.App.MediaPlayer/README.md) | A renderer with a window, which can also browse media servers by itself. |
 | [Controller](apps/Upnp.App.Controller/README.md) | Command line control point: find devices, browse, play. |
 
@@ -66,6 +67,7 @@ dotnet test --solution Upnp.Apps.slnx
 
 ```
 dotnet run --project apps/Upnp.App.MediaServer -- "--MediaServer:Folders:0=<media-folder>"
+dotnet run --project apps/Upnp.App.MediaServer.Launcher
 dotnet run --project apps/Upnp.App.MediaPlayer
 dotnet run --project apps/Upnp.App.Controller
 ```

@@ -31,8 +31,8 @@ SharpUPnP/
   Upnp.Apps.slnx               # apps/
   src/    Upnp.Core  Upnp.Ssdp  Upnp.WebServer  Upnp.Hosting  Upnp.Server  Upnp.Server.MediaInfo
           Upnp.Client  Upnp.Controller
-  apps/   Upnp.App.MediaServer  Upnp.App.MediaPlayer  Upnp.App.Controller
-  tests/  one test project per library, plus Upnp.App.MediaPlayer.Tests
+  apps/   Upnp.App.MediaServer  Upnp.App.MediaServer.Launcher  Upnp.App.MediaPlayer  Upnp.App.Controller
+  tests/  one test project per library, plus those of the server, its launcher and the player
   artifacts/packages/.gitkeep  # local feed
 ```
 
@@ -463,6 +463,9 @@ UDA section 4 is normative. Background: [draft-cohen-gena-client](https://datatr
 Generic Host with `Microsoft.Extensions.Hosting.WindowsServices` and `.Systemd` around `Upnp.Server`. It only reads
 configuration (media folders, friendly name, port, state directory). See its
 [README](apps/Upnp.App.MediaServer/README.md).
+
+The launcher (`Upnp.App.MediaServer.Launcher`, Avalonia) holds no server code: it builds the server program's command
+line, runs it, and calls its `service` command, elevated on Windows.
 
 ### 6.2 Upnp.App.MediaPlayer (Avalonia)
 
