@@ -589,7 +589,7 @@ Candidate versions as of 2026-12-23; pinned in phase 0.
 | Avalonia | 12.x | MIT | player |
 | LibVLCSharp, LibVLCSharp.Avalonia | 3.10.2 | LGPL-2.1-or-later | player |
 | VideoLAN.LibVLC.Windows | 3.0.24 | LGPL-2.1-or-later | player (Windows) |
-| CommunityToolkit.Mvvm | 8.4.2 | MIT | player |
+| CommunityToolkit.Mvvm | 8.4.2 | MIT | player, controller window |
 | Spectre.Console | 0.57.2 | MIT | controller |
 | z440.atl.core | 8.1.0 | MIT | media server |
 | MetadataExtractor | 2.10.0 | Apache-2.0 | media server |

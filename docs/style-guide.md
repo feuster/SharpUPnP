@@ -47,8 +47,8 @@ differ too, and the windows give the kind to screen readers.
 
 ## Buttons and fields
 
-- Buttons, selections and the search field are pills with a 1 px border on the surface colour; in the windows they are
-  at least 36 px high.
+- Buttons, the search field and the selections of the windows are pills with a 1 px border on the surface colour; in
+  the windows they are at least 36 px high. Selections on the web page have 8 px corners.
 - One primary action per group (Play, View, Save) is filled with the accent.
 - Hover colours the border. A pressed or switched-on button is filled with the accent.
 - A disabled button is faded (40 to 45 %), not greyed.
