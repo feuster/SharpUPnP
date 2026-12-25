@@ -125,7 +125,10 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] Player: media formats without a known binary signature are refused
 - [x] Playlists (M3U, PLS) from the media folders, radio and TV, queue with repeat and next/previous in player,
       renderer and web page ([plan](docs/superpowers/plans/2026-12-25-playlists.md))
-- [ ] Web page: TV only in browsers that play HLS (tried in Chrome 159; not in Firefox, Safari or on a phone)
+- [x] Web page: TV with hls.js where the browser cannot play HLS itself
+- [x] Web page: in Firefox a double click on the video leaves full screen again (checked by the user, as is the sound
+      of TV there)
+- [ ] Web page: TV not tried in Edge, Safari or on a phone; choice of the audio track with hls.js not offered or tried
 - [ ] Playlists: sound of radio and TV not judged by a person; other UPnP devices not tried with them
 - [x] Player: the log shows SOAP actions and GENA traffic
 - [x] Player: accessibility tools can seek with the position slider

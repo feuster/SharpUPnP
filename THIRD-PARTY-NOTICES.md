@@ -8,6 +8,7 @@ below).
 |---|---|---|
 | [.NET and ASP.NET Core runtime](https://github.com/dotnet/dotnet) | MIT; in the Windows programs under the [.NET Library License](https://dotnet.microsoft.com/dotnet_library_license.htm) ([details](https://github.com/dotnet/core/blob/main/license-information-windows.md)) | all apps |
 | [MediaInfoLib](https://mediaarea.net/en/MediaInfo) 26.12, Copyright MediaArea.net SARL | BSD-2-Clause; the Linux build also holds curl, OpenSSL (Apache-2.0) and Brotli (MIT). Texts in `media-server/licenses/MediaInfo` | media server |
+| [hls.js](https://github.com/video-dev/hls.js) 1.7.5, Copyright Dailymotion | Apache-2.0 | media server (web page) |
 | [MetadataExtractor](https://github.com/drewnoakes/metadata-extractor-dotnet) | Apache-2.0 | media server |
 | [XmpCore](https://github.com/drewnoakes/xmp-core-dotnet) | BSD-3-Clause (Adobe XMP) | media server |
 | [ATL (z440.atl.core)](https://github.com/Zeugma440/atldotnet) | MIT | media server |

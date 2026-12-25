@@ -212,7 +212,7 @@ function failed(container, item, text) {
 
 // Tells the server which conversion is this page's own, so that seeking does not count twice.
 const viewerId = Math.random().toString(36).slice(2);
-// Stops the converted playback of the viewer and of the dock.
+// Ends what was set up for the viewer's video or the dock's sound: a conversion or hls.js.
 const endings = new Map();
 
 async function info(item) {
@@ -260,7 +260,16 @@ for (const action of ['pointermove', 'pointerup', 'input']) {
   stage.addEventListener(action, () => { if (stage.classList.contains('awake')) wake(); });
 }
 
+// Firefox keeps clicks on a video's controls to itself: on a double click there it puts the video in full screen on
+// top of the stage, and on the next one takes only that away. Meant is leaving, so both go.
+let filling = null, leaving = false;
+
 document.addEventListener('fullscreenchange', () => {
+  const now = document.fullscreenElement;
+  if (filling === stage && now?.tagName === 'VIDEO') leaving = true;
+  filling = now;
+  if (leaving && now) document.exitFullscreen();
+  else leaving = false;
   for (const button of document.querySelectorAll('.full')) button.ariaPressed = String(!!document.fullscreenElement);
   clearTimeout(idle);
   stage.classList.remove('awake');
@@ -417,13 +426,41 @@ function clearStage() {
   stage.replaceChildren();
 }
 
+// hls.js plays TV where the browser cannot by itself. Loaded on the first use only.
+let hlsScript;
+function loadHls() {
+  return hlsScript ??= new Promise((resolve, reject) => {
+    const script = element('script', { src: 'hls.min.js' });
+    script.onload = resolve;
+    script.onerror = () => { hlsScript = null; script.remove(); reject(); };
+    document.head.append(script);
+  });
+}
+
+async function playChannel(video, item) {
+  await loadHls().catch(() => {});
+  if (!viewer.open || video.parentElement !== stage) return;
+  if (!window.Hls?.isSupported()) {
+    return failed(stage, item, 'This browser cannot play TV streams. Open this page in one that can.');
+  }
+  const hls = new Hls();
+  let recovered = false;
+  hls.on(Hls.Events.ERROR, (_, data) => {
+    if (!data.fatal) return;
+    // A broken piece of the picture can be got over once; hls.js has retried the network by itself before.
+    if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !recovered) { recovered = true; return hls.recoverMediaError(); }
+    failed(stage, item, item.title + ' cannot be played.');
+  });
+  endings.set(video, () => hls.destroy());
+  hls.loadSource(link(item.url));
+  hls.attachMedia(video);
+}
+
 // Plays the file as it is, unless the browser cannot: then converted, if the server can.
 async function watch(item) {
   const video = element('video', { controls: true, autoplay: true, playsInline: true });
   stage.replaceChildren(video);
-  if (isHls(item) && !video.canPlayType('application/vnd.apple.mpegurl')) {
-    return failed(stage, item, 'This browser cannot play TV streams. Open this page in one that can.');
-  }
+  if (isHls(item) && !video.canPlayType('application/vnd.apple.mpegurl')) return playChannel(video, item);
   video.onended = () => ended(item);
   const about = await info(item);
   if (!viewer.open || video.parentElement !== stage) return;
