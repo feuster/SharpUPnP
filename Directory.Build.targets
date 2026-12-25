@@ -1,0 +1,15 @@
+<Project>
+  <!-- The commit goes into the version, marked "-dirty" when files were changed since. Without git or a repository
+       the build goes on with what the SDK found, if anything. -->
+  <Target Name="UpnpGitVersion" AfterTargets="InitializeSourceControlInformation"
+          BeforeTargets="AddSourceRevisionToInformationalVersion">
+    <Exec Command="git describe --always --dirty &quot;--exclude=*&quot;" WorkingDirectory="$(MSBuildThisFileDirectory)"
+          ConsoleToMSBuild="true" IgnoreExitCode="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="UpnpCommit" />
+      <Output TaskParameter="ExitCode" PropertyName="UpnpGitExitCode" />
+    </Exec>
+    <PropertyGroup Condition="'$(UpnpGitExitCode)' == '0'">
+      <SourceRevisionId>$(UpnpCommit)</SourceRevisionId>
+    </PropertyGroup>
+  </Target>
+</Project>
