@@ -13,12 +13,23 @@
     <nav aria-label="Folder"><ol id="path"></ol></nav>
     <input type="search" id="search" placeholder="Search titles" aria-label="Search titles" maxlength="200">
     <label class="switch"><input type="checkbox" id="previews" checked> Previews</label>
+    <button type="button" id="about-open">About</button>
   </header>
   <main>
+    <p id="scan" hidden><progress id="scan-bar" aria-label="Reading the media folders"></progress>
+      <span id="scan-text"></span></p>
     <p id="status" role="status"></p>
     <ul id="items"></ul>
     <button id="more" type="button" hidden>Show more</button>
   </main>
+
+  <dialog id="about" aria-labelledby="about-title">
+    <img src="favicon.svg" alt="" width="96" height="96">
+    <h2 id="about-title">SharpUPnP Media Server</h2>
+    <p id="about-version"></p>
+    <p id="about-copyright"></p>
+    <button type="button" id="about-close">Close</button>
+  </dialog>
 
   <dialog id="viewer" aria-labelledby="viewer-title">
     <div class="bar">

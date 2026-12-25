@@ -560,7 +560,12 @@ $('dock-close').onclick = () => {
 };
 
 // Which folder is shown; an answer for another one is dropped.
-let folder = '', shown = 0, wanted = 0;
+let folder = '', shown = 0, wanted = 0, listing = '';
+
+function address(start) {
+  return (folder.startsWith('search=') ? 'api/search?q=' + encodeURIComponent(folder.slice(7))
+    : 'api/browse?id=' + encodeURIComponent(folder)) + '&start=' + start;
+}
 
 async function load() {
   const request = ++wanted;
@@ -568,8 +573,7 @@ async function load() {
   status.textContent = 'Loading…';
   const searched = folder.startsWith('search=') ? folder.slice(7) : null;
   try {
-    const response = await fetch((searched === null ? 'api/browse?id=' + encodeURIComponent(folder)
-      : 'api/search?q=' + encodeURIComponent(searched)) + '&start=' + shown);
+    const response = await fetch(address(shown));
     if (request !== wanted) return;
     if (!response.ok) {
       status.textContent = response.status === 404
@@ -581,6 +585,7 @@ async function load() {
     const page = await response.json();
     if (request !== wanted) return;
     if (shown === 0) {
+      listing = JSON.stringify(page);
       const trail = searched === null ? page.path : [{ id: '0' }, { title: 'Search results' }];
       $('path').replaceChildren(...trail.map((part, i) => element('li', {}, i === trail.length - 1
         ? element('h1', { textContent: i === 0 ? 'Media library' : part.title })
@@ -628,11 +633,67 @@ function show() {
   load();
 }
 
+// How far the server is with reading its folders; what it has read by then is listed.
+let listedUpdate = null;
+
+function scanning(state) {
+  $('scan').hidden = !state.scanning;
+  if (!state.scanning) return;
+  const bar = $('scan-bar');
+  if (state.listing) {
+    bar.removeAttribute('value');
+    $('scan-text').textContent = 'Looking through the folders: ' + state.files.toLocaleString('en') + ' files found';
+    return;
+  }
+  const known = state.total > 0;
+  if (known) { bar.max = state.total; bar.value = state.files; } else bar.removeAttribute('value');
+  $('scan-text').textContent = 'Reading the files: ' + state.files.toLocaleString('en')
+    + (known ? ' of ' + state.total.toLocaleString('en') + ' files ('
+      + Math.floor(100 * state.files / state.total) + ' %)' : ' files');
+}
+
+async function watchScan() {
+  let soon = false;
+  try {
+    const response = document.hidden ? null : await fetch('api/status');
+    if (response?.ok) {
+      const state = await response.json();
+      scanning(state);
+      soon = state.scanning;
+      // Not while something is open or further pages are shown: neither must be lost.
+      if (listedUpdate === null) listedUpdate = state.update;
+      else if (listedUpdate !== state.update && !viewer.open && shown <= 100) {
+        listedUpdate = state.update;
+        // Rebuilding the same list would only make the previews start over.
+        const page = await (await fetch(address(0))).json();
+        if (JSON.stringify(page) !== listing) {
+          visible.disconnect();
+          frames = [];
+          shown = 0;
+          load();
+        }
+      }
+    }
+  } catch { /* load() says so when the server is gone */ }
+  setTimeout(watchScan, soon ? 3000 : 15000);
+}
+
 try { previews.checked = localStorage.getItem('previews') !== 'off'; } catch { /* storage may be blocked */ }
 previews.onchange = () => {
   try { localStorage.setItem('previews', previews.checked ? 'on' : 'off'); } catch { /* as above */ }
   show();
 };
 more.onclick = load;
+$('about-open').onclick = async () => {
+  try {
+    const about = await (await fetch('about.json')).json();
+    $('about-title').textContent = about.name;
+    $('about-version').textContent = 'Version ' + about.version;
+    $('about-copyright').textContent = about.copyright;
+  } catch { /* the name in the page stays */ }
+  $('about').showModal();
+};
+$('about-close').onclick = () => $('about').close();
 addEventListener('hashchange', show);
 show();
+watchScan();

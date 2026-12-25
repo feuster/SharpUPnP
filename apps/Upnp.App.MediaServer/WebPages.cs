@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Text.Json;
 using Upnp.WebServer;
 
 namespace Upnp.App.MediaServer;
@@ -9,6 +11,20 @@ internal sealed class WebPages : IWebContentProvider
 
     public ValueTask<WebContent?> GetAsync(string path, IReadOnlyDictionary<string, string> query,
         CancellationToken ct) => ValueTask.FromResult(Files.GetValueOrDefault(path.Length == 0 ? "index.html" : path));
+
+    private static WebContent About()
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartObject();
+            json.WriteString("name", "SharpUPnP Media Server");
+            json.WriteString("version", Banner.Version);
+            json.WriteString("copyright", Banner.Copyright);
+            json.WriteEndObject();
+        }
+        return new(buffer.WrittenMemory, "application/json; charset=utf-8");
+    }
 
     private static Dictionary<string, WebContent> Load()
     {
@@ -29,6 +45,7 @@ internal sealed class WebPages : IWebContentProvider
             };
             files[name["web/".Length..]] = new(bytes.ToArray(), type);
         }
+        files["about.json"] = About();
         return files;
     }
 }

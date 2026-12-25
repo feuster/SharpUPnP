@@ -8,6 +8,7 @@ internal static class ServiceCommand
 {
     private const string WindowsName = "SharpUPnPMediaServer";
     private const string DisplayName = "SharpUPnP Media Server";
+    private const string Description = "Shares the media folders with UPnP and DLNA devices and serves a web page.";
     private const string UnitName = "upnp-mediaserver";
     private const string UnitFile = "/etc/systemd/system/" + UnitName + ".service";
     private const string LocalService = "NT AUTHORITY\\LocalService";
@@ -141,6 +142,7 @@ internal static class ServiceCommand
                 var line = WindowsCommandLine(program, Absolute(settings));
                 Call(sc, "create", WindowsName, "binPath=", line, "start=", "auto", "obj=", LocalService,
                     "DisplayName=", DisplayName);
+                Call(sc, "description", WindowsName, Description);
                 // The libraries inside the program are unpacked where only administrators and the service may write:
                 // the shared temporary folder would let others slip in their own.
                 var unpack = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "extract")).FullName;
