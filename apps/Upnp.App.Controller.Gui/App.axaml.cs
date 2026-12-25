@@ -6,7 +6,11 @@ namespace Upnp.App.Controller.Gui;
 
 public sealed class App(Func<CancellationToken, Task<Devices>> find) : Application
 {
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        ThemeWindows.Register(this);
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {

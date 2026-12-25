@@ -41,7 +41,7 @@ public sealed partial class MainWindow : Window
     private Uri? _art;
     private bool _closing, _stopped;
 
-    public MainWindow(IMediaRendererControl control, VlcPlayer player, Func<Task> leave)
+    public MainWindow(IMediaRendererControl control, VlcPlayer player, Func<Task> leave, IReadOnlyList<string> open)
     {
         _control = control;
         _leave = leave;
@@ -96,6 +96,8 @@ public sealed partial class MainWindow : Window
         {
             video.MediaPlayer = player;
             if (Screen is not { } screen) return;
+            // Only now can a picture be shown.
+            if (open.Count > 0) _ = PlayPathsAsync(open);
             overlay.DataContext = screen;
             screen.NowPlaying.PropertyChanged += (_, e) =>
             {
@@ -225,7 +227,14 @@ public sealed partial class MainWindow : Window
     private async Task PlayLocalAsync(IReadOnlyList<IStorageItem> items)
     {
         var paths = items.Select(item => item.TryGetLocalPath()).OfType<string>().ToList();
-        if (paths.Count > 0 && Screen is { } screen) screen.Transport.Report(await _local.PlayAsync(paths, _control));
+        if (paths.Count > 0) await PlayPathsAsync(paths);
+    }
+
+    private async Task PlayPathsAsync(IReadOnlyList<string> paths)
+    {
+        if (Screen is not { } screen) return;
+        var there = paths.Where(path => File.Exists(path) || Directory.Exists(path)).ToList();
+        screen.Transport.Report(there.Count > 0 ? await _local.PlayAsync(there, _control) : "Not found: " + paths[0]);
     }
 
     private void MakeRoom(ToggleButton keep, ToggleButton other)
@@ -324,6 +333,8 @@ public sealed partial class MainWindow : Window
         }
         else _mini.Activate();
     }
+
+    private void OnAbout(object? sender, RoutedEventArgs e) => _ = new AboutWindow().ShowDialog(this);
 
     private void OnSettings(object? sender, RoutedEventArgs e) =>
         _ = new SettingsWindow(Screen?.Network.Name ?? "").ShowDialog(this);

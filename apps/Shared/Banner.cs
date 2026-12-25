@@ -18,5 +18,7 @@ internal static class Banner
     public static string Copyright =>
         typeof(Banner).Assembly.GetCustomAttribute<AssemblyCopyrightAttribute>()!.Copyright;
 
+    public const string Website = "https://github.com/feuster/SharpUPnP";
+
     public static string Line(string program) => $"SharpUPnP {program} {Version} - {Copyright}";
 }

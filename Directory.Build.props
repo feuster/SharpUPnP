@@ -24,6 +24,7 @@
   </PropertyGroup>
   <ItemGroup Condition="$(MSBuildProjectName.StartsWith('Upnp.App.')) and !$(MSBuildProjectName.EndsWith('.Tests'))">
     <Compile Include="$(MSBuildThisFileDirectory)apps/Shared/Banner.cs" Link="Banner.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)apps/Shared/Themes.cs" Link="Themes.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)apps/Shared/AppIcons.cs" Link="AppIcons.cs" />
   </ItemGroup>
 </Project>

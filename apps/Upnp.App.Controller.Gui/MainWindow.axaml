@@ -28,6 +28,7 @@
                     AutomationProperties.LabeledBy="{Binding #RendererLabel}" PlaceholderText="Choose a renderer" />
         </StackPanel>
         <Button Content="Search again" Command="{Binding RefreshCommand}" />
+        <Button Name="Settings" Content="Settings" />
       </WrapPanel>
     </Border>
     <Border DockPanel.Dock="Bottom" Classes="bar">

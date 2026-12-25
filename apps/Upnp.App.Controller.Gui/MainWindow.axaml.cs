@@ -28,6 +28,7 @@ public sealed partial class MainWindow : Window
             if (change.Property == ItemsControl.ItemsSourceProperty || change.Property == ItemsControl.ItemCountProperty)
                 Dispatcher.UIThread.Post(Refocus);
         };
+        this.FindControl<Button>("Settings")!.Click += async (_, _) => await ThemeWindows.ShowSettings(this);
         this.FindControl<Button>("Back")!.Click += (_, _) => _refocus = true;
         list.DoubleTapped += (_, e) => Open(list, e.Source);
         list.AddHandler(KeyDownEvent, (_, e) =>

@@ -29,16 +29,21 @@ public sealed class App : Application
     };
 
     public App(IMediaRendererControl control, IUpnpMediaRenderer renderer, LibVlcPlaybackBackend backend,
-        LogBuffer log, Func<CancellationToken, IAsyncEnumerable<LibraryServer>> servers, Func<Task> leave) =>
+        LogBuffer log, Func<CancellationToken, IAsyncEnumerable<LibraryServer>> servers, Func<Task> leave,
+        IReadOnlyList<string> open) =>
         _window = () =>
         {
             Action<Action> post = a => Dispatcher.UIThread.Post(a);
             var screen = new Screen(new(control, post), new(control, post, backend), new(renderer, post), new(log, post),
                 new(servers, control));
-            return new MainWindow(control, backend.Player, leave) { DataContext = screen };
+            return new MainWindow(control, backend.Player, leave, open) { DataContext = screen };
         };
 
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        ThemeWindows.Register(this);
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {

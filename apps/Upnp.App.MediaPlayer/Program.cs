@@ -29,6 +29,8 @@ internal static class Program
         Console.WriteLine(banner);
         // Let go again: Ctrl+C typed at the prompt, or closing the terminal, must not end the player.
         if (OperatingSystem.IsWindows()) FreeConsole();
+        // What is not an option is a file or folder to play, as "Open with" passes it.
+        var open = args.Where(a => !a.StartsWith('-')).ToList();
         var log = new LogBuffer();
         log.Add("Player", banner);
         var builder = Host.CreateApplicationBuilder(args);
@@ -61,7 +63,7 @@ internal static class Program
                 var renderer = host.Services.GetRequiredService<IUpnpMediaRenderer>();
                 var servers = Servers.Finder(host.Services.GetRequiredService<ControlPoint>(),
                     host.Services.GetRequiredService<ISsdpDiscovery>());
-                app = () => new App(control, renderer, backend, log, servers, () => host.StopAsync());
+                app = () => new App(control, renderer, backend, log, servers, () => host.StopAsync(), open);
                 // Ctrl+C and SIGTERM reach the host only: the window has to be told.
                 host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.Register(() =>
                     Dispatcher.UIThread.Post(() => (Application.Current?.ApplicationLifetime

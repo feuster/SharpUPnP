@@ -1,96 +1,9 @@
-<!-- The look of the media server's web page (web/app.css), for the player and the controller: docs/style-guide.md. -->
+<!-- The look of the media server's web page (web/app.css), for the windows: docs/style-guide.md. The colours that
+     differ between themes are in Themes.cs. -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Styles.Resources>
     <ResourceDictionary>
-      <!-- Text colours are at least 4.5:1 against ground and surface of their theme. -->
-      <ResourceDictionary.ThemeDictionaries>
-        <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="GroundBrush" Color="#EEF1F4" />
-          <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="InkBrush" Color="#14202B" />
-          <SolidColorBrush x:Key="MutedBrush" Color="#52616F" />
-          <SolidColorBrush x:Key="LineBrush" Color="#D5DCE3" />
-          <SolidColorBrush x:Key="RingBrush" Color="#1F5F99" />
-          <SolidColorBrush x:Key="ErrorBrush" Color="#B3261E" />
-
-          <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#D5DCE3" />
-          <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#52616F" />
-          <SolidColorBrush x:Key="AccentButtonForeground" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="ButtonBackground" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#D5DCE3" />
-          <SolidColorBrush x:Key="ButtonBorderBrush" Color="#D5DCE3" />
-          <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#1F5F99" />
-          <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#1F5F99" />
-          <SolidColorBrush x:Key="ToggleButtonBackground" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#D5DCE3" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#D5DCE3" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="#1F5F99" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#1F5F99" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#1F5F99" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#184E7E" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#184E7E" />
-          <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFFFFF" />
-          <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#D5DCE3" />
-          <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#1F5F99" />
-          <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#1F5F99" />
-        </ResourceDictionary>
-        <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="GroundBrush" Color="#10161D" />
-          <SolidColorBrush x:Key="SurfaceBrush" Color="#1A232D" />
-          <SolidColorBrush x:Key="InkBrush" Color="#E6EDF3" />
-          <SolidColorBrush x:Key="MutedBrush" Color="#9FB0BF" />
-          <SolidColorBrush x:Key="LineBrush" Color="#2C3946" />
-          <SolidColorBrush x:Key="RingBrush" Color="#7DB8EE" />
-          <SolidColorBrush x:Key="ErrorBrush" Color="#FF8A65" />
-
-          <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#1A232D" />
-          <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#2C3946" />
-          <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#9FB0BF" />
-          <SolidColorBrush x:Key="AccentButtonForeground" Color="#10161D" />
-          <SolidColorBrush x:Key="AccentButtonForegroundPointerOver" Color="#10161D" />
-          <SolidColorBrush x:Key="AccentButtonForegroundPressed" Color="#10161D" />
-          <SolidColorBrush x:Key="ButtonBackground" Color="#1A232D" />
-          <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#1A232D" />
-          <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#2C3946" />
-          <SolidColorBrush x:Key="ButtonBorderBrush" Color="#2C3946" />
-          <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#7DB8EE" />
-          <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#7DB8EE" />
-          <SolidColorBrush x:Key="ToggleButtonBackground" Color="#1A232D" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#1A232D" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#2C3946" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#2C3946" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="#7DB8EE" />
-          <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#7DB8EE" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#7DB8EE" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#9CCAF2" />
-          <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#9CCAF2" />
-          <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#10161D" />
-          <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#10161D" />
-          <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#10161D" />
-          <SolidColorBrush x:Key="ComboBoxBackground" Color="#1A232D" />
-          <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#1A232D" />
-          <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#1A232D" />
-          <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#1A232D" />
-          <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#1A232D" />
-          <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#2C3946" />
-          <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#7DB8EE" />
-          <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#7DB8EE" />
-        </ResourceDictionary>
-      </ResourceDictionary.ThemeDictionaries>
-
       <!-- The tiles of the web page. -->
       <SolidColorBrush x:Key="AudioBrush" Color="#5B3FA8" />
       <SolidColorBrush x:Key="VideoBrush" Color="#0D6470" />
@@ -107,12 +20,7 @@
     </ResourceDictionary>
   </Styles.Resources>
 
-    <FluentTheme>
-      <FluentTheme.Palettes>
-        <ColorPaletteResources x:Key="Light" Accent="#1F5F99" RegionColor="#EEF1F4" />
-        <ColorPaletteResources x:Key="Dark" Accent="#7DB8EE" RegionColor="#10161D" />
-      </FluentTheme.Palettes>
-    </FluentTheme>
+    <FluentTheme />
 
     <Style Selector="Window">
       <Setter Property="Background" Value="{DynamicResource GroundBrush}" />
@@ -133,6 +41,14 @@
                   AdornerLayer.IsClipEnabled="False" />
         </FocusAdornerTemplate>
       </Setter>
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBox[AcceptsReturn=True]">
+      <Setter Property="VerticalContentAlignment" Value="Top" />
     </Style>
     <Style Selector="ComboBox">
       <Setter Property="CornerRadius" Value="18" />

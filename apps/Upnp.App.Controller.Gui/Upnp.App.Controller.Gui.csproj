@@ -14,6 +14,7 @@
   <!-- The look and two small pieces are the player's. -->
   <ItemGroup>
     <AvaloniaXaml Include="..\Shared\Theme.axaml" Link="Theme.axaml" />
+    <Compile Include="..\Shared\ThemeWindows.cs" Link="ThemeWindows.cs" />
     <AvaloniaResource Include="..\..\assets\icons\Upnp.App.Controller.ico" Link="Assets\icon.ico" />
     <Compile Include="..\Upnp.App.MediaPlayer\Views\SeekSlider.cs" Link="SeekSlider.cs" />
     <Compile Include="..\Upnp.App.MediaPlayer\ViewModels\Text.cs" Link="Text.cs" />

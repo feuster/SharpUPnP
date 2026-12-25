@@ -1,6 +1,6 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Themes.Fluent;
+using Avalonia.Markup.Xaml.Styling;
 
 namespace Upnp.App.MediaServer.Launcher;
 
@@ -25,7 +25,12 @@ internal static class Program
 
 internal sealed class App : Application
 {
-    public override void Initialize() => Styles.Add(new FluentTheme());
+    public override void Initialize()
+    {
+        var home = new Uri("avares://Upnp.App.MediaServer.Launcher/");
+        Styles.Add(new StyleInclude(home) { Source = new Uri(home, "Theme.axaml") });
+        ThemeWindows.Register(this);
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {

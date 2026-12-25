@@ -12,6 +12,8 @@
 
   <ItemGroup>
     <AvaloniaResource Include="..\..\assets\icons\Upnp.App.MediaServer.ico" Link="Assets\icon.ico" />
+    <AvaloniaXaml Include="..\Shared\Theme.axaml" Link="Theme.axaml" />
+    <Compile Include="..\Shared\ThemeWindows.cs" Link="ThemeWindows.cs" />
   </ItemGroup>
 
   <ItemGroup>

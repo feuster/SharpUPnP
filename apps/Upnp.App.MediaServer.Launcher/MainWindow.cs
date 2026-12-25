@@ -63,13 +63,16 @@ internal sealed class MainWindow : Window
         _stop = Button("Stop", Stop);
         _stop.IsEnabled = false;
 
-        var rows = new StackPanel { Margin = new Thickness(16), Spacing = 4 };
+        var rows = new StackPanel { Margin = new Thickness(16), Spacing = 10 };
+        var settings = Button("Settings", () => ThemeWindows.ShowSettings(this));
+        settings.HorizontalAlignment = HorizontalAlignment.Right;
+        rows.Children.Add(settings);
         void Row(string label, Control input, params Control[] beside)
         {
             var line = new DockPanel();
             foreach (var control in beside.Reverse())
             {
-                control.Margin = new Thickness(8, 0, 0, 0);
+                control.Margin = new Thickness(12, 0, 0, 0);
                 control.VerticalAlignment = VerticalAlignment.Top;
                 DockPanel.SetDock(control, Dock.Right);
                 line.Children.Add(control);
@@ -97,10 +100,10 @@ internal sealed class MainWindow : Window
         _password.PasswordChar = '•';
         Row("Password for upload and FTP", _password);
         Row("Command line (in PowerShell, put & before it)", _command, Button("Copy", Copy));
-        rows.Children.Add(new StackPanel
+        rows.Children.Add(new WrapPanel
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
+            ItemSpacing = 10,
+            LineSpacing = 10,
             Margin = new Thickness(0, 8, 0, 0),
             Children =
             {

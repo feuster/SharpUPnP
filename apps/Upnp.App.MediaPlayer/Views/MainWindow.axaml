@@ -19,6 +19,7 @@
                 ToolTip.Tip="F11 or double click on the picture" />
         <Button Content="Mini player" Click="OnMiniPlayer" />
         <Button Content="Settings" Click="OnSettings" />
+        <Button Content="About" Click="OnAbout" />
       </WrapPanel>
     </Border>
     <Border Name="Dock" DockPanel.Dock="Bottom" Classes="bar">

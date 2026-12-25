@@ -6,6 +6,8 @@
   <StackPanel Margin="24" Spacing="12">
     <TextBlock Text="Device name (applies after a restart; empty for the default)" TextWrapping="Wrap" />
     <TextBox Name="DeviceName" MaxLength="64" AutomationProperties.Name="Device name" />
+    <TextBlock Text="Theme" />
+    <Panel Name="ThemeChoice" />
     <TextBlock Name="Error" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                AutomationProperties.LiveSetting="Polite" />
     <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
