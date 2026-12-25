@@ -39,6 +39,7 @@ internal sealed class MainWindow : Window
     private Process? _server;
     // Ending the server on Windows gives a code that would otherwise look like a failure.
     private bool _stopping;
+    private bool _fromService;
 
     public MainWindow()
     {
@@ -103,6 +104,8 @@ internal sealed class MainWindow : Window
             box.TextChanged += (_, _) => Preview();
         _webPage.IsCheckedChanged += (_, _) => Preview();
         Preview();
+        if (_fromService && _status.Text is not { Length: > 0 })
+            _status.Text = "These are the values of the installed service.";
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
@@ -133,6 +136,12 @@ internal sealed class MainWindow : Window
 
     private ServerSettings LoadSettings()
     {
+        // An installed service is what runs: its values are shown, whatever was saved here before.
+        if (InstalledService.Find() is { } service)
+        {
+            _fromService = true;
+            return service.Window();
+        }
         var settings = new ServerSettings();
         try
         {
@@ -342,15 +351,12 @@ internal sealed class MainWindow : Window
             _status.Text = "Run the command line above in a terminal.";
             return;
         }
-        var start = new ProcessStartInfo(settings.Program) { UseShellExecute = true, Verb = "runas" };
-        foreach (var word in words) start.ArgumentList.Add(word);
         try
         {
-            using var process = Process.Start(start)!;
-            await process.WaitForExitAsync();
-            _status.Text = process.ExitCode == 0
+            var code = await InstalledService.RunElevatedAsync(settings.Program, words);
+            _status.Text = code == 0
                 ? $"service {verb}: done."
-                : $"service {verb} failed (code {process.ExitCode}). To see why, run in an administrator terminal: {line}";
+                : $"service {verb} failed (code {code}). To see why, run in an administrator terminal: {line}";
         }
         catch (Win32Exception e)
         {

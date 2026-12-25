@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <!-- The server's icon: the launcher has none of its own. -->
+    <ApplicationIcon>..\..\assets\icons\Upnp.App.MediaServer.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
