@@ -29,6 +29,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <AvaloniaXaml Include="..\Shared\Theme.axaml" Link="Theme.axaml" />
     <AvaloniaResource Include="..\..\assets\icons\Upnp.App.MediaPlayer.ico" Link="Assets\icon.ico" />
     <EmbeddedResource Include="..\..\assets\icons\Upnp.App.MediaPlayer-48.png" LogicalName="icon/48.png" />
     <EmbeddedResource Include="..\..\assets\icons\Upnp.App.MediaPlayer-120.png" LogicalName="icon/120.png" />

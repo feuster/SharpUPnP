@@ -10,6 +10,41 @@ public sealed class InteractionTests
 {
     // Also a radio stream, which plays on without a length, must not drive the knob to the far end.
     [Fact]
+    public async Task A_subtitle_stays_chosen_while_the_list_is_filled()
+    {
+        await using var control = new MediaRendererControl(new NullPlaybackBackend());
+        var subtitles = new FakeSubtitles();
+        using var transport = new TransportViewModel(control, a => a(), subtitles);
+        // What a list does with new entries: it picks the first one.
+        transport.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(transport.Subtitles)) transport.Subtitle = transport.Subtitles[0];
+        };
+        subtitles.Selected = 2;
+
+        subtitles.Fill(new(-1, "No subtitles"), new(2, "German"));
+
+        Assert.Equal(2, subtitles.Selected);
+        Assert.Equal("German", transport.Subtitle?.Name);
+        transport.Subtitle = transport.Subtitles[0];
+        Assert.Equal(-1, subtitles.Selected);
+    }
+
+    private sealed class FakeSubtitles : ISubtitles
+    {
+        public IReadOnlyList<SubtitleChoice> Choices { get; private set; } = [];
+        public int Selected { get; set; } = -1;
+        public event EventHandler? Changed;
+        public void Select(int id) => Selected = id;
+
+        public void Fill(params SubtitleChoice[] choices)
+        {
+            Choices = choices;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    [Fact]
     public async Task Without_a_length_the_seek_slider_still_has_a_range()
     {
         await using var control = new MediaRendererControl(new NullPlaybackBackend());

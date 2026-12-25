@@ -16,10 +16,23 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
     private int _volume;
     private string _message = "";
 
-    public TransportViewModel(IMediaRendererControl control, Action<Action> post)
+    private readonly ISubtitles? _subtitles;
+    private bool _filling;
+
+    public TransportViewModel(IMediaRendererControl control, Action<Action> post, ISubtitles? subtitles = null)
     {
         _control = control;
         _post = post;
+        _subtitles = subtitles;
+        if (subtitles is not null) subtitles.Changed += (_, _) => _post(() =>
+        {
+            // A list that gets new entries sets a choice of its own.
+            _filling = true;
+            OnPropertyChanged(nameof(Subtitles));
+            OnPropertyChanged(nameof(HasSubtitles));
+            _filling = false;
+            OnPropertyChanged(nameof(Subtitle));
+        });
         PlayPauseCommand = new AsyncRelayCommand(() =>
             RunAsync(IsPlaying ? _control.PauseAsync : _control.PlayAsync));
         StopCommand = new AsyncRelayCommand(() => RunAsync(_control.StopAsync));
@@ -33,6 +46,18 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
             _control.SetRepeatAsync((RepeatMode)(((int)_control.State.Repeat + 1) % 3), ct)));
         control.StateChanged += OnState;
         Apply();
+    }
+
+    public IReadOnlyList<SubtitleChoice> Subtitles => _subtitles?.Choices ?? [];
+    public bool HasSubtitles => Subtitles.Count > 0;
+
+    public SubtitleChoice? Subtitle
+    {
+        get => Subtitles.FirstOrDefault(c => c.Id == _subtitles!.Selected);
+        set
+        {
+            if (value is not null && !_filling) _subtitles?.Select(value.Id);
+        }
     }
 
     public IAsyncRelayCommand PlayPauseCommand { get; }

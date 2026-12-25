@@ -14,7 +14,7 @@ public sealed class LibVlcMissingException(Exception inner) : Exception(
         : "LibVLC is missing. Install libvlc5, vlc-plugin-base and vlc-plugin-video-output.", inner);
 
 /// <summary>Plays through LibVLC. <see cref="Player"/> is what a video view shows.</summary>
-public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend
+public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ISubtitles
 {
     private readonly LibVLC _vlc;
     private readonly Lock _lock = new();
@@ -29,6 +29,8 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend
     private volatile int _session;
     private bool _started;
     private bool _disposed;
+    // Off until chosen: LibVLC would show a default or forced track by itself.
+    private int _subtitle = -1;
 
     static LibVlcPlaybackBackend()
     {
@@ -59,6 +61,10 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend
         Player = new(_vlc) { EnableHardwareDecoding = true };
 
         // LibVLC raises these on its own threads, where calling back into it can deadlock.
+        // Tracks appear, and LibVLC selects one, also after playing has begun.
+        Player.ESAdded += (_, e) => { if (e.Type == TrackType.Text) Later(ReadSubtitles); };
+        Player.ESDeleted += (_, e) => { if (e.Type == TrackType.Text) Later(ReadSubtitles); };
+        Player.ESSelected += (_, e) => { if (e.Type == TrackType.Text) Later(ReadSubtitles); };
         Player.Playing += (_, _) =>
         {
             _starting?.TrySetResult();
@@ -115,6 +121,36 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend
     public event EventHandler<PositionChangedEventArgs>? PositionChanged;
     public event EventHandler<MetadataChangedEventArgs>? MetadataChanged { add { } remove { } }
     public event EventHandler<VolumeChangedEventArgs>? VolumeChanged;
+
+    public IReadOnlyList<SubtitleChoice> Choices { get; private set; } = [];
+    public int Selected => _subtitle;
+    public event EventHandler? Changed;
+
+    public void Select(int id)
+    {
+        lock (_lock)
+        {
+            if (_disposed) return;
+            _subtitle = id;
+            if (_started) Player.SetSpu(id);
+        }
+    }
+
+    private void ReadSubtitles()
+    {
+        lock (_lock)
+        {
+            if (_disposed || !_started) return;
+            if (Player.Spu != _subtitle) Player.SetSpu(_subtitle);
+            var tracks = Player.SpuDescription.Where(t => t.Id >= 0)
+                .Select(t => new SubtitleChoice(t.Id, t.Name)).ToList();
+            List<SubtitleChoice> choices = tracks.Count == 0 ? [] : [new(-1, "No subtitles"), .. tracks];
+            // Told only of a change: a list that is filled again loses what was chosen in it.
+            if (choices.SequenceEqual(Choices)) return;
+            Choices = choices;
+        }
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
 
     public async Task LoadAsync(Uri uri, DidlItem? metadata, CancellationToken ct)
     {
@@ -286,6 +322,13 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend
         _started = false;
         _media?.Dispose();
         _media = null;
+        _subtitle = -1;
+        if (Choices.Count > 0)
+        {
+            Choices = [];
+            // Not from under the lock.
+            ThreadPool.QueueUserWorkItem(_ => Changed?.Invoke(this, EventArgs.Empty));
+        }
         _input?.Dispose();
         _input = null;
         // Only after LibVLC has stopped asking it.

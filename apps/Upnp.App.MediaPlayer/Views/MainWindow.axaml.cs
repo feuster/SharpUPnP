@@ -7,6 +7,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using LibVLCSharp.Avalonia;
 using SkiaSharp;
 using Upnp.App.MediaPlayer.Services;
@@ -87,7 +88,7 @@ public sealed partial class MainWindow : Window
         _idle.Tick += (_, _) =>
         {
             // Not from under a finger that holds the bar still.
-            if (!_held) ShowControls(false);
+            if (!_held && !IsChoosing()) ShowControls(false);
         };
         // Only an open window has something to draw into.
         Opened += (_, _) =>
@@ -128,7 +129,7 @@ public sealed partial class MainWindow : Window
                 _ = OpenFilesAsync();
                 break;
             // The lists leave Space unmarked although it selects in them.
-            case (Key.Space, _) when e.Source is ListBox or ListBoxItem:
+            case (Key.Space, _) when e.Source is ListBox or ListBoxItem or ComboBox or ComboBoxItem:
                 return;
             default:
                 if (Screen is { } screen) e.Handled = Shortcuts.Handle(e.Key, e.KeyModifiers, screen.Transport);
@@ -161,6 +162,10 @@ public sealed partial class MainWindow : Window
         Part<Panel>(Screen?.NowPlaying.ShowsVideo == true ? "Overlay" : "Stage").Focus();
         Wake();
     }
+
+    // A list of the controls is open: they stay under it.
+    private bool IsChoosing() => new[] { "VideoControls", "CoverControls" }.Any(name =>
+        Part<Border>(name).GetVisualDescendants().OfType<ComboBox>().Any(list => list.IsDropDownOpen));
 
     private void Wake()
     {

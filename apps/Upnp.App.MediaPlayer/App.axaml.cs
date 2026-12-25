@@ -33,7 +33,7 @@ public sealed class App : Application
         _window = () =>
         {
             Action<Action> post = a => Dispatcher.UIThread.Post(a);
-            var screen = new Screen(new(control, post), new(control, post), new(renderer, post), new(log, post),
+            var screen = new Screen(new(control, post), new(control, post, backend), new(renderer, post), new(log, post),
                 new(servers, control));
             return new MainWindow(control, backend.Player, leave) { DataContext = screen };
         };
