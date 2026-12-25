@@ -283,6 +283,8 @@ document.addEventListener('fullscreenchange', () => {
   if (document.fullscreenElement) screen.orientation?.lock?.('any').catch(() => {});
 });
 
+const trackName = (track, fallback) => (track.title || fallback) + (track.language ? ' (' + track.language + ')' : '');
+
 // A converted stream has no length and cannot be sought in: the page keeps the time and asks for a new
 // stream from wherever the viewer wants to be. It returns the controls for that.
 function converted(media, item, about, box, fail) {
@@ -295,32 +297,33 @@ function converted(media, item, about, box, fail) {
     value: media.volume, ariaLabel: 'Volume' });
   const controls = element('div', { className: 'controls' }, playing, bar, time, volume);
   const tracks = about.tracks?.length > 1 ? element('select', { ariaLabel: 'Audio track' },
-    ...about.tracks.map((language, i) => element('option', { value: i,
-      textContent: 'Audio ' + (i + 1) + (language ? ' (' + language + ')' : '') }))) : null;
+    ...about.tracks.map((t, i) => element('option', { value: i, textContent: trackName(t, 'Audio ' + (i + 1)) }))) : null;
   if (tracks) controls.append(tracks);
-  // Only for a picture: the text of one subtitle track, fetched as a whole and moved to where the stream began.
-  let text = null, shifted = 0;
-  // The page draws the text itself: browsers can leave a longer line painted behind a shorter one.
+  // Only for a picture: the text of one subtitle track, fetched as a whole. Its times stay those of the film.
+  let text = null, lines = [], drawn = [], timer = 0;
+  // The page finds and draws the line itself: Firefox kept every line it had once shown, one below the other.
   const caption = element('div', { className: 'caption' });
-  const draw = () => caption.replaceChildren(...[...text?.track.activeCues ?? []]
-    .map(cue => element('div', {}, cue.getCueAsHTML())));
-  // Only the newest line counts: what began earlier ends where it begins.
-  const trim = () => {
-    let next = Infinity, later = Infinity;
-    for (const cue of [...text?.track.cues ?? []].sort((a, b) => b.startTime - a.startTime)) {
-      if (cue.startTime < later) { next = later; later = cue.startTime; }
-      if (cue.endTime > next) cue.endTime = next;
-    }
+  const draw = () => {
+    const at = from + media.currentTime;
+    // Only the newest line counts: what began earlier ends where it begins.
+    let newest;
+    for (const line of lines) { if (line.startTime > at) break; newest = line; }
+    const now = lines.filter(line => line.startTime === newest?.startTime && at < line.endTime);
+    if (now.length === drawn.length && now.every((line, i) => line === drawn[i])) return;
+    drawn = now;
+    caption.replaceChildren(...now.map(line => element('div', {}, line.getCueAsHTML())));
   };
-  const align = () => {
-    const delta = from - shifted;
-    for (const cue of [...text?.track.cues ?? []]) { cue.startTime -= delta; cue.endTime -= delta; }
-    if (text?.track.cues?.length) shifted = from;
+  const forget = () => {
+    clearInterval(timer);
+    text?.remove();
+    text = null;
+    lines = [];
+    draw();
   };
   const subtitles = box && about.subtitles?.length ? element('select', { ariaLabel: 'Subtitles' },
     element('option', { value: '', textContent: 'No subtitles' }),
     ...about.subtitles.map((s, i) => element('option', { value: s.track,
-      textContent: (s.title || 'Subtitles ' + (i + 1)) + (s.language ? ' (' + s.language + ')' : '') }))) : null;
+      textContent: trackName(s, 'Subtitles ' + (i + 1)) }))) : null;
   if (subtitles) {
     controls.append(subtitles);
     box.append(caption);
@@ -343,7 +346,7 @@ function converted(media, item, about, box, fail) {
     }
     media.src = 'api/stream?id=' + encodeURIComponent(item.id) + '&viewer=' + viewerId + '&audio=' + track + '&start=' + from.toFixed(1)
       + (text ? '&exact=1' : '');
-    align();
+    draw();
     media.play().catch(() => {});
     tell(from);
   };
@@ -354,19 +357,16 @@ function converted(media, item, about, box, fail) {
   volume.oninput = () => { media.volume = Number(volume.value); };
   if (tracks) tracks.onchange = () => { track = Number(tracks.value); go(position()); };
   if (subtitles) subtitles.onchange = () => {
-    if (text) text.track.mode = 'disabled';
-    text?.remove();
-    text = null;
-    shifted = 0;
-    draw();
+    forget();
     if (!subtitles.value) return;
     text = element('track', { kind: 'subtitles', src: 'api/subtitles?id=' + encodeURIComponent(item.id)
       + '&track=' + subtitles.value });
-    text.onload = () => { trim(); align(); draw(); };
+    text.onload = () => { lines = [...text.track.cues].sort((a, b) => a.startTime - b.startTime); draw(); };
     media.append(text);
-    // Hidden: the cues are timed, drawn by draw().
+    // Hidden: loaded, and not drawn by the browser.
     text.track.mode = 'hidden';
-    text.track.oncuechange = draw;
+    // Its own clock: the browser's events for lines cannot be relied on, and timeupdate is too coarse.
+    timer = setInterval(draw, 100);
     // Again from here, so that the picture and the text's times agree.
     go(position());
   };
@@ -400,7 +400,7 @@ function converted(media, item, about, box, fail) {
   };
   endings.set(media, () => {
     media.onplay = media.onpause = media.ontimeupdate = media.onloadedmetadata = media.onended = media.onerror = null;
-    text?.remove();
+    forget();
     caption.remove();
     controls.remove();
   });
@@ -860,6 +860,9 @@ previews.onchange = () => {
   show();
 };
 more.onclick = load;
+// The tab says which version it shows.
+fetch('about.json').then(response => response.json())
+  .then(about => { document.title += ' - ' + about.name + ' ' + about.version; }).catch(() => {});
 $('about-open').onclick = async () => {
   try {
     const about = await (await fetch('about.json')).json();

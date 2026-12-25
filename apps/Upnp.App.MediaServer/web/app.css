@@ -102,6 +102,8 @@ dialog::backdrop { background: rgb(0 0 0 / .75); }
 #stage:fullscreen .controls { position: absolute; inset: auto 0 0 0; visibility: hidden; }
 #stage:fullscreen.awake .controls { visibility: visible; }
 #stage:fullscreen.awake .caption { margin-bottom: 7rem; }
+/* In full screen the text grows with the screen, not only with its width up to a small size. */
+#stage:fullscreen .caption { font-size: max(1rem, min(5vh, 3.5vw)); }
 #stage:fullscreen video, #stage:fullscreen video:not([controls]), #stage:fullscreen img { width: 100% !important; height: 100% !important; min-height: 0; max-height: none; object-fit: contain; }
 #stage video:not([controls]) { max-height: calc(94vh - 8.5rem); }
 .problem { padding: 2rem 1rem 0; text-align: center; max-width: 32rem; }
