@@ -95,7 +95,7 @@
       <Component Directory="ServerDir">
         <RemoveFolder Id="RemoveMenuServer" Directory="MenuFolder" On="uninstall" />
         <File Id="ServerExe" Source="$(var.Staging)\media-server\Upnp.App.MediaServer.exe" KeyPath="yes">
-          <Shortcut Id="ServerShortcut" Name="SharpUPnP Media Server" Directory="MenuFolder" Advertise="yes"
+          <Shortcut Id="ServerShortcut" Icon="ServerIcon.exe" Name="SharpUPnP Media Server" Directory="MenuFolder" Advertise="yes"
                     WorkingDirectory="ServerDir" Arguments="[SERVERARGS]" />
         </File>
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="MediaFolder" Type="string" Value="[MEDIAFOLDER]" />
@@ -109,7 +109,7 @@
       </Component>
       <Component Directory="ServerDir">
         <File Id="LauncherExe" Source="$(var.Staging)\media-server\Upnp.App.MediaServer.Launcher.exe" KeyPath="yes">
-          <Shortcut Id="LauncherShortcut" Name="SharpUPnP Media Server Launcher" Directory="MenuFolder" Advertise="yes"
+          <Shortcut Id="LauncherShortcut" Icon="ServerIcon.exe" Name="SharpUPnP Media Server Launcher" Directory="MenuFolder" Advertise="yes"
                     WorkingDirectory="ServerDir" />
         </File>
       </Component>
@@ -131,6 +131,9 @@
     <ComponentGroup Id="Service">
       <Component Directory="ServerDir" Guid="47F84F31-0F1B-4575-B843-C14FD4631F24">
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="Service" Type="integer" Value="1" KeyPath="yes" />
+        <!-- The service cannot show an icon: the launcher does, from the next logon on. -->
+        <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="SharpUPnP Tray"
+                       Type="string" Value="&quot;[ServerDir]Upnp.App.MediaServer.Launcher.exe&quot; --tray" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceMediaFolder" Type="string" Value="[MEDIAFOLDER]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceFFmpegPath" Type="string" Value="[FFMPEG]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceWebPort" Type="string" Value="[WEBPORT]" />
@@ -146,7 +149,7 @@
       <Component Directory="PlayerDir">
         <RemoveFolder Id="RemoveMenuPlayer" Directory="MenuFolder" On="uninstall" />
         <File Id="PlayerExe" Source="$(var.Staging)\media-player\Upnp.App.MediaPlayer.exe" KeyPath="yes">
-          <Shortcut Id="PlayerShortcut" Name="SharpUPnP Media Player" Directory="MenuFolder" Advertise="yes"
+          <Shortcut Id="PlayerShortcut" Icon="PlayerIcon.exe" Name="SharpUPnP Media Player" Directory="MenuFolder" Advertise="yes"
                     WorkingDirectory="PlayerDir" />
         </File>
       </Component>
@@ -166,7 +169,7 @@
       <Component Directory="ControllerDir">
         <RemoveFolder Id="RemoveMenuController" Directory="MenuFolder" On="uninstall" />
         <File Id="ControllerExe" Source="$(var.Staging)\controller\Upnp.App.Controller.exe" KeyPath="yes">
-          <Shortcut Id="ControllerShortcut" Name="SharpUPnP Controller" Directory="MenuFolder" Advertise="yes"
+          <Shortcut Id="ControllerShortcut" Icon="ControllerIcon.exe" Name="SharpUPnP Controller" Directory="MenuFolder" Advertise="yes"
                     WorkingDirectory="ControllerDir" />
         </File>
       </Component>
@@ -208,6 +211,26 @@
       <ComponentGroupRef Id="Controller" />
       <ComponentGroupRef Id="Notices" />
     </Feature>
+
+    <!-- The tray runs all the time, holds the launcher's program file and has no window that could be asked to close.
+         Ended before InstallValidate, which would otherwise report the file as in use; Wix's CloseApplication comes
+         only after the old files are removed. -->
+    <SetProperty Id="WixQuietExecCmdLine" Value="&quot;[System64Folder]taskkill.exe&quot; /F /IM Upnp.App.MediaServer.Launcher.exe"
+                 Before="CloseTray" Sequence="execute" Condition="Installed OR WIX_UPGRADE_DETECTED" />
+    <CustomAction Id="CloseTray" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
+                  Execute="immediate" Return="ignore" />
+    <!-- The autostart entry acts at the next logon only, so the setup starts the tray once itself: as the user who
+         runs it, not as the installer, and without waiting for it. -->
+    <CustomAction Id="StartTray" Directory="ServerDir"
+                  ExeCommand="&quot;[ServerDir]Upnp.App.MediaServer.Launcher.exe&quot; --tray"
+                  Execute="immediate" Impersonate="yes" Return="asyncNoWait" />
+
+    <InstallExecuteSequence>
+      <!-- The service feature is installed now, or stays. -->
+      <Custom Action="StartTray" After="InstallFinalize"
+              Condition="&amp;Service=3 OR (!Service=3 AND &amp;Service&lt;&gt;2 AND NOT REMOVE=&quot;ALL&quot;)" />
+      <Custom Action="CloseTray" Before="InstallValidate" Condition="Installed OR WIX_UPGRADE_DETECTED" />
+    </InstallExecuteSequence>
 
     <!-- The service: the program's own "service" command, so both ways of installing do the same. -->
     <SetProperty Id="ServiceRemove" Value="&quot;[ServerDir]Upnp.App.MediaServer.exe&quot; service uninstall" Before="ServiceRemove"
@@ -431,6 +454,10 @@
     <?endif?>
     <?ifdef SetupIcon ?>
     <Icon Id="SetupIcon" SourceFile="$(var.SetupIcon)" />
+    <!-- Advertised shortcuts take their icon from the setup; the ID ends like the program, as Windows Installer asks. -->
+    <Icon Id="ServerIcon.exe" SourceFile="assets\icons\Upnp.App.MediaServer.ico" />
+    <Icon Id="PlayerIcon.exe" SourceFile="assets\icons\Upnp.App.MediaPlayer.ico" />
+    <Icon Id="ControllerIcon.exe" SourceFile="assets\icons\Upnp.App.Controller.ico" />
     <Property Id="ARPPRODUCTICON" Value="SetupIcon" />
     <?endif?>
   </Package>
