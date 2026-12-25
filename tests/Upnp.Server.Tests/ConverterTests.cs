@@ -228,6 +228,68 @@ public sealed class ConverterTests : IDisposable
     }
 
     [Fact]
+    public void Subtitles_of_text_are_listed_with_their_place_among_all_of_them()
+    {
+        var source = FFmpegConverter.Parse("""
+              Duration: 00:00:10.00, start: 0.000000
+              Stream #0:0: Video: h264, yuv420p, 640x480
+              Stream #0:1(ger): Audio: aac, 48000 Hz
+              Stream #0:2(ger): Subtitle: hdmv_pgs_subtitle
+              Stream #0:3(eng): Subtitle: subrip (default)
+              Stream #0:4[0x1200](und): Subtitle: mov_text (tx3g / 0x67337874)
+            """)!;
+
+        // Pictures of text cannot become text.
+        Assert.Equal([new(1, "eng"), new SubtitleTrack(2, "")], source.Subtitles);
+    }
+
+    [Fact]
+    public void A_seek_with_subtitles_is_encoded_so_that_their_times_fit()
+    {
+        var source = new ConversionSource(100, "h264", "yuv420p", "aac");
+
+        Assert.Contains("copy", FFmpegConverter.Arguments("f", source, 0, exact: true));
+        Assert.Contains("libx264", FFmpegConverter.Arguments("f", source, 30, exact: true));
+        Assert.DoesNotContain("-noaccurate_seek", FFmpegConverter.Arguments("f", source, 30, exact: true));
+    }
+
+    [Fact]
+    public async Task Subtitles_are_read_as_web_vtt_when_ffmpeg_is_installed()
+    {
+        var converter = FFmpegConverter.TryFind(null, out _);
+        Assert.SkipWhen(converter is null, "No ffmpeg with libx264.");
+        var text = Path.Combine(_folder.Outside, "text.srt");
+        await File.WriteAllTextAsync(text, "1\n00:00:01,000 --> 00:00:02,000\nHello there\n", Ct);
+        var start = new ProcessStartInfo(converter.Path);
+        foreach (var argument in new[] { "-v", "error", "-f", "lavfi", "-i", "color=d=3:s=64x64", "-i", text,
+            "-c:v", "libx264", "-c:s", "srt", "-metadata:s:s:0", "language=ger", Path.Combine(_folder.Root, "film.mkv") })
+            start.ArgumentList.Add(argument);
+        using (var make = Process.Start(start)!) await make.WaitForExitAsync(Ct);
+        var library = new FolderLibrary(new() { Folders = { _folder.Root } });
+        await library.ScanAsync(Ct);
+        var web = new WebLibrary(library, new NoPages(), converter);
+        var folder = "folders";
+        DidlObject entry;
+        do
+        {
+            entry = (await library.GetChildrenAsync(folder, 0, 10, [], Ct)).Objects[0];
+            folder = entry.Id;
+        } while (entry is DidlContainer);
+        var query = new Dictionary<string, string> { ["id"] = entry.Id, ["track"] = "0" };
+
+        var info = await web.GetAsync("api/info", query, Ct);
+        var listed = JsonDocument.Parse(info!.Body).RootElement.GetProperty("subtitles")[0];
+        Assert.Equal((0, "ger"), (listed.GetProperty("track").GetInt32(), listed.GetProperty("language").GetString()));
+        var content = await web.GetAsync("api/subtitles", query, Ct);
+        Assert.Equal("text/vtt; charset=utf-8", content!.ContentType);
+        var subtitles = System.Text.Encoding.UTF8.GetString(content.Body.Span);
+        Assert.StartsWith("WEBVTT", subtitles);
+        Assert.Contains("Hello there", subtitles);
+        query["track"] = "1";
+        Assert.Null(await web.GetAsync("api/subtitles", query, Ct));
+    }
+
+    [Fact]
     public async Task A_file_is_converted_when_ffmpeg_is_installed()
     {
         var converter = FFmpegConverter.TryFind(null, out _);

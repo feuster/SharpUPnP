@@ -193,7 +193,8 @@ too. `http`/`https` entries are published unfetched as `audioBroadcast` or, for 
 
 **Web interface.** With `WebPages` set, the server answers browsers below `web/` and on `localhost`. The library
 serves the data, the application the page: `api/browse` lists a folder as JSON and `api/search` what has the text
-in its title. With a `Converter` there are also `api/info` (length, whether to convert, sound tracks), `api/stream`
+in its title. With a `Converter` there are also `api/info` (length, whether to convert, sound and subtitle tracks),
+`api/subtitles` (one subtitle track of text as WebVTT), `api/stream`
 (MP4 in fragments from a start time and with a chosen sound track, 1080p at most, made while it is sent) and
 `api/thumb` (a small JPEG of a photo, or of a video the browser cannot read). Such a stream is a `WebContent` with `Open` instead of a
 body: not opened for HEAD, 503 when none is free. Seeking is a new stream; a viewer's new one replaces its old one.

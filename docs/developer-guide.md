@@ -198,7 +198,9 @@ internal sealed class Pages : IWebContentProvider
 With `o.Converter = FFmpegConverter.TryFind(null, out var problem);` the pages can also play what a browser cannot:
 `api/info?id=&viewer=` says whether a file needs it, `api/stream?id=&viewer=&start=` converts it with the installed
 ffmpeg. `viewer` is any random text of the page, so that seeking replaces its own stream; `api/thumb?id=` is a
-picture of a video. When you host `MediaServerDevice` yourself, pass the converter to its constructor and dispose the
+picture of a video. `api/info` also lists the subtitle tracks of text; `api/subtitles?id=&track=` returns one as WebVTT
+with the times of the whole file, so a page has to move them by the start it asked for, and to ask for the stream with
+`&exact=1` so that the picture begins exactly there. When you host `MediaServerDevice` yourself, pass the converter to its constructor and dispose the
 device to end what still runs. Your own pages can make content while it is sent: return a `WebContent` with `Open`.
 
 Implement `IContentLibrary` to publish something other than folders. Object `"0"` is the root and its parent is

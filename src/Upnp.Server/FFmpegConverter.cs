@@ -5,6 +5,11 @@ using Upnp.Core;
 
 namespace Upnp.Server;
 
+/// <summary>A subtitle track of text.</summary>
+/// <param name="Track">Its place among all subtitle tracks of the file, pictures included.</param>
+/// <param name="Language">For example "ger", empty when the file does not say.</param>
+internal sealed record SubtitleTrack(int Track, string Language);
+
 /// <summary>What ffmpeg says about a file.</summary>
 /// <param name="Seconds">Length, 0 when unknown.</param>
 /// <param name="VideoCodec">Null without a video; a cover picture does not count.</param>
@@ -14,6 +19,8 @@ internal sealed record ConversionSource(double Seconds, string? VideoCodec, stri
 {
     /// <summary>One entry for each sound track, empty when the file does not say.</summary>
     public IReadOnlyList<string> Languages { get; init; } = [];
+
+    public IReadOnlyList<SubtitleTrack> Subtitles { get; init; } = [];
 
     // Browsers play the picture and stay silent, without an error to react to.
     // With a picture, only sound known to work is left alone; sound on its own raises an error when it fails.
@@ -33,6 +40,7 @@ public sealed partial class FFmpegConverter
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
     private readonly SemaphoreSlim _probes = new(2);
     private readonly SemaphoreSlim _thumbnails = new(1);
+    private readonly SemaphoreSlim _subtitles = new(1);
 
     private FFmpegConverter(string path, string version) => (Path, Version) = (path, version);
 
@@ -112,14 +120,22 @@ public sealed partial class FFmpegConverter
     {
         string? video = null, pixels = null, audio = null;
         var languages = new List<string>();
+        var subtitles = new List<SubtitleTrack>();
+        var track = -1;
         foreach (Match stream in StreamLine().Matches(description))
         {
             if (stream.Value.Contains("(attached pic)", StringComparison.Ordinal)) continue;
+            var language = stream.Groups["language"].Value is var named && named != "und" ? named : "";
             if (stream.Groups["kind"].Value == "Audio")
             {
                 audio ??= stream.Groups["codec"].Value;
-                var language = stream.Groups["language"].Value;
-                languages.Add(language == "und" ? "" : language);
+                languages.Add(language);
+            }
+            else if (stream.Groups["kind"].Value == "Subtitle")
+            {
+                track++;
+                if (stream.Groups["codec"].Value is "subrip" or "srt" or "ass" or "ssa" or "mov_text" or "webvtt" or "text")
+                    subtitles.Add(new(track, language));
             }
             else if (video is null)
             {
@@ -131,7 +147,25 @@ public sealed partial class FFmpegConverter
         var seconds = DurationLine().Match(description) is { Success: true } d
             && TimeSpan.TryParse(d.Groups[1].Value, CultureInfo.InvariantCulture, out var length)
             ? length.TotalSeconds : 0;
-        return new(seconds, video, pixels, audio) { Languages = languages };
+        return new(seconds, video, pixels, audio) { Languages = languages, Subtitles = subtitles };
+    }
+
+    /// <summary>One subtitle track of a file as WebVTT; null when ffmpeg cannot read it.</summary>
+    internal async Task<byte[]?> SubtitlesAsync(string file, int track, CancellationToken ct)
+    {
+        await _subtitles.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            // The text lies all through the file, which is read to its end: a large one takes a while.
+            var (exit, text, _) = await Run(Path, ["-v", "error", "-nostdin", .. Input(file),
+                "-map", $"0:s:{track.ToString(CultureInfo.InvariantCulture)}", "-fs", "4M", "-f", "webvtt", "pipe:1"],
+                ct, TimeSpan.FromMinutes(5)).ConfigureAwait(false);
+            return exit == 0 && text.Length > 0 ? text : null;
+        }
+        finally
+        {
+            _subtitles.Release();
+        }
     }
 
     /// <summary>A small JPEG of a video, a tenth into it; null when ffmpeg finds no picture.</summary>
@@ -180,19 +214,21 @@ public sealed partial class FFmpegConverter
     }
 
     /// <summary>Starts a conversion from <paramref name="start"/> seconds on: MP4 in fragments on the output.</summary>
-    internal Process Convert(string file, ConversionSource source, double start, int track = 0)
+    internal Process Convert(string file, ConversionSource source, double start, int track = 0, bool exact = false)
     {
-        var process = Start(Path, Arguments(file, source, start, track));
+        var process = Start(Path, Arguments(file, source, start, track, exact));
         // Read away, or ffmpeg stops when the pipe is full.
         process.ErrorDataReceived += static (_, _) => { };
         process.BeginErrorReadLine();
         return process;
     }
 
-    internal static List<string> Arguments(string file, ConversionSource source, double start, int track = 0)
+    // Exact: the picture begins at the start itself, as subtitles need it.
+    internal static List<string> Arguments(string file, ConversionSource source, double start, int track = 0,
+        bool exact = false)
     {
         // Such a picture is taken as it is, which costs next to nothing.
-        var copy = source is { VideoCodec: "h264", PixelFormat: "yuv420p" };
+        var copy = source is { VideoCodec: "h264", PixelFormat: "yuv420p" } && !(exact && start > 0);
         List<string> arguments = ["-v", "error", "-nostdin"];
         if (start > 0)
         {
@@ -239,10 +275,10 @@ public sealed partial class FFmpegConverter
     }
 
     private static async Task<(int Exit, byte[] Output, string Error)> Run(string program,
-        IEnumerable<string> arguments, CancellationToken ct)
+        IEnumerable<string> arguments, CancellationToken ct, TimeSpan? patience = null)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(Patience);
+        limit.CancelAfter(patience ?? Patience);
         using var process = Start(program, arguments);
         try
         {
@@ -271,7 +307,7 @@ public sealed partial class FFmpegConverter
         }
     }
 
-    [GeneratedRegex(@"^\s*Stream #0:\d+(\[0x[0-9a-f]+\])?(\((?<language>[a-z]{2,3})\))?.*?: (?<kind>Video|Audio): (?<codec>[a-z0-9_]+).*$", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^\s*Stream #0:\d+(\[0x[0-9a-f]+\])?(\((?<language>[a-z]{2,3})\))?.*?: (?<kind>Video|Audio|Subtitle): (?<codec>[a-z0-9_]+).*$", RegexOptions.Multiline)]
     private static partial Regex StreamLine();
 
     [GeneratedRegex(@"\b(yuvj?4\d\dp(\d\d(le|be))?|nv12|p010le)\b")]

@@ -21,7 +21,7 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
     public async ValueTask<WebContent?> GetAsync(string path, IReadOnlyDictionary<string, string> query,
         CancellationToken ct)
     {
-        if (path is "api/info" or "api/stream" or "api/thumb")
+        if (path is "api/info" or "api/stream" or "api/thumb" or "api/subtitles")
             return await ConvertAsync(path, query, ct).ConfigureAwait(false);
         if (path == "api/search") return await SearchAsync(query, ct).ConfigureAwait(false);
         if (path != "api/browse") return await pages.GetAsync(path, query, ct).ConfigureAwait(false);
@@ -86,6 +86,7 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
 
     private readonly Conversions _conversions = new();
     private readonly ConcurrentDictionary<string, byte[]> _thumbnails = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, byte[]> _texts = new(StringComparer.Ordinal);
 
     /// <summary>Ends the conversions that run.</summary>
     public void Close() => _conversions.Close();
@@ -94,7 +95,8 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
     private readonly ConcurrentDictionary<string, ConversionSource> _sources = new(StringComparer.Ordinal);
 
     // "api/info?id=&viewer=" says how long a file is and whether it has to be converted;
-    // "api/stream?id=&viewer=&start=" converts it, "api/thumb?id=" is a picture of a video the browser cannot read.
+    // "api/stream?id=&viewer=&start=" converts it, "api/thumb?id=" is a picture of a video the browser cannot read,
+    // "api/subtitles?id=&track=" is a subtitle track of it as WebVTT, with the times of the whole file.
     // Without ffmpeg none of them is there.
     private async ValueTask<WebContent?> ConvertAsync(string path, IReadOnlyDictionary<string, string> query,
         CancellationToken ct)
@@ -149,6 +151,22 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
             return picture.Length == 0 ? null : new(picture, "image/jpeg");
         }
 
+        if (path == "api/subtitles")
+        {
+            if (!int.TryParse(query.GetValueOrDefault("track"), NumberStyles.None, CultureInfo.InvariantCulture,
+                    out var wanted) || !source!.Subtitles.Any(s => s.Track == wanted))
+                return null;
+            var which = $"{version}|{wanted}";
+            if (!_texts.TryGetValue(which, out var text))
+            {
+                text = await converter.SubtitlesAsync(file, wanted, until.Token).ConfigureAwait(false);
+                if (text is null) return null;
+                if (_texts.Count >= 20) _texts.Clear();
+                _texts[which] = text;
+            }
+            return new(text, "text/vtt; charset=utf-8");
+        }
+
         var viewer = query.GetValueOrDefault("viewer") ?? "";
         if (path == "api/info")
         {
@@ -162,6 +180,15 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
                 json.WriteStartArray("tracks");
                 foreach (var language in source!.Languages) json.WriteStringValue(language);
                 json.WriteEndArray();
+                json.WriteStartArray("subtitles");
+                foreach (var subtitle in source.Subtitles)
+                {
+                    json.WriteStartObject();
+                    json.WriteNumber("track", subtitle.Track);
+                    json.WriteString("language", subtitle.Language);
+                    json.WriteEndObject();
+                }
+                json.WriteEndArray();
                 json.WriteEndObject();
             }
             return new(buffer.WrittenMemory, "application/json; charset=utf-8");
@@ -173,9 +200,10 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
         _ = int.TryParse(query.GetValueOrDefault("audio"), NumberStyles.None, CultureInfo.InvariantCulture,
             out var track);
         track = Math.Clamp(track, 0, Math.Max(0, source!.Languages.Count - 1));
+        var exact = query.GetValueOrDefault("exact") == "1";
         return new(default, source.VideoCodec is null ? "audio/mp4" : "video/mp4")
         {
-            Open = _ => ValueTask.FromResult(_conversions.Start(viewer, () => converter.Convert(file, source, start, track))),
+            Open = _ => ValueTask.FromResult(_conversions.Start(viewer, () => converter.Convert(file, source, start, track, exact))),
         };
     }
 
