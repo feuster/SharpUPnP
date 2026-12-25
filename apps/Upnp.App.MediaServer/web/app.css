@@ -61,6 +61,7 @@ button, .action {
 }
 .action.primary { background: var(--accent); border-color: var(--accent); color: var(--ground); }
 button:hover, .action:hover { border-color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; }
 #more { display: block; margin: 2rem auto 0; }
 
 dialog {

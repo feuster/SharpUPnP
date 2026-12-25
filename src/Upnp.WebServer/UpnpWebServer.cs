@@ -323,7 +323,9 @@ public sealed class UpnpWebServer : IUpnpWebServer
         }
         // Titles and tags come from files: nothing may run that this server did not send as a script file.
         response.Headers.ContentSecurityPolicy =
-            "default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+            // Media also from elsewhere: the stations and channels of playlists.
+            "default-src 'self'; media-src 'self' http: https:; object-src 'none'; base-uri 'none'; "
+            + "form-action 'none'; frame-ancestors 'none'";
         response.Headers.XContentTypeOptions = "nosniff";
         response.Headers.CacheControl = "no-cache";
         response.ContentType = content.ContentType;

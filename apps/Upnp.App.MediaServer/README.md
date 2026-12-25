@@ -94,8 +94,12 @@ if a tag editor kept both the size and the time of a file, so that the old tags 
 The extension decides what is published; the type announced follows the file's first bytes where they are clear, so
 a FLAC file named `.mp3` is served as FLAC. Published: audio (MP3, FLAC, M4A, AAC, OGG, Opus, WAV, AIFF, WMA, APE, WavPack, DSD, AC3, DTS and more),
 video (MP4, MKV, WebM, AVI, DivX, MOV, MPEG, TS, M2TS, VOB, WMV, FLV, 3GP, OGV) and images (JPEG, PNG, GIF, BMP,
-WebP, TIFF, HEIC, AVIF). UPnP players get each file as it is and have to support the format themselves; only the web page can convert. Subtitle files,
-playlists and disc images are not published. Links and hidden or system files are not published.
+WebP, TIFF, HEIC, AVIF). UPnP players get each file as it is and have to support the format themselves; only the web page can convert. Subtitle files
+and disc images are not published. Links and hidden or system files are not published.
+
+Playlists (`.m3u`, `.m3u8`, `.pls`) appear as folders, in their own order. A file they name is listed only if it lies
+in a media folder; `http` and `https` addresses (internet radio, TV channels) are passed on as they are, and the server
+does not fetch them. An address ending in `.m3u8` counts as a TV stream, one without a known extension as MP3 radio.
 
 Every setting can be given on the command line as `--MediaServer:<name>=<value>`, which wins over `appsettings.json`.
 Quote an argument that holds spaces.
@@ -127,6 +131,10 @@ a converted video; they go two seconds after the last action. The page turns wit
 rotation is on; in full screen Android may turn it even when rotation is locked, iPhone and iPad do not. Formats such
 as AVI, MPEG-2, HEVC or WMV cannot be played in most browsers, and AC3 or DTS sound stays silent: the server converts
 these with ffmpeg (below), else download them.
+
+Music and videos of the listed folder or playlist play one after another, with previous, next and repeat (off, one,
+all). Radio and TV come straight from their stations to the browser. TV needs a browser that plays HLS itself (current
+Chrome, Edge and Safari); others say that they cannot. Channel logos are not shown.
 
 Everyone in the network who reaches the server can use the page, as with UPnP itself.
 

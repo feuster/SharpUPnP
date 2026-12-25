@@ -6,8 +6,11 @@ const items = $('items'), status = $('status'), more = $('more'), viewer = $('vi
 const dock = $('dock'), audio = $('audio'), previews = $('previews');
 
 // The page is at <device>/web/, the content at <device>/media/ and <device>/art/.
-const link = relative => new URL('../' + relative, location.href).href;
-const kindOf = item => item.folder ? 'folder' : item.mime.split('/')[0];
+// Stations and channels of a playlist have addresses of their own.
+const isStream = item => /^https?:/i.test(item.url || '');
+const link = relative => /^https?:/i.test(relative) ? relative : new URL('../' + relative, location.href).href;
+const isHls = item => /mpegurl$/i.test(item.mime || '');
+const kindOf = item => item.folder ? 'folder' : isHls(item) ? 'video' : item.mime.split('/')[0];
 const placeholder = kind => 'icon-' + (['folder', 'audio', 'video', 'image'].includes(kind) ? kind : 'file') + '.svg';
 
 function element(tag, properties, ...children) {
@@ -161,14 +164,15 @@ function preview(item) {
     };
     image.src = url;
   };
-  if (previews.checked && !item.folder) {
+  // A channel's picture would have to be taken from the running broadcast.
+  if (previews.checked && !item.folder && !isStream(item)) {
     if (item.art) show(link(item.art));
     // A small one from the server if it can make one, else the photo itself.
     else if (kind === 'image') show('api/thumb?id=' + encodeURIComponent(item.id), link(item.url));
     else if (kind === 'video') { Object.assign(image.dataset, { video: link(item.url), id: item.id }); visible.observe(image); }
   }
   const art = element('div', { className: 'art ' + kind }, image);
-  if (kind === 'video' || kind === 'image') art.ondblclick = () => { open(item); fullScreen(); };
+  if (kind === 'video' || kind === 'image') art.ondblclick = () => { enqueue(item); open(item); fullScreen(); };
   return art;
 }
 
@@ -183,7 +187,9 @@ function card(item) {
   const kind = kindOf(item);
   const play = element('button', { type: 'button', className: 'action primary',
     textContent: kind === 'image' ? 'View' : 'Play', ariaLabel: (kind === 'image' ? 'View ' : 'Play ') + item.title });
-  play.onclick = () => open(item);
+  play.onclick = () => { enqueue(item); open(item); };
+  // There is nothing to download of a broadcast.
+  if (isStream(item)) return element('li', {}, preview(item), title, info, element('div', { className: 'actions' }, play));
   const download = element('a', { className: 'action', textContent: 'Download', href: link(item.url),
     download: fileName(item), ariaLabel: 'Download ' + item.title });
   return element('li', {}, preview(item), title, info, element('div', { className: 'actions' }, play, download));
@@ -194,8 +200,8 @@ function failed(container, item, text) {
   if (video) { stopConverted(video); video.onerror = null; video.removeAttribute('src'); video.load(); }
   container.replaceChildren(element('p', { className: 'problem',
     textContent: text || 'This browser cannot show this file. Download it and open it with another program.' }),
-    element('a', { className: 'action primary', textContent: 'Download', href: link(item.url),
-      download: fileName(item) }));
+    ...(isStream(item) ? [] : [element('a', { className: 'action primary', textContent: 'Download', href: link(item.url),
+      download: fileName(item) })]));
 }
 
 // Tells the server which conversion is this page's own, so that seeking does not count twice.
@@ -309,7 +315,11 @@ function converted(media, item, about, box, fail) {
       ? 'The server is already converting for others. Try again later, or download the file.'
       : 'This file cannot be converted. Download it and open it with another program.');
   };
-  media.onended = () => { if (seconds - position() > 5) broken(); else playing.textContent = 'Play'; };
+  media.onended = () => {
+    if (seconds - position() > 5) return broken();
+    playing.textContent = 'Play';
+    ended(item);
+  };
   media.onerror = async () => {
     // Nothing shown yet: trying again would not help.
     if (media.currentTime === 0 && resumed < 0) resumed = Infinity;
@@ -323,14 +333,63 @@ function converted(media, item, about, box, fail) {
   return controls;
 }
 
+// What is listed of the same kind as the chosen one, to go on in and to skip through.
+let listed = [], queue = null;
+let repeat = 'off';
+try { repeat = localStorage.getItem('repeat') || 'off'; } catch { /* storage may be blocked */ }
+const repeats = { off: 'one', one: 'all', all: 'off' };
+
+function enqueue(item) {
+  const list = listed.filter(other => !other.folder && kindOf(other) === kindOf(item));
+  queue = { list, index: list.indexOf(item) };
+}
+
+// Where a step would lead; -1 past an end.
+function target(step) {
+  if (!queue || queue.list.length < 2) return -1;
+  const count = queue.list.length, index = queue.index + step;
+  if (repeat === 'all') return (index + count) % count;
+  return index >= 0 && index < count ? index : -1;
+}
+
+function skip(step) {
+  const index = target(step);
+  if (index < 0) return;
+  queue.index = index;
+  open(queue.list[index]);
+}
+
+// A broadcast that ends has broken off: it does not lead to the next one.
+function ended(item) {
+  if (isStream(item) || kindOf(item) === 'image') return;
+  if (repeat === 'one' || (repeat === 'all' && queue?.list.length === 1)) open(item);
+  else skip(1);
+}
+
+function showQueue() {
+  for (const button of document.querySelectorAll('[data-skip]')) button.disabled = target(Number(button.dataset.skip)) < 0;
+  for (const button of document.querySelectorAll('[data-repeat]')) button.textContent = 'Repeat: ' + repeat;
+}
+
+for (const button of document.querySelectorAll('[data-skip]')) button.onclick = () => skip(Number(button.dataset.skip));
+for (const button of document.querySelectorAll('[data-repeat]')) {
+  button.onclick = () => {
+    repeat = repeats[repeat] || 'off';
+    try { localStorage.setItem('repeat', repeat); } catch { /* as above */ }
+    showQueue();
+  };
+}
+
 function open(item) {
+  showQueue();
+  clearStage();
   const kind = kindOf(item);
   if (kind === 'audio') return listen(item);
   if (framing) framing();
   audio.pause();
   $('viewer-title').textContent = item.title;
-  Object.assign($('viewer-download'), { href: link(item.url), download: fileName(item) });
-  viewer.showModal();
+  Object.assign($('viewer-download'), { href: link(item.url), download: fileName(item), hidden: isStream(item) });
+  if (!viewer.open) viewer.showModal();
   if (kind === 'image') {
     const image = element('img', { alt: item.title });
     image.onerror = () => failed(stage, item);
@@ -339,10 +398,26 @@ function open(item) {
   } else watch(item);
 }
 
+// Lets go of what the viewer played before.
+function clearStage() {
+  const video = stage.querySelector('video');
+  if (video) {
+    stopConverted(video);
+    video.onerror = video.onloadedmetadata = video.onended = null;
+    video.removeAttribute('src');
+    video.load();
+  }
+  stage.replaceChildren();
+}
+
 // Plays the file as it is, unless the browser cannot: then converted, if the server can.
 async function watch(item) {
   const video = element('video', { controls: true, autoplay: true, playsInline: true });
   stage.replaceChildren(video);
+  if (isHls(item) && !video.canPlayType('application/vnd.apple.mpegurl')) {
+    return failed(stage, item, 'This browser cannot play TV streams. Open this page in one that can.');
+  }
+  video.onended = () => ended(item);
   const about = await info(item);
   if (!viewer.open || video.parentElement !== stage) return;
   const convert = () => {
@@ -379,7 +454,8 @@ async function listen(item) {
     $('dock-close').before(converted(audio, item, about, null, fail));
   };
   if (about?.convert) return convert();
-  audio.onerror = () => about ? convert() : fail();
+  audio.onerror = () => about ? convert() : fail(isStream(item) ? item.title + ' cannot be played.' : '');
+  audio.onended = () => ended(item);
   audio.src = link(item.url);
   audio.play().catch(() => {});
 }
@@ -387,15 +463,13 @@ async function listen(item) {
 $('viewer-close').onclick = () => viewer.close();
 viewer.onclose = () => {
   if (document.fullscreenElement) document.exitFullscreen();
-  const video = stage.querySelector('video');
-  if (video) { stopConverted(video); video.onerror = video.onloadedmetadata = null; video.removeAttribute('src'); video.load(); }
-  stage.replaceChildren();
+  clearStage();
   nextFrame();
 };
 $('dock-close').onclick = () => {
   listening++;
   stopConverted(audio);
-  audio.onerror = null;
+  audio.onerror = audio.onended = null;
   audio.removeAttribute('src');
   audio.load();
   dock.hidden = true;
@@ -428,7 +502,9 @@ async function load() {
         ? element('h1', { textContent: i === 0 ? 'Media library' : part.title })
         : element('a', { href: '#' + encodeURIComponent(part.id), textContent: i === 0 ? 'Media library' : part.title }))));
       items.replaceChildren();
+      listed = [];
     }
+    listed.push(...page.items);
     items.append(...page.items.map(card));
     shown += page.items.length;
     more.hidden = page.items.length === 0 || shown >= page.total;

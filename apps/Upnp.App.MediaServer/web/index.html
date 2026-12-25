@@ -23,6 +23,9 @@
   <dialog id="viewer" aria-labelledby="viewer-title">
     <div class="bar">
       <h2 id="viewer-title"></h2>
+      <button type="button" data-skip="-1" aria-label="Previous track">⏮</button>
+      <button type="button" data-skip="1" aria-label="Next track">⏭</button>
+      <button type="button" data-repeat>Repeat: off</button>
       <a id="viewer-download" class="action">Download</a>
       <button id="viewer-close" type="button">Close</button>
     </div>
@@ -32,6 +35,9 @@
   <aside id="dock" aria-label="Music player" hidden>
     <p id="dock-title"></p>
     <audio id="audio" controls></audio>
+    <button type="button" data-skip="-1" aria-label="Previous track">⏮</button>
+    <button type="button" data-skip="1" aria-label="Next track">⏭</button>
+    <button type="button" data-repeat>Repeat: off</button>
     <button id="dock-close" type="button">Close</button>
   </aside>
 </body>
