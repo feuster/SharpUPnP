@@ -21,7 +21,7 @@ public sealed class App : Application
 
     public App(string error) => _window = () => new Window
     {
-        Title = "SharpUPnP Media Player",
+        Title = "SharpUPnP Media Player " + Banner.Version,
         Width = 520,
         Height = 160,
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Upnp.App.MediaPlayer/Assets/icon.ico"))),

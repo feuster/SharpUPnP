@@ -46,6 +46,7 @@ public sealed partial class MainWindow : Window
         _control = control;
         _leave = leave;
         AvaloniaXamlLoader.Load(this);
+        Title += " " + Banner.Version;
         var video = this.FindControl<VideoView>("Video")!;
         var library = this.FindControl<ToggleButton>("LibraryButton")!;
         var log = this.FindControl<ToggleButton>("LogButton")!;

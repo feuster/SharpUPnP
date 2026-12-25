@@ -52,7 +52,7 @@ internal sealed class MainWindow : Window
 
     public MainWindow()
     {
-        Title = "SharpUPnP Media Server Launcher";
+        Title = "SharpUPnP Media Server Launcher " + Banner.Version;
         Width = 760;
         Height = 820;
         Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Upnp.App.MediaServer.Launcher/Assets/icon.ico")));

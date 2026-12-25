@@ -20,6 +20,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         AvaloniaXamlLoader.Load(this);
+        Title += " " + Banner.Version;
         var list = _list = this.FindControl<ListBox>("Entries")!;
         list.PropertyChanged += (_, change) =>
         {
