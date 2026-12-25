@@ -32,7 +32,8 @@ SharpUPnP/
   src/    Upnp.Core  Upnp.Ssdp  Upnp.WebServer  Upnp.Hosting  Upnp.Server  Upnp.Server.MediaInfo
           Upnp.Client  Upnp.Controller
   apps/   Upnp.App.MediaServer  Upnp.App.MediaServer.Launcher  Upnp.App.MediaPlayer  Upnp.App.Controller
-  tests/  one test project per library, plus those of the server, its launcher and the player
+          Upnp.App.Controller.Gui  Shared (banner, icons, theme)
+  tests/  one test project per library, plus those of the server, its launcher, the player and the controller window
   artifacts/packages/.gitkeep  # local feed
 ```
 
@@ -493,7 +494,9 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
 - **Full screen** hides everything but the stage of the same window; the video view is never moved, its native window
   would be made anew. Controls on the video are the content of `VideoView`, a window of its own: keys are handled
   there too, and a double click is read from `ClickCount`, since `DoubleTapped` comes twice there.
-- **Look:** the palette of the server's web page (`web/app.css`), repeated in `App.axaml`.
+- **Look:** that of the server's web page, in `apps/Shared/Theme.axaml` ([style guide](docs/style-guide.md)).
+- **Subtitles** are off until chosen (`ISubtitles` of the backend). This is a matter of the window: UPnP has no action
+  for it, so it does not go through `IMediaRendererControl`.
 - Data flow: `UI command → IMediaRendererControl → backend → state change → { GENA LastChange, UI }`.
   ViewModels never call the backend directly, so local actions are always evented to controllers.
 - Events are marshalled with `Dispatcher.UIThread.Post`. The seek slider ignores updates while being dragged.
@@ -515,6 +518,10 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
 [Spectre.Console](https://spectreconsole.net) interactive CLI: discover devices, pick server and renderer, browse
 (`Browse` with paging), send `SetAVTransportURI` with the item's DIDL-Lite, then Play, Pause, Seek, Volume.
 Also usable with plain commands for scripts and headless hosts; `watch <renderer>` prints its events.
+
+`Upnp.App.Controller.Gui` is the same control point as a window (Avalonia, the shared theme). It is a program of its
+own, so that the command line one keeps its console output. It asks the renderer for state, position and volume once a
+second instead of subscribing to events, which needs no inbound connection.
 
 ## 7. Cross-cutting
 

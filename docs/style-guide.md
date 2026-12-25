@@ -1,0 +1,79 @@
+# Style guide
+
+The web page of the media server and the windows of the player and the controller look alike. The values live in two
+places; change both together:
+
+- web page: `apps/Upnp.App.MediaServer/web/app.css`
+- windows: `apps/Shared/Theme.axaml`, included by the player and the controller
+
+The launcher is not styled this way yet.
+
+## Colours
+
+Light and dark follow the system; there is no switch. Text colours reach at least 4.5:1 against ground and surface.
+
+| Role | Light | Dark | CSS | XAML |
+|---|---|---|---|---|
+| Ground (page, window) | `#EEF1F4` | `#10161D` | `--ground` | `GroundBrush` |
+| Surface (bars, buttons, dialogs) | `#FFFFFF` | `#1A232D` | `--surface` | `SurfaceBrush` |
+| Text | `#14202B` | `#E6EDF3` | `--ink` | `InkBrush` |
+| Secondary text | `#52616F` | `#9FB0BF` | `--muted` | `MutedBrush` |
+| Lines and borders | `#D5DCE3` | `#2C3946` | `--line` | `LineBrush` |
+| Accent, links, focus | `#1F5F99` | `#7DB8EE` | `--accent` | `RingBrush`, Fluent accent |
+| Text on the accent | `#FFFFFF` | `#10161D` | `--ground` | `AccentButtonForeground` |
+| Error | `#B3261E` | `#FF8A65` | (none yet) | `ErrorBrush` |
+
+Video, music and picture are shown on black in both themes.
+
+## Kinds of content
+
+A tile has the colour of its kind and a white line icon. The colour is never the only sign: the icon and the shape
+differ too, and the windows give the kind to screen readers.
+
+| Kind | Colour | Shape on the web page |
+|---|---|---|
+| Audio | `#5B3FA8` | square, like a record sleeve |
+| Video | `#0D6470` | 4:3, rounded |
+| Image | `#9A4A14` | 4:3, rounded |
+| Folder | `#3D5A80` | with a tab |
+| File | `#52616F` | 4:3, rounded |
+| One folder up | `#52616F` | arrow up |
+
+## Type
+
+- Text: Segoe UI Variable, Segoe UI, then the system's. 16 px on the web page, line height 1.45.
+- Headings and titles of what plays: Bahnschrift (DIN Alternate elsewhere), semibold; 20 px in the windows.
+- Secondary text and times: smaller (0.85 to 0.9 rem) or in the secondary colour; times with figures of one width.
+
+## Buttons and fields
+
+- Buttons, selections and the search field are pills with a 1 px border on the surface colour; in the windows they are
+  at least 36 px high.
+- One primary action per group (Play, View, Save) is filled with the accent.
+- Hover colours the border. A pressed or switched-on button is filled with the accent.
+- A disabled button is faded (40 to 45 %), not greyed.
+- An action has a text label. Only previous and next are icons, with an accessible name and a tooltip.
+
+## Focus
+
+- A 3 px ring in the accent colour, outside the control: offset 2 px on the web page, margin 5 px in the windows.
+- Keep 10 px or more between neighbours and 8 px to the edge of a container, so that no ring is cut off.
+- Inside lists the ring lies on the inner side, because lists clip.
+- Everything works with the keyboard; what is hidden is not focusable.
+
+## Spacing and corners
+
+- Steps of 4 px: 8 inside a group, 12 between controls and around bars.
+- Corners: tiles 11 px (0.7 rem), list entries 8 px, dialogs 13 px, pills fully round.
+- A bar at the bottom (what plays) has a 3 px line in the audio colour on top.
+
+## Full screen and overlays
+
+- The picture keeps the whole screen; controls lie over it at the bottom.
+- They come with a click or a key and go two seconds after the last action, not while a list of theirs is open.
+- Subtitles are off until chosen. The web page draws them white on 75 % black, above the controls.
+
+## Messages
+
+Errors stand next to what caused them, in words, and are announced (`aria-live`, `LiveSetting="Polite"`). An empty
+list says why it is empty.

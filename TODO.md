@@ -206,6 +206,17 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
   cover the picture
 - [ ] The volume slider has no visible label (tooltip and accessible name only)
 
+## Controller window, subtitles, style guide
+
+- [x] [Style guide](docs/style-guide.md); one theme for player and controller (`apps/Shared/Theme.axaml`)
+- [x] Controller window (`Upnp.App.Controller.Gui`), in the setup and the archives
+- [x] Web page: only the current subtitle line, track titles, the old place on the way back up
+- [x] Player: subtitles off until chosen, selectable
+- [ ] Untested: the reported stale subtitle in the user's browser (not reproduced in Chromium), Firefox
+- [ ] Untested: controller window with a third-party renderer, Linux, screen reader
+- [ ] Controller window: no next file by itself, no search
+- [ ] The launcher does not follow the style guide yet
+
 ## Test devices
 
 - BubbleUPnP on an Android phone is available for future tests (controller and renderer checks)

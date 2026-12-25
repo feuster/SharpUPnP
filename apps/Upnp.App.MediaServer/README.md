@@ -148,7 +148,7 @@ are refused, so that web pages of others cannot reach the server through your br
 port, the server logs a warning and tries again every few seconds; it is not on the network until the port is free.
 
 The page lists the folders, searches the titles, plays or shows what the browser can, and downloads every file.
-*About* shows the version. Inside a shared folder the first entry, *..* with an arrow, leads one folder up, never above the
+*About* shows the version. Inside a shared folder the first entry, *..* with an arrow, leads one folder up (back to the place the folder was left at), never above the
 shared folder. Previews can be switched off on the page. With ffmpeg (below) a picture's preview is a small copy; without it, it is the
 picture itself, so large photo folders load slowly. Video previews are taken by the browser, or by ffmpeg where it
 cannot read the file; without either, and for music without a cover, an icon for the type is shown. A double click on the preview of a video or picture opens it in full screen, another one leaves it; on music or
@@ -165,7 +165,8 @@ allow other web pages to fetch it (CORS), which not every one does. A channel wi
 above the picture there, not in full screen; browsers with HLS of their own (Chrome, Edge, Safari) do not.
 Channel logos are not shown.
 
-A film the page converts offers the subtitle tracks of text inside it (SRT, ASS, MP4 text). With subtitles on, a jump
+A film the page converts offers the subtitle tracks of text inside it (SRT, ASS, MP4 text), by the titles the file gives
+them. They are off until chosen; a line ends where the next begins. With subtitles on, a jump
 always encodes the picture anew. Files the browser plays itself, subtitle files beside a film and picture subtitles
 (PGS, DVD) have none.
 

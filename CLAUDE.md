@@ -102,7 +102,10 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   change the version in `THIRD-PARTY-NOTICES.md` and `licenses/components/hls.js.txt` too.
 - Try the page in Firefox as well as in a Chromium browser: Firefox does not pass clicks on a video's controls to the
   page, and Chrome plays HLS itself, so hls.js does not run there.
-- The player's colours repeat the web page's (`web/app.css`, player `App.axaml`): change them together.
+- The look of the web page (`web/app.css`) and of the player and controller windows (`apps/Shared/Theme.axaml`) is one:
+  change both together, and `docs/style-guide.md` with them.
+- The web page draws subtitles itself (`.caption`), and only the newest line; do not leave them to the browser.
+- A list in Avalonia that gets new entries writes a selection of its own back: tell it only of real changes.
 - The player never lets LibVLC open an address itself: files and radio go through `HttpInput`, HLS through
   `HlsRelay`. Keep it that way (ARCHITECTURE.md 6.2).
 - A conversion takes the viewer's one place (`Conversions`): what is read beside the film, such as subtitles, must not
