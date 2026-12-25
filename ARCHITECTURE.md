@@ -477,7 +477,7 @@ line, runs it, and calls its `service` command, elevated on Windows.
 ```
 Views: MainWindow (video/album art, metadata, stream URI, transport bar, status bar), MiniPlayerWindow, LogDrawer, Settings
 ViewModels: NowPlaying, Transport, NetworkStatus, Log
-Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upnp.Client
+Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upnp.Client ; LocalMedia
 ```
 
 - **Library drawer:** browses media servers through `Upnp.Controller` and starts a file through
@@ -487,6 +487,13 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
   signature is refused. HLS streams go through a relay on 127.0.0.1 (random port, unguessable path): it fetches with
   http and https only, replaces every address in the manifests by one of its own and drops all others; LibVLC never
   sees an address of the stream. The volume follows hearing, gain = 10^(10·log2(p)/20). Behind an ID3 tag the demuxer is forced, so that LibVLC cannot choose a playlist reader.
+- **Local files** (chosen or dropped by the user) are served by `LocalMedia` on 127.0.0.1, by number behind a random
+  token, and queued like any other address. The `http`/`https` rule of control and backend stays as it is, and a
+  controller sees no path. It is a UI feature: nothing a controller sends can add a file.
+- **Full screen** hides everything but the stage of the same window; the video view is never moved, its native window
+  would be made anew. Controls on the video are the content of `VideoView`, a window of its own: keys are handled
+  there too, and a double click is read from `ClickCount`, since `DoubleTapped` comes twice there.
+- **Look:** the palette of the server's web page (`web/app.css`), repeated in `App.axaml`.
 - Data flow: `UI command → IMediaRendererControl → backend → state change → { GENA LastChange, UI }`.
   ViewModels never call the backend directly, so local actions are always evented to controllers.
 - Events are marshalled with `Dispatcher.UIThread.Post`. The seek slider ignores updates while being dragged.
@@ -497,8 +504,8 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
 - **Versions:** Avalonia 12. `LibVLCSharp.Avalonia` 3.10.2 is built against Avalonia 11.3 and works with 12 (video, mini
   player and closing checked on Windows x64).
 - **Video surface:** `VideoView` is a native child window that hides ordinary Avalonia controls placed over it,
-  so controls sit outside it. `VideoView.Content` does overlay on Windows; on Linux that is unverified, so nothing
-  essential may depend on it. On Linux the view requires X11 or XWayland.
+  so ordinary controls sit outside it. `VideoView.Content` does overlay on Windows and carries the full screen
+  controls; on Linux that is unverified, so nothing essential may depend on it (Esc and F11 work without it). On Linux the view requires X11 or XWayland.
 - **Native LibVLC:** Windows gets `VideoLAN.LibVLC.Windows` (3.0.24 contains x86, x64 and arm64).
   Linux uses the distribution packages (Ubuntu: `libvlc5`, `vlc-plugin-base`, `vlc-plugin-video-output`).
   The player maps `libvlc` to `libvlc.so.5` with `NativeLibrary.SetDllImportResolver`, so `libvlc-dev` is not needed.
@@ -539,6 +546,8 @@ Also usable with plain commands for scripts and headless hosts; `watch <renderer
   `FtpPlain` (port 21 on Windows, 2121 elsewhere), serves passive mode only, takes a data connection only from the control connection's address, and only the
   local subnets. A change is patched into the library at once, also while a scan runs.
 - The renderer fetches only `http`/`https` URIs; `file:` and other schemes are rejected.
+- The player serves the files its user chose on 127.0.0.1 only, each by number behind a random token. Controllers see
+  the address and title of what plays, no path; another user of the same machine could fetch those files with it.
 - Treat all remote XML, headers and metadata as untrusted: size limits, no DTDs.
 
 ### 7.2 Deployment

@@ -196,6 +196,16 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] Untested: an upgrade with the password left empty, and that the password stays out of the installer's log
 - [ ] An empty shared folder cannot be uploaded into on the web page
 
+## Player: web page look, local files, full screen
+
+- [x] Look of the media server's web page, light and dark, focus rings with room around them
+- [x] Open files, open folder and drop; local files over 127.0.0.1
+- [x] Full screen with controls that hide, on video, music and pictures (Windows)
+- [ ] Untested: drag and drop, Open folder by hand, a real mouse and double click, screen reader
+- [ ] Untested on Linux: the overlay lies over the video also outside full screen; without a compositor it could
+  cover the picture
+- [ ] The volume slider has no visible label (tooltip and accessible name only)
+
 ## Test devices
 
 - BubbleUPnP on an Android phone is available for future tests (controller and renderer checks)
