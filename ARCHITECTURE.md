@@ -508,9 +508,10 @@ Also usable with plain commands for scripts and headless hosts; `watch <renderer
   ([CVE-2020-12695, CallStranger](https://nvd.nist.gov/vuln/detail/CVE-2020-12695)). Cap subscriptions.
 - Validate the `Host` header against own addresses (DNS rebinding); `localhost` only on loopback.
 - Web page (media server, on unless switched off): read-only, open to the local network like UPnP itself. Pages and
-  `api/browse` and `api/search` below `web/`, with a Content-Security-Policy of `'self'`; only media may also come from
-  `http` and `https`, for the stations of playlists. Also served on 127.0.0.1 and ::1, where only
-  page, media and artwork are mapped; loopback is never announced.
+  `api/browse` and `api/search` below `web/`, with a Content-Security-Policy of `'self'`; for the stations and channels
+  of playlists, media and `fetch` may also reach `http` and `https`, and media and workers `blob:` (hls.js, which is
+  part of the page). Scripts stay `'self'`. Also served on 127.0.0.1 and ::1, where only page, media and artwork are
+  mapped; loopback is never announced.
 - Conversion for the web page runs an installed ffmpeg (`Upnp.Server`): looked for at the configured path, beside the
   program and in absolute PATH entries, never by bare name. It reads local files of known container and picture formats
   only (no playlists), gets the path from the library, is started with separate arguments, runs twice at most and dies

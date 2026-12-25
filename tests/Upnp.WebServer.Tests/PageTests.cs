@@ -27,7 +27,13 @@ public class PageTests
 
         Assert.Equal("page  ", await response.Content.ReadAsStringAsync(Web.Ct));
         Assert.Equal("/dev/web/", response.RequestMessage!.RequestUri!.AbsolutePath);
-        Assert.Contains("default-src 'self'", response.Headers.GetValues("Content-Security-Policy").Single());
+        var policy = response.Headers.GetValues("Content-Security-Policy").Single();
+        Assert.Contains("default-src 'self'", policy);
+        // What hls.js needs for the channels: it fetches them itself, feeds the video from a blob and runs a worker.
+        Assert.Contains("connect-src 'self' http: https:;", policy);
+        Assert.Contains("media-src 'self' blob: http: https:;", policy);
+        Assert.Contains("worker-src 'self' blob:;", policy);
+        Assert.DoesNotContain("script-src", policy);
         Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
         Assert.Equal("page a 7", await client.GetStringAsync("/dev/web/a?id=7", Web.Ct));
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/dev/web/nope", Web.Ct)).StatusCode);
