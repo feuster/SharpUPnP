@@ -24,6 +24,7 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
         if (path is "api/info" or "api/stream" or "api/thumb" or "api/subtitles")
             return await ConvertAsync(path, query, ct).ConfigureAwait(false);
         if (path == "api/search") return await SearchAsync(query, ct).ConfigureAwait(false);
+        if (path == "api/status") return library is IScanProgress scan ? Status(scan.Progress) : null;
         if (path != "api/browse") return await pages.GetAsync(path, query, ct).ConfigureAwait(false);
 
         var id = query.GetValueOrDefault("id") is { Length: > 0 } asked ? asked : "0";
@@ -37,6 +38,22 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
         var page = await library.GetChildrenAsync(id, start, PageSize, [], ct).ConfigureAwait(false);
 
         return Listing(trail, page);
+    }
+
+    private static WebContent Status(ScanProgress progress)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartObject();
+            json.WriteBoolean("scanning", progress.Scanning);
+            json.WriteBoolean("listing", progress.Listing);
+            json.WriteNumber("files", progress.Files);
+            if (progress.Total is { } total) json.WriteNumber("total", total);
+            json.WriteNumber("update", progress.Update);
+            json.WriteEndObject();
+        }
+        return new(buffer.WrittenMemory, "application/json; charset=utf-8");
     }
 
     private static int Start(IReadOnlyDictionary<string, string> query)

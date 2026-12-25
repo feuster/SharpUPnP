@@ -22,6 +22,9 @@ public sealed class FolderLibraryOptions
     /// <summary>Asked for the duration and resolution the built-in readers miss; null for none.</summary>
     public IMediaProbe? Probe { get; set; }
 
+    // How often a running scan shows what it has read, while there is nothing else to show.
+    internal TimeSpan InterimInterval { get; set; } = TimeSpan.FromSeconds(30);
+
     // How often a running scan writes the cache.
     internal TimeSpan CacheInterval { get; set; } = TimeSpan.FromMinutes(1);
 
@@ -35,8 +38,9 @@ public sealed class FolderLibraryOptions
     public TimeSpan Debounce { get; set; } = TimeSpan.FromSeconds(2);
 }
 
-/// <summary>Publishes folders of audio, video and images. Empty until the first scan ends.</summary>
-public sealed class FolderLibrary : IRefreshingLibrary
+/// <summary>Publishes folders of audio, video and images. The first scan shows the files by name once they are
+/// listed, and their tags as they are read.</summary>
+public sealed class FolderLibrary : IRefreshingLibrary, IScanProgress
 {
     private readonly ILogger _logger;
     private readonly FolderScanner _scanner;
@@ -44,6 +48,11 @@ public sealed class FolderLibrary : IRefreshingLibrary
     private int _scans, _watched;
     private readonly SemaphoreSlim _scan = new(1, 1);
     private volatile Snapshot _current;
+    private volatile bool _scanning;
+    // The media files of the last scan that ran to its end; null before one has.
+    private int? _completed;
+    // What is shown is an interim: the next result replaces it, whatever it holds.
+    private bool _partial;
     private uint _updateId = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
     /// <summary>A library over the folders of the options.</summary>
@@ -93,12 +102,15 @@ public sealed class FolderLibrary : IRefreshingLibrary
         try
         {
             var previous = _current;
+            // While there is nothing to show, what has been read is better than nothing.
+            var first = _completed is null or 0;
+            _scanning = true;
             var next = await Task.Run(() =>
             {
                 _cache?.Load();
                 try
                 {
-                    return _scanner.Scan(previous, ct);
+                    return _scanner.Scan(previous, ct, first ? Show : null, Options.InterimInterval);
                 }
                 catch
                 {
@@ -107,8 +119,10 @@ public sealed class FolderLibrary : IRefreshingLibrary
                     throw;
                 }
             }, ct).ConfigureAwait(false);
+            _completed = next.Media.Count;
             Interlocked.Increment(ref _scans);
-            var changed = next.Fingerprint != previous.Fingerprint;
+            var changed = _partial || next.Fingerprint != previous.Fingerprint;
+            _partial = false;
             // Published first: writing the cache need not be waited for.
             if (changed)
             {
@@ -124,8 +138,30 @@ public sealed class FolderLibrary : IRefreshingLibrary
         }
         finally
         {
+            _scanning = false;
             _scan.Release();
         }
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    ScanProgress IScanProgress.Progress
+    {
+        get
+        {
+            if (!_scanning) return new(false, false, _completed ?? 0, _completed, SystemUpdateId);
+            var looking = _scanner.Looking;
+            return looking
+                ? new(true, true, _scanner.Found, null, SystemUpdateId)
+                : new(true, false, _scanner.Read, _scanner.Found, SystemUpdateId);
+        }
+    }
+
+    private void Show(Snapshot partial)
+    {
+        _current = partial;
+        _partial = true;
+        Interlocked.Increment(ref _updateId);
+        _logger.LogInformation("{Count} media files listed, {Read} read", partial.Media.Count, _scanner.Read);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -135,8 +171,13 @@ public sealed class FolderLibrary : IRefreshingLibrary
 
     /// <inheritdoc/>
     public ValueTask<BrowseResult> GetChildrenAsync(string containerId, int start, int count,
-        IReadOnlyList<SortField> sort, CancellationToken ct) =>
-        ValueTask.FromResult(Page(_current.Children.GetValueOrDefault(containerId) ?? [], start, count, sort));
+        IReadOnlyList<SortField> sort, CancellationToken ct)
+    {
+        var snapshot = _current;
+        // A running scan reads the folder someone looks at first.
+        if (snapshot.Folders.TryGetValue(containerId, out var folder)) _scanner.Focus = folder;
+        return ValueTask.FromResult(Page(snapshot.Children.GetValueOrDefault(containerId) ?? [], start, count, sort));
+    }
 
     /// <inheritdoc/>
     public ValueTask<BrowseResult> SearchAsync(string containerId, SearchCriteria criteria, int start, int count,

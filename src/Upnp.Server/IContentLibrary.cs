@@ -56,3 +56,11 @@ public interface IContentLibrary
     /// <summary>Raised after the content changed.</summary>
     event EventHandler? Changed;
 }
+
+/// <summary>How far a library is with reading its content, for the web interface.</summary>
+internal interface IScanProgress
+{
+    ScanProgress Progress { get; }
+}
+
+internal readonly record struct ScanProgress(bool Scanning, bool Listing, int Files, int? Total, uint Update);

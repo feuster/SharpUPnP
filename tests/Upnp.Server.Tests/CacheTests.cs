@@ -16,7 +16,10 @@ public sealed class CacheTests : IDisposable
 
     private async Task<string> Scan(string? cache = null)
     {
-        var library = new FolderLibrary(new() { Folders = { _folder.Root }, CacheFile = cache ?? Cache });
+        var library = new FolderLibrary(new()
+        {
+            Folders = { _folder.Root }, CacheFile = cache ?? Cache, Probe = new Hooked(null),
+        });
         await library.ScanAsync(Ct);
         var found = await library.SearchAsync("0", SearchCriteria.Parse("upnp:class derivedfrom \"object.item\""),
             0, 500, [], Ct);
@@ -138,22 +141,39 @@ public sealed class CacheTests : IDisposable
         Song("New");
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         var library = new FolderLibrary(new() { Folders = { _folder.Root }, CacheFile = Cache },
-            new Hook(stop.Cancel, LogLevel.Information));
+            // Only the result of the scan, not what it shows before.
+            new Hook(stop.Cancel, LogLevel.Information, "media files"));
         var told = false;
         library.Changed += (_, _) => told = true;
         await library.ScanAsync(stop.Token);
         Assert.True(told);
     }
 
-    // Calls back between two folders: the warning about the missing one is the only hook into a running scan.
-    private FolderLibrary Halfway(Action between, TimeSpan saveEvery) => new(new()
+    // Calls back while the second of two files is read: the first has been by then.
+    private FolderLibrary Halfway(Action between, TimeSpan saveEvery)
     {
-        Folders = { _folder.Root, Path.Combine(_folder.Root, "..", "missing"), _folder.Outside },
-        CacheFile = Cache,
-        CacheInterval = saveEvery,
-    }, new Hook(between));
+        File.WriteAllBytes(Path.Combine(_folder.Outside, "z.mkv"), [0x1A, 0x45, 0xDF, 0xA3, 0, 0, 0, 0]);
+        return new(new()
+        {
+            Folders = { _folder.Root, _folder.Outside },
+            CacheFile = Cache,
+            CacheInterval = saveEvery,
+            Probe = new Hooked(between),
+        });
+    }
 
-    private sealed class Hook(Action called, LogLevel at = LogLevel.Warning) : ILogger<FolderLibrary>
+    private sealed class Hooked(Action? called) : IMediaProbe
+    {
+        public string Identity => "hooked 1";
+
+        public MediaDetails? Probe(Stream content)
+        {
+            called?.Invoke();
+            return null;
+        }
+    }
+
+    private sealed class Hook(Action called, LogLevel at, string ending) : ILogger<FolderLibrary>
     {
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
         public bool IsEnabled(LogLevel logLevel) => true;
@@ -161,7 +181,7 @@ public sealed class CacheTests : IDisposable
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
-            if (logLevel == at) called();
+            if (logLevel == at && formatter(state, exception).EndsWith(ending, StringComparison.Ordinal)) called();
         }
     }
 

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -24,11 +26,60 @@ internal sealed class Snapshot
     public Dictionary<string, (long Size, DateTime Written, MediaMetadata Metadata)> Files { get; } =
         new(StringComparer.Ordinal);
 
+    /// <summary>The containers that are folders of the disk, and where.</summary>
+    public Dictionary<string, string> Folders { get; } = new(StringComparer.Ordinal);
+
     /// <summary>Differs when any file does.</summary>
     public string Fingerprint { get; set; } = "";
 }
 
-/// <summary>Reads the folders into a tree: Folders, Artists, Albums.</summary>
+/// <summary>What is still to do, folder by folder in the order found; the opened folder and what is below it
+/// go first.</summary>
+internal sealed class FolderQueue<T>
+{
+    private readonly Dictionary<string, Queue<T>> _pending = new(StringComparer.Ordinal);
+    private readonly List<string> _order = [];
+    private int _first;
+    private string? _current, _focus;
+
+    public void Add(string folder, T item)
+    {
+        if (!_pending.TryGetValue(folder, out var items))
+        {
+            _pending[folder] = items = new();
+            _order.Add(folder);
+        }
+        items.Enqueue(item);
+    }
+
+    public bool TryTake(string? focus, [MaybeNullWhen(false)] out T item, out string folder)
+    {
+        if (focus != _focus || _current is null || !Waits(_current))
+        {
+            _focus = focus;
+            _current = focus is null ? null : Waits(focus) ? focus : Below(focus);
+            if (_current is null)
+            {
+                while (_first < _order.Count && !Waits(_order[_first])) _first++;
+                _current = _first < _order.Count ? _order[_first] : null;
+            }
+        }
+        folder = _current ?? "";
+        item = default;
+        return _current is not null && _pending[_current].TryDequeue(out item);
+    }
+
+    public bool Waits(string folder) => _pending.TryGetValue(folder, out var items) && items.Count > 0;
+
+    private string? Below(string focus)
+    {
+        var start = Path.EndsInDirectorySeparator(focus) ? focus : focus + Path.DirectorySeparatorChar;
+        return _order.Skip(_first).FirstOrDefault(f => f.StartsWith(start, StringComparison.Ordinal) && Waits(f));
+    }
+}
+
+/// <summary>Reads the folders into a tree: Folders, Artists, Albums. First what is there, by name, then what the
+/// files say about themselves.</summary>
 internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger, MetadataCache? cache = null,
     TimeSpan cacheInterval = default, IMediaProbe? probe = null)
 {
@@ -38,59 +89,225 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
     private const string HlsType = "application/vnd.apple.mpegurl";
     private readonly List<(string Id, FileInfo File)> _playlists = [];
 
-    private Snapshot _previous = new();
+    // How soon after each other the opened folder may be shown anew.
+    private static readonly TimeSpan FocusGap = TimeSpan.FromSeconds(3);
+
     private Snapshot _next = new();
+    // What is on the disk, and what the files read so far say.
+    private readonly Dictionary<string, List<FileSystemInfo>> _listing = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, MediaMetadata> _known = new(StringComparer.Ordinal);
     private readonly List<DidlItem> _songs = [];
     private readonly Dictionary<string, string> _albumArtists = new(StringComparer.Ordinal);
+    private Action<Snapshot>? _interim;
+    private TimeSpan _interimEvery;
+    private long _shown;
+    private int _found, _read;
+    private volatile bool _looking;
+    private volatile string? _focus;
 
-    public Snapshot Scan(Snapshot previous, CancellationToken ct)
+    /// <summary>The folder someone looks at: it is read before the others.</summary>
+    public string? Focus
     {
+        set => _focus = value;
+    }
+
+    /// <summary>Whether the folders are still being looked through, so that <see cref="Found"/> grows.</summary>
+    public bool Looking => _looking;
+
+    /// <summary>The media files there are.</summary>
+    public int Found => Volatile.Read(ref _found);
+
+    /// <summary>How many of them have been read.</summary>
+    public int Read => Volatile.Read(ref _read);
+
+    /// <summary>Reads the folders. <paramref name="interim"/> is given what there is, every so often.</summary>
+    public Snapshot Scan(Snapshot previous, CancellationToken ct, Action<Snapshot>? interim = null,
+        TimeSpan every = default)
+    {
+        (_interim, _interimEvery, _shown) = (interim, every, Stopwatch.GetTimestamp());
+        Volatile.Write(ref _found, 0);
+        Volatile.Write(ref _read, 0);
         try
         {
-            return ScanAll(previous, ct);
+            var unread = new FolderQueue<(FileInfo File, string Mime, bool Failed)>();
+            _looking = true;
+            List(previous, unread, ct);
+            _looking = false;
+            Publish(TimeSpan.Zero, ct);
+            ReadTags(unread, ct);
+            return Build(complete: true, ct);
         }
         finally
         {
             // The old index must not stay in memory until the next scan.
-            _previous = new();
             _next = new();
+            _listing.Clear();
+            _known.Clear();
             _songs.Clear();
             _playlists.Clear();
             _albumArtists.Clear();
+            _looking = false;
+            _interim = null;
         }
     }
 
-    private Snapshot ScanAll(Snapshot previous, CancellationToken ct)
+    private static bool IsLink(FileSystemInfo entry) =>
+        // Asking for the target opens the file, so only where there can be one.
+        (entry.Attributes & FileAttributes.ReparsePoint) != 0 && entry.LinkTarget is not null;
+
+    // Links could lead anywhere, so none is followed.
+    private static bool Skipped(FileSystemInfo entry) =>
+        (entry.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0 || IsLink(entry);
+
+    private static bool IsCover(string name) => name.ToLowerInvariant() is "cover.jpg" or "folder.jpg";
+
+    private IEnumerable<string> Roots => roots.Select(Path.GetFullPath).Distinct();
+
+    // Which files there are: names, sizes and times only.
+    private void List(Snapshot previous, FolderQueue<(FileInfo, string, bool)> unread, CancellationToken ct)
     {
-        _previous = previous;
-        _next = new();
-
-        var top = Container("0", "-1", "root", "object.container");
-        var folders = Container("folders", "0", "Folders", "object.container.storageFolder");
-        var artists = Container("artists", "0", "Artists", "object.container.storageFolder");
-        var albums = Container("albums", "0", "Albums", "object.container.storageFolder");
-
-        foreach (var root in roots.Select(Path.GetFullPath).Distinct())
+        var folders = new FolderQueue<(DirectoryInfo Folder, int Depth)>();
+        foreach (var root in Roots)
         {
             var directory = new DirectoryInfo(root);
-            if (!directory.Exists)
-            {
-                logger.LogWarning("Media folder {Folder} does not exist", root);
-                continue;
-            }
-            var name = directory.Name.TrimEnd(Path.DirectorySeparatorChar);
+            if (directory.Exists) folders.Add(directory.FullName, (directory, 0));
+            else logger.LogWarning("Media folder {Folder} does not exist", root);
+        }
+
+        while (folders.TryTake(_focus, out var next, out _))
+        {
+            ct.ThrowIfCancellationRequested();
+            var entries = new List<FileSystemInfo>();
             try
             {
-                if (Folder(root, directory, folders.Id, name, 0, ct) is { } found) Add(folders.Id, found);
+                foreach (var entry in next.Folder.EnumerateFileSystemInfos())
+                {
+                    ct.ThrowIfCancellationRequested();
+                    try
+                    {
+                        if (Skipped(entry)) continue;
+                        entries.Add(entry);
+                        if (entry is DirectoryInfo child)
+                        {
+                            if (next.Depth < MaxDepth) folders.Add(child.FullName, (child, next.Depth + 1));
+                        }
+                        else if (entry is FileInfo file && !Playlists.IsPlaylist(file.Name) && !IsCover(file.Name)
+                            && MediaFormats.TryGet(file.Name, out var format))
+                        {
+                            Note(previous, next.Folder.FullName, file, format.Mime, unread);
+                        }
+                    }
+                    // Whatever one entry does, the others are still published.
+                    catch (Exception e) when (e is not OperationCanceledException)
+                    {
+                        logger.LogWarning(e, "{Path} cannot be read", entry.FullName);
+                        entries.Remove(entry);
+                    }
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning(e, "Folder {Folder} cannot be read", next.Folder.FullName);
+                continue;
+            }
+            _listing[next.Folder.FullName] = entries;
+            Publish(_interimEvery, ct);
+        }
+    }
+
+    // What is known of a file need not be read again.
+    private void Note(Snapshot previous, string folder, FileInfo file, string mime,
+        FolderQueue<(FileInfo, string, bool)> unread)
+    {
+        var (size, written) = (file.Length, file.LastWriteTimeUtc);
+        var old = previous.Files.TryGetValue(file.FullName, out var known);
+        var metadata = old && known.Size == size && known.Written == written && !known.Metadata.Failed
+            ? known.Metadata
+            : cache?.Find(file.FullName, size, written);
+        Interlocked.Increment(ref _found);
+        if (metadata is null)
+        {
+            unread.Add(folder, (file, mime, old && known.Metadata.Failed));
+            return;
+        }
+        _known[file.FullName] = metadata;
+        Interlocked.Increment(ref _read);
+    }
+
+    private void ReadTags(FolderQueue<(FileInfo File, string Mime, bool Failed)> unread, CancellationToken ct)
+    {
+        while (unread.TryTake(_focus, out var next, out var folder))
+        {
+            ct.ThrowIfCancellationRequested();
+            var (file, mime, failed) = next;
+            try
+            {
+                // Hours may have passed since it was listed; one that has gone is listed no more.
+                file.Refresh();
+                if (!file.Exists)
+                {
+                    _listing[folder].Remove(file);
+                    Interlocked.Decrement(ref _found);
+                    continue;
+                }
+                var metadata = MediaMetadata.Read(file.FullName, mime, probe);
+                _known[file.FullName] = metadata;
+                if (!metadata.Failed)
+                    cache?.Add(new(file.FullName, file.Length, file.LastWriteTimeUtc, metadata), cacheInterval);
+                // Once per file, not at every rescan.
+                else if (!failed) logger.LogWarning("The tags of {Path} cannot be read", file.FullName);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                logger.LogWarning(e, "{Path} cannot be read", root);
+                logger.LogWarning(e, "{Path} cannot be read", file.FullName);
             }
+            Interlocked.Increment(ref _read);
+            // What someone waits for is shown as soon as it is complete.
+            Publish(folder == _focus && !unread.Waits(folder) && FocusGap < _interimEvery ? FocusGap : _interimEvery,
+                ct);
+        }
+    }
+
+    private void Publish(TimeSpan after, CancellationToken ct)
+    {
+        if (_interim is null || Stopwatch.GetElapsedTime(_shown) < after) return;
+        var snapshot = Build(complete: false, ct);
+        if (snapshot.Media.Count > 0) _interim(snapshot);
+        _shown = Stopwatch.GetTimestamp();
+    }
+
+    // The tree of what has been listed. Playlists name files of any folder, so only a complete one has them.
+    private Snapshot Build(bool complete, CancellationToken ct)
+    {
+        _next = new();
+        _songs.Clear();
+        _playlists.Clear();
+        _albumArtists.Clear();
+
+        var folders = Container("folders", "0", "Folders", "object.container.storageFolder");
+        Container("0", "-1", "root", "object.container");
+        Container("artists", "0", "Artists", "object.container.storageFolder");
+        Container("albums", "0", "Albums", "object.container.storageFolder");
+
+        foreach (var root in Roots)
+        {
+            var directory = new DirectoryInfo(root);
+            var name = directory.Name.TrimEnd(Path.DirectorySeparatorChar);
+            if (Folder(root, directory, folders.Id, name, complete, ct) is { } found) Add(folders.Id, found);
         }
 
         // Only now: an entry may name a file of any folder.
         FillPlaylists(ct);
+        Finish();
+        return _next;
+    }
+
+    private void Finish()
+    {
+        var top = (DidlContainer)_next.Objects["0"];
+        var folders = (DidlContainer)_next.Objects["folders"];
+        var artists = (DidlContainer)_next.Objects["artists"];
+        var albums = (DidlContainer)_next.Objects["albums"];
 
         Group(artists, "artist", "object.container.person.musicArtist", i => i.Artist);
         // Two albums of one title are told apart by their album artist. Without one they stay together, or the
@@ -111,7 +328,6 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
 
         _next.Fingerprint = Hash(string.Join('\n', _next.Files
             .Select(f => $"{f.Key}|{f.Value.Size}|{f.Value.Written.Ticks}|{f.Value.Metadata.Failed}").Order(StringComparer.Ordinal)));
-        return _next;
     }
 
     private DidlContainer Container(string id, string parent, string title, string upnpClass)
@@ -125,25 +341,16 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
     private void Add(string parent, DidlObject child) => _next.Children[parent].Add(child);
 
     // Null for a folder without any media.
-    private DidlContainer? Folder(string root, DirectoryInfo directory, string parent, string title, int depth,
+    private DidlContainer? Folder(string root, DirectoryInfo directory, string parent, string title, bool complete,
         CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        if (!_listing.TryGetValue(directory.FullName, out var entries)) return null;
         var id = Hash($"folder|{root}|{Relative(root, directory.FullName)}");
-        List<FileSystemInfo> entries;
-        try
-        {
-            entries = [.. directory.EnumerateFileSystemInfos()];
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            logger.LogWarning(e, "Folder {Folder} cannot be read", directory.FullName);
-            return null;
-        }
-
         var container = Container(id, parent, title, "object.container.storageFolder");
-        var covers = entries.OfType<FileInfo>().Where(f => f.LinkTarget is null
-            && f.Name.ToLowerInvariant() is "cover.jpg" or "folder.jpg").ToList();
+        _next.Folders[id] = directory.FullName;
+
+        var covers = entries.OfType<FileInfo>().Where(f => IsCover(f.Name)).ToList();
         var cover = covers.FirstOrDefault(f => f.Name.StartsWith("cover", StringComparison.OrdinalIgnoreCase))
             ?? covers.FirstOrDefault();
         // A new or replaced cover is a change too.
@@ -159,14 +366,11 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
 
         foreach (var entry in entries)
         {
-            ct.ThrowIfCancellationRequested();
             try
             {
-                // Links could lead anywhere, so none is followed.
-                if (entry.LinkTarget is not null
-                    || (entry.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0) continue;
                 if (entry is FileInfo list && Playlists.IsPlaylist(list.Name))
                 {
+                    if (!complete) continue;
                     var playlist = Container(Hash($"playlist|{root}|{Relative(root, list.FullName)}"), id,
                         Path.GetFileNameWithoutExtension(list.Name), Playlist);
                     // A changed playlist is a change too.
@@ -176,11 +380,10 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
                 }
                 else if (entry is DirectoryInfo child)
                 {
-                    if (depth < MaxDepth && Folder(root, child, id, child.Name, depth + 1, ct) is { } found)
-                        Add(id, found);
+                    if (Folder(root, child, id, child.Name, complete, ct) is { } found) Add(id, found);
                 }
-                else if (entry is FileInfo file && MediaFormats.TryGet(file.Name, out var format)
-                    && !covers.Contains(file))
+                else if (entry is FileInfo file && !IsCover(file.Name)
+                    && MediaFormats.TryGet(file.Name, out var format))
                 {
                     var item = Item(root, file, id, format.Mime, cover);
                     Add(id, item);
@@ -197,6 +400,7 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
         if (_next.Children[id].Count > 0) return container;
         _next.Objects.Remove(id);
         _next.Children.Remove(id);
+        _next.Folders.Remove(id);
         return null;
     }
 
@@ -302,21 +506,12 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
     private DidlItem Item(string root, FileInfo file, string parent, string mime, FileInfo? cover)
     {
         var (size, written) = (file.Length, file.LastWriteTimeUtc);
-        var metadata = _previous.Files.TryGetValue(file.FullName, out var known)
-            && known.Size == size && known.Written == written && !known.Metadata.Failed
-                ? known.Metadata
-                : cache?.Find(file.FullName, size, written);
-        if (metadata is null)
-        {
-            metadata = MediaMetadata.Read(file.FullName, mime, probe);
-            if (!metadata.Failed) cache?.Add(new(file.FullName, size, written, metadata), cacheInterval);
-        }
-        _next.Files[file.FullName] = (size, written, metadata);
+        // A file not read yet is shown by its name, and not counted as known.
+        if (_known.TryGetValue(file.FullName, out var metadata))
+            _next.Files[file.FullName] = (size, written, metadata);
+        else metadata = new();
         mime = metadata.Mime ?? mime;
         var kind = MediaFormats.KindOf(mime);
-        // Once per file, not at every rescan.
-        if (metadata.Failed && !(known.Metadata?.Failed ?? false))
-            logger.LogWarning("The tags of {Path} cannot be read", file.FullName);
 
         var key = Hash($"file|{root}|{Relative(root, file.FullName)}");
         var resourceId = key + file.Extension.ToLowerInvariant();
