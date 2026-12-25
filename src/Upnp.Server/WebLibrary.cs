@@ -200,7 +200,13 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
                 json.WriteBoolean("convert", source.SilentInBrowsers);
                 json.WriteBoolean("busy", _conversions.Busy(viewer));
                 json.WriteStartArray("tracks");
-                foreach (var language in source!.Languages) json.WriteStringValue(language);
+                for (var i = 0; i < source.Languages.Count; i++)
+                {
+                    json.WriteStartObject();
+                    json.WriteString("language", source.Languages[i]);
+                    json.WriteString("title", source.Titles[i]);
+                    json.WriteEndObject();
+                }
                 json.WriteEndArray();
                 json.WriteStartArray("subtitles");
                 foreach (var subtitle in source.Subtitles)

@@ -241,6 +241,7 @@ public sealed class ConverterTests : IDisposable
                   title           : Surround
             """)!;
         Assert.Equal([new(0, "ger", "Deutsch (für Hörgeschädigte)"), new SubtitleTrack(1, "eng")], source.Subtitles);
+        Assert.Equal(["Surround"], source.Titles);
     }
 
     [Fact]

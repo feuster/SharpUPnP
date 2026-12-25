@@ -21,6 +21,9 @@ internal sealed record ConversionSource(double Seconds, string? VideoCodec, stri
     /// <summary>One entry for each sound track, empty when the file does not say.</summary>
     public IReadOnlyList<string> Languages { get; init; } = [];
 
+    /// <summary>The title of each of these tracks, empty where it has none.</summary>
+    public IReadOnlyList<string> Titles { get; init; } = [];
+
     public IReadOnlyList<SubtitleTrack> Subtitles { get; init; } = [];
 
     // Browsers play the picture and stay silent, without an error to react to.
@@ -121,6 +124,7 @@ public sealed partial class FFmpegConverter
     {
         string? video = null, pixels = null, audio = null;
         var languages = new List<string>();
+        var titles = new List<string>();
         var subtitles = new List<SubtitleTrack>();
         var track = -1;
         foreach (Match stream in StreamLine().Matches(description))
@@ -131,6 +135,7 @@ public sealed partial class FFmpegConverter
             {
                 audio ??= stream.Groups["codec"].Value;
                 languages.Add(language);
+                titles.Add(Title(description, stream.Index + stream.Length));
             }
             else if (stream.Groups["kind"].Value == "Subtitle")
             {
@@ -148,7 +153,7 @@ public sealed partial class FFmpegConverter
         var seconds = DurationLine().Match(description) is { Success: true } d
             && TimeSpan.TryParse(d.Groups[1].Value, CultureInfo.InvariantCulture, out var length)
             ? length.TotalSeconds : 0;
-        return new(seconds, video, pixels, audio) { Languages = languages, Subtitles = subtitles };
+        return new(seconds, video, pixels, audio) { Languages = languages, Titles = titles, Subtitles = subtitles };
     }
 
     /// <summary>One subtitle track of a file as WebVTT; null when ffmpeg cannot read it.</summary>
