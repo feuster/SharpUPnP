@@ -11,7 +11,7 @@ const isStream = item => /^https?:/i.test(item.url || '');
 const link = relative => /^https?:/i.test(relative) ? relative : new URL('../' + relative, location.href).href;
 const isHls = item => /mpegurl$/i.test(item.mime || '');
 const kindOf = item => item.folder ? 'folder' : isHls(item) ? 'video' : item.mime.split('/')[0];
-const placeholder = kind => 'icon-' + (['folder', 'audio', 'video', 'image'].includes(kind) ? kind : 'file') + '.svg';
+const placeholder = kind => 'icon-' + (['folder', 'up', 'audio', 'video', 'image'].includes(kind) ? kind : 'file') + '.svg';
 
 function element(tag, properties, ...children) {
   const node = Object.assign(document.createElement(tag), properties);
@@ -151,7 +151,8 @@ const visible = new IntersectionObserver(entries => {
 });
 
 function preview(item) {
-  const kind = kindOf(item);
+  // The way one folder up has an arrow of its own, not the shape of a folder.
+  const kind = item.up ? 'up' : kindOf(item);
   const image = element('img', { alt: '', loading: 'lazy', className: 'placeholder', src: placeholder(kind) });
   // One address after the other, the icon when none of them gives a picture.
   const show = (url, ...others) => {
@@ -188,6 +189,7 @@ function card(item) {
   if (item.folder) {
     const open = element('a', { className: 'folder', href: '#' + encodeURIComponent(item.id) },
       preview(item), title, info);
+    if (item.up) open.ariaLabel = 'One folder up';
     return element('li', {}, open);
   }
   const kind = kindOf(item);
@@ -592,6 +594,10 @@ async function load() {
         : element('a', { href: '#' + encodeURIComponent(part.id), textContent: i === 0 ? 'Media library' : part.title }))));
       items.replaceChildren();
       listed = [];
+      // One folder up, but never out of a shared folder: the path of one is root, "folders", itself.
+      const depth = searched === null ? page.path.length : 0;
+      if (depth > 3 || (depth === 3 && page.path[1].id !== 'folders'))
+        items.append(card({ folder: true, up: true, id: page.path[depth - 2].id, title: '..' }));
     }
     listed.push(...page.items);
     items.append(...page.items.map(card));
