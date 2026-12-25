@@ -321,6 +321,11 @@ function converted(media, item, about, box, fail) {
   const tell = at => { time.textContent = duration(Math.floor(at)) + ' / ' + duration(Math.floor(seconds)); };
   const go = at => {
     from = Math.max(0, Math.min(at, seconds - 1));
+    // A new source has no size until its start arrives, and the player would shrink meanwhile.
+    if (media.videoWidth) {
+      const { width, height } = media.getBoundingClientRect();
+      Object.assign(media.style, { width: width + 'px', height: height + 'px' });
+    }
     media.src = 'api/stream?id=' + encodeURIComponent(item.id) + '&viewer=' + viewerId + '&audio=' + track + '&start=' + from.toFixed(1)
       + (text ? '&exact=1' : '');
     align();
@@ -349,6 +354,8 @@ function converted(media, item, about, box, fail) {
   playing.onclick = () => media.paused ? media.play().catch(() => go(position())) : media.pause();
   media.onplay = () => { playing.textContent = 'Pause'; };
   media.onpause = () => { playing.textContent = 'Play'; };
+  // Now the size at the new position counts.
+  media.onloadedmetadata = () => { media.style.width = media.style.height = ''; };
   media.ontimeupdate = () => { if (!dragging) { bar.value = Math.floor(position()); tell(position()); } };
   // The server drops a stream that was not read for long: go on from there.
   let resumed = -1;
@@ -373,7 +380,7 @@ function converted(media, item, about, box, fail) {
     broken();
   };
   endings.set(media, () => {
-    media.onplay = media.onpause = media.ontimeupdate = media.onended = media.onerror = null;
+    media.onplay = media.onpause = media.ontimeupdate = media.onloadedmetadata = media.onended = media.onerror = null;
     text?.remove();
     controls.remove();
   });

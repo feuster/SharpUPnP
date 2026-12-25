@@ -98,7 +98,7 @@ dialog::backdrop { background: rgb(0 0 0 / .75); }
 /* Over the picture, so that it keeps the whole screen. */
 #stage:fullscreen .controls { position: absolute; inset: auto 0 0 0; visibility: hidden; }
 #stage:fullscreen.awake .controls { visibility: visible; }
-#stage:fullscreen video, #stage:fullscreen video:not([controls]), #stage:fullscreen img { width: 100%; height: 100%; min-height: 0; max-height: none; object-fit: contain; }
+#stage:fullscreen video, #stage:fullscreen video:not([controls]), #stage:fullscreen img { width: 100% !important; height: 100% !important; min-height: 0; max-height: none; object-fit: contain; }
 #stage video:not([controls]) { max-height: calc(94vh - 8.5rem); }
 .problem { padding: 2rem 1rem 0; text-align: center; max-width: 32rem; }
 #stage .action { margin-bottom: 2rem; }
