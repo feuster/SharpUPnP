@@ -1,11 +1,24 @@
-#Requires -Version 7.4
 <#
 .SYNOPSIS
 Builds the self-contained release archives into artifacts/release/<version>, each program as a single file,
 for Windows a setup (.msi) beside each and for Linux an AppImage of the player. Nothing is uploaded or tagged.
+Needs PowerShell 7.4 (pwsh); started from Windows PowerShell ("Run with PowerShell") it hands over to pwsh.
+.PARAMETER Rid
+The targets to build, one or several: win-x64, win-arm64, linux-x64, linux-arm64, osx-x64, osx-arm64.
+Default: all of them. The macOS archives have no player.
+.PARAMETER NoMediaInfo
+Leaves MediaInfoLib out. The files get "-nomediainfo" in their names.
+.PARAMETER NoSetup
+Builds the archives only: no Windows setup (.msi) and no AppImage.
 .EXAMPLE
 ./publish-release.ps1
+Builds everything for all targets.
+.EXAMPLE
+./publish-release.ps1 -Rid win-x64,linux-x64 -NoSetup
+Builds the archives of two targets.
+.EXAMPLE
 ./publish-release.ps1 -Rid linux-arm64 -NoMediaInfo
+Builds one target without MediaInfoLib.
 #>
 param(
     [ValidateSet('win-x64', 'win-arm64', 'linux-x64', 'linux-arm64', 'osx-x64', 'osx-arm64')]
@@ -13,6 +26,13 @@ param(
     [switch] $NoMediaInfo,
     [switch] $NoSetup
 )
+# Windows PowerShell 5.1 has to parse this whole file to get here: no ternary or other PowerShell 7 syntax in it.
+if ($PSVersionTable.PSEdition -eq 'Desktop' -and $PSBoundParameters.Count -eq 0) {
+    try { pwsh -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath }
+    finally { Read-Host 'Press Enter to close' }
+    exit $LASTEXITCODE
+}
+if ($PSVersionTable.PSVersion -lt '7.4') { throw 'Run this script with PowerShell 7.4 or newer (pwsh).' }
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 Set-Location $PSScriptRoot
@@ -21,8 +41,8 @@ Set-Location $PSScriptRoot
 
 $version = (Get-Content VERSION -Raw).Trim()
 $release = Join-Path $PSScriptRoot "artifacts/release/$version"
-$bundle = $NoMediaInfo ? 'false' : 'true'
-$suffix = $NoMediaInfo ? '-nomediainfo' : ''
+$bundle = if ($NoMediaInfo) { 'false' } else { 'true' }
+$suffix = if ($NoMediaInfo) { '-nomediainfo' } else { '' }
 
 # Windows has no executable bit, so the modes are written here instead of being taken from the disk.
 function New-TarGz([string] $Folder, [string] $Archive) {
@@ -35,7 +55,7 @@ function New-TarGz([string] $Folder, [string] $Archive) {
             $name = [IO.Path]::GetRelativePath($parent, $item.FullName).Replace('\', '/')
             $entry = [Formats.Tar.PaxTarEntry]::new([Formats.Tar.TarEntryType]::RegularFile, $name)
             $runs = $item.Name -match '^(Upnp\.App\.(MediaServer(\.Launcher)?|MediaPlayer|Controller)|createdump|install\.sh)$'
-            $entry.Mode = [IO.UnixFileMode]($runs ? 493 : 420) # 0755 : 0644
+            $entry.Mode = [IO.UnixFileMode]$(if ($runs) { 493 } else { 420 }) # 0755 : 0644
             $entry.DataStream = $item.OpenRead()
             try { $tar.WriteEntry($entry) } finally { $entry.DataStream.Dispose() }
         }
@@ -59,8 +79,8 @@ foreach ($target in $Rid) {
     if (-not $target.StartsWith('osx')) { $apps['MediaPlayer'] = 'media-player' }
     foreach ($app in $apps.GetEnumerator()) {
         # LibVLC looks for its plugins in folders: the Windows player unpacks all it holds, the others only native code.
-        $unpack = $app.Key -eq 'MediaPlayer' -and $target.StartsWith('win') ?
-            'IncludeAllContentForSelfExtract' : 'IncludeNativeLibrariesForSelfExtract'
+        $unpack = if ($app.Key -eq 'MediaPlayer' -and $target.StartsWith('win')) {
+            'IncludeAllContentForSelfExtract' } else { 'IncludeNativeLibrariesForSelfExtract' }
         dotnet publish "apps/Upnp.App.$($app.Key)" -c Release -r $target --self-contained `
             -o (Join-Path $folder $app.Value) "-p:BundleMediaInfo=$bundle" `
             -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true "-p:$unpack=true"
@@ -93,7 +113,7 @@ foreach ($target in $Rid) {
         }
         New-TarGz $folder (Join-Path $release "$name.tar.gz")
         if ($target.StartsWith('linux') -and -not $NoSetup) {
-            $arch = $target.EndsWith('arm64') ? 'aarch64' : 'x86_64'
+            $arch = if ($target.EndsWith('arm64')) { 'aarch64' } else { 'x86_64' }
             ./installer/build-appimage.ps1 -Staging $folder -Arch $arch -Version $version `
                 -Output (Join-Path $release "SharpUPnP-Player-$version-$arch$suffix.AppImage")
         }
