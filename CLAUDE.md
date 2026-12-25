@@ -108,6 +108,11 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   go through it.
 - The renderer's services answer before a slow command has ended: in tests give a short limit only where a command is
   held back on purpose.
+- What changes files (web upload, FTP) goes through `FileStore`; try writes and deletes in scratch folders only,
+  never in the user's media folders.
+- A server setting for changing files is spread over `Program.cs`, `appsettings.json`, the launcher
+  (`ServerSettings`, `InstalledService.Window`, `MainWindow`) and the setup (`sharpupnp.wxs`): change them together.
+  A password is stored and shown as a hash only, and never reaches a shortcut or the installer's log.
 - Commits are `type(scope): subject`, one per area.
 
 ## Agents

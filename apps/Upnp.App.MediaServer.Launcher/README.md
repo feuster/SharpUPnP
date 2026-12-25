@@ -7,6 +7,9 @@ server program on its command line; `appsettings.json` is not changed.
 - **Media folders:** one per line, as many as needed; *Add folder* picks them.
 - An empty field is not passed, so `appsettings.json` or the server's default applies. The folders and the ticked
   network interfaces are complete lists: further entries of `appsettings.json` are switched off.
+- **Upload and FTP:** two ways to [add and delete files](../Upnp.App.MediaServer/README.md#adding-and-deleting-files),
+  off by default, with one user name and password. Only a hash of the password is saved and passed on; an empty password
+  field keeps the one that is set.
 - **Command line:** what the server is started with, to copy. It is written for cmd; in PowerShell put `&` before it.
 - **Start / Stop:** runs the server and shows its log. Closing the launcher stops it. On Windows the server is ended
   without telling the network, so control points may list it for a while.

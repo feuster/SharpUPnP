@@ -84,6 +84,11 @@ Settings (`appsettings.json`, section `MediaServer`, or the command line):
 | `FFmpegPath` | The ffmpeg that converts for the web page; empty (default) searches for one. |
 | `StateDirectory` | Where the device ID and the tag cache (`metadata.json`) are kept. |
 | `RescanInterval` | `hh:mm:ss` between full rescans, default `01:00:00`; `00:00:00` for never. |
+| `WebUpload` | `true` lets a logged-in user upload and delete files on the web page. Default `false`. See [Adding and deleting files](#adding-and-deleting-files). |
+| `Ftp` | `true` serves the media folders by FTP. Default `false`. |
+| `FtpPort` | Port of FTP, default 21 on Windows and 2121 elsewhere, where ports below 1024 need special rights. |
+| `FtpPlain` | `true` also allows FTP without TLS. Default `false`. |
+| `User`, `Password` | The login for both. Required when one of them is on. `service install` stores `PasswordHash` in place of the password. |
 
 A scan first looks through the folders, then reads the tags; the folder last opened goes first. The web page shows how
 far it is. As long as there is nothing else to show (the first start, or a drive that was not there), every file is
@@ -164,7 +169,38 @@ A film the page converts offers the subtitle tracks of text inside it (SRT, ASS,
 always encodes the picture anew. Files the browser plays itself, subtitle files beside a film and picture subtitles
 (PGS, DVD) have none.
 
-Everyone in the network who reaches the server can use the page, as with UPnP itself.
+Everyone in the network who reaches the server can use the page, as with UPnP itself. Only changing files needs a login.
+
+## Adding and deleting files
+
+Both ways are off until switched on, share one user name and password, and reach nothing but the media folders.
+
+```
+Upnp.App.MediaServer "--MediaServer:Folders:0=<media-folder>" --MediaServer:WebUpload=true --MediaServer:Ftp=true
+    "--MediaServer:User=<name>" "--MediaServer:Password=<password>"
+```
+
+A password on a command line can be read by other users of the machine while the program runs. To avoid that, set
+`MediaServer__Password` in the environment, or use the launcher or `service install`, which store a hash only.
+
+- **Web page:** open a folder below *Folders*, then *Upload files* or drop them on the page; it asks you to log in.
+  Once logged in, each file and playlist there has a *Delete* button. A shared folder that holds nothing to show is not listed, so upload into it
+  by FTP first. The page is served by HTTP, so the password and the files cross the network unencrypted.
+- **FTP:** connect to the server (port 21 on Windows; on Linux and macOS 2121, which the client has to be given) with
+  FileZilla, WinSCP or another client that knows FTP with TLS
+  ("explicit"). The certificate is the server's own; its SHA-256 fingerprint is in the log at start. Folders can be made,
+  and removed when empty. The Windows Explorer knows no TLS: it needs `FtpPlain`, which sends the password readable.
+  Only passive mode is served, and only to the local network.
+
+What holds for both: only media files and playlists are taken, nothing is overwritten, 100 MB stay free on the drive,
+deleting is final (no recycle bin), and links, hidden files and names that start with a dot are out of reach. Five wrong
+passwords block the address for five minutes. A change shows at once; the *Artists* and *Albums* views take a new file
+in at the next scan.
+
+A service needs the right to write in the media folders: on Windows it runs as `LocalService`. On Linux
+`service install` lets the media folders through the sandbox (`ReadWritePaths`) when one of the two is switched on by
+the command line; the folders' own permissions must allow the service's user to write too. FTP cannot rename, so
+*New folder* in the Windows Explorer, which renames what it makes, does not work there.
 
 ## Conversion with ffmpeg
 
@@ -202,7 +238,8 @@ A service that restarts would meet the same file again: then remove the library,
 
 ## Firewall
 
-Other devices need inbound UDP 1900 (discovery) and inbound TCP to the server's port. On Windows allow the program,
+Other devices need inbound UDP 1900 (discovery) and inbound TCP to the server's port; with FTP also to its port and to
+the ports FTP picks for transfers, which a rule for the program covers. On Windows allow the program,
 in a terminal started as administrator:
 
 ```

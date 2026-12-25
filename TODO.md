@@ -185,6 +185,17 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Version 0.9.0
 - [ ] Large PNG files are slow too (about 17 s for 100 MB, rare): their size stands at the start of the file
 
+## Adding and deleting files (web page and FTP)
+
+- [x] Upload and delete on the web page, FTP server, both off by default with one login
+- [x] Command line, `service install` and launcher store a password hash only
+- [x] Checked by the user with the installed service: upload on the web page, FTP, new files appearing in the page
+- [ ] Untested: another device, Explorer, WinSCP, Firefox, the launcher's new fields by hand, Linux
+- [x] A setup page for these settings; an upgrade keeps them
+- [x] FTP on port 21 by default on Windows
+- [ ] Untested: an upgrade with the password left empty, and that the password stays out of the installer's log
+- [ ] An empty shared folder cannot be uploaded into on the web page
+
 ## Test devices
 
 - BubbleUPnP on an Android phone is available for future tests (controller and renderer checks)

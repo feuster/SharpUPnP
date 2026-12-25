@@ -517,7 +517,8 @@ Also usable with plain commands for scripts and headless hosts; `watch <renderer
 - GENA `CALLBACK` must be HTTP and resolve to the subscriber's own address
   ([CVE-2020-12695, CallStranger](https://nvd.nist.gov/vuln/detail/CVE-2020-12695)). Cap subscriptions.
 - Validate the `Host` header against own addresses (DNS rebinding); `localhost` only on loopback.
-- Web page (media server, on unless switched off): read-only, open to the local network like UPnP itself. Pages and
+- Web page (media server, on unless switched off): reading is open to the local network like UPnP itself; changing
+  files is off unless switched on and needs a login (below). Pages and
   `api/browse` and `api/search` below `web/`, with a Content-Security-Policy of `'self'`; for the stations and channels
   of playlists, media and `fetch` may also reach `http` and `https`, and media and workers `blob:` (hls.js, which is
   part of the page). Scripts stay `'self'`. Also served on 127.0.0.1 and ::1, where only page, media and artwork are
@@ -530,6 +531,13 @@ Also usable with plain commands for scripts and headless hosts; `watch <renderer
 - Media is served by opaque ID only, inside configured roots, without following links out of them.
 - A playlist can name only files that the scan found; its paths are never opened or probed. Its `http`/`https`
   addresses are published without being fetched.
+- Changing files (`FileAccessOptions`, off by default: web page and/or FTP) goes through `FileStore` alone. A path is
+  matched level by level against the real entries of the shares, so `..`, short names, streams and links lead nowhere;
+  names are checked, only published file types are taken, nothing is overwritten, an upload is written beside its place
+  and renamed when complete. `LoginGuard` compares a PBKDF2 hash, delays and blocks guessers. The web calls take the
+  token from a header, never a cookie, and refuse a foreign `Origin`; HTTP, so unencrypted. FTP requires TLS unless
+  `FtpPlain` (port 21 on Windows, 2121 elsewhere), serves passive mode only, takes a data connection only from the control connection's address, and only the
+  local subnets. A change is patched into the library at once, also while a scan runs.
 - The renderer fetches only `http`/`https` URIs; `file:` and other schemes are rejected.
 - Treat all remote XML, headers and metadata as untrusted: size limits, no DTDs.
 

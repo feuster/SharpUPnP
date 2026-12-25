@@ -176,6 +176,16 @@ return 0;
 
 ### Your own content
 
+To let users add and delete files of a `FolderLibrary`, set `FileAccess` (off otherwise): `WebUpload` answers the
+upload calls of the web page, `Ftp` starts an FTP server; both need `User` and `PasswordHash`.
+
+```csharp
+builder.Services.AddUpnpMediaServer<FolderLibrary>(o => o.FileAccess = new FileAccessOptions
+{
+    Ftp = true, User = "name", PasswordHash = Upnp.Core.PasswordHash.Create("password"),
+});
+```
+
 A web interface is optional: give the server your pages, and they are served below `web/` and on `localhost`. They get
 the library's content as JSON from `api/browse?id=&start=` and `api/search?q=&start=`, and from `api/status` how far a `FolderLibrary` is with reading
 (`scanning`, `listing`, `files`, `total`, `update`). Everyone who reaches the server can use them.

@@ -9,7 +9,7 @@ The project is before release 1.0: the libraries and apps work, hardening is sti
 
 | App | What it does |
 |---|---|
-| [Media server](apps/Upnp.App.MediaServer/README.md) | Publishes folders of audio, video and images with their playlists (music, internet radio, TV), also as a web page, which plays TV in Firefox too (with [hls.js](THIRD-PARTY-NOTICES.md)) and more files, with their subtitles, with an installed [ffmpeg](apps/Upnp.App.MediaServer/README.md#conversion-with-ffmpeg). Runs as a Windows service or systemd unit. |
+| [Media server](apps/Upnp.App.MediaServer/README.md) | Publishes folders of audio, video and images with their playlists (music, internet radio, TV), also as a web page (and, if switched on, lets you [upload and delete files](apps/Upnp.App.MediaServer/README.md#adding-and-deleting-files) there or by FTP), which plays TV in Firefox too (with [hls.js](THIRD-PARTY-NOTICES.md)) and more files, with their subtitles, with an installed [ffmpeg](apps/Upnp.App.MediaServer/README.md#conversion-with-ffmpeg). Runs as a Windows service or systemd unit. |
 | [Media server launcher](apps/Upnp.App.MediaServer.Launcher/README.md) | A window for all settings of the media server; starts it or installs it as a service. As a tray icon it reaches the installed service. |
 | [Media player](apps/Upnp.App.MediaPlayer/README.md) | A renderer with a window, which can also browse media servers by itself. |
 | [Controller](apps/Upnp.App.Controller/README.md) | Command line control point: find devices, browse, play. |
@@ -92,6 +92,7 @@ On Linux, the player needs VLC's libraries; see its [README](apps/Upnp.App.Media
 ## Security
 
 UPnP has no authentication. Use these apps only in a network you trust, and do not expose them to the Internet.
+Uploading and deleting files (web page or FTP) is off until switched on and needs a password.
 
 ## Documentation
 

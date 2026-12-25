@@ -31,8 +31,16 @@ service get the same:
 - the port of the web page, 1 to 65535; empty shares port 8290 with the device. A silent setup takes `WEBPORT=`,
   `MEDIAFOLDER=`, `MEDIAFOLDER2=` to `MEDIAFOLDER8=` and `FFMPEG=`.
 
+With the *Windows service* feature a third page switches on
+[uploading and deleting files](../apps/Upnp.App.MediaServer/README.md#adding-and-deleting-files): web page, FTP, FTP
+port, FTP without TLS, user name and password. It goes to the service only, never to the start menu entry. The password
+is stored as a hash; left empty, the one of an earlier installation is kept. User name and password must hold no
+quotation mark and not end in a backslash. A silent setup takes `WEBUPLOAD=true`, `FTP=true`, `FTPPLAIN=true`,
+`FTPPORT=`, `UPLOADUSER=` and `UPLOADPASSWORD=`.
+
 With the *Windows service* feature installed, an upgrade installs the service again with the values saved by the setup:
-settings changed with the launcher are lost then.
+settings changed with the launcher are lost then, the upload and FTP switches and user name among them (the password's
+hash is kept).
 
 *Change* asks only when a feature is added: to change the settings of an installed service, remove the service and add
 it again.
