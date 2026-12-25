@@ -14,9 +14,9 @@ below).
 | [ATL (z440.atl.core)](https://github.com/Zeugma440/atldotnet) | MIT | media server |
 | [Ude.NetStandard](https://github.com/yinyue200/ude) | MPL-1.1, GPL-2.0 or LGPL-2.1 | media server |
 | [Spectre.Console](https://github.com/spectreconsole/spectre.console) | MIT | controller |
-| [Avalonia](https://github.com/AvaloniaUI/Avalonia), MicroCom, Tmds.DBus.Protocol | MIT | player, server launcher |
-| [SkiaSharp and HarfBuzzSharp](https://github.com/mono/SkiaSharp) with Skia and HarfBuzz | MIT, BSD-3-Clause | player, server launcher |
-| [ANGLE](https://chromium.googlesource.com/angle/angle) | BSD-3-Clause | player, server launcher (Windows) |
+| [Avalonia](https://github.com/AvaloniaUI/Avalonia), MicroCom, Tmds.DBus.Protocol | MIT | player, controller window, server launcher |
+| [SkiaSharp and HarfBuzzSharp](https://github.com/mono/SkiaSharp) with Skia and HarfBuzz | MIT, BSD-3-Clause | player, controller window, server launcher |
+| [ANGLE](https://chromium.googlesource.com/angle/angle) | BSD-3-Clause | player, controller window, server launcher (Windows) |
 | [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) | MIT | player |
 | [LibVLCSharp](https://code.videolan.org/videolan/LibVLCSharp) | LGPL-2.1-or-later | player |
 | [LibVLC](https://code.videolan.org/videolan/vlc) 3.0.24, Copyright VideoLAN | LGPL-2.1-or-later | player (Windows) |

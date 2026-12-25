@@ -33,7 +33,7 @@ service_exists() { [ -e /etc/systemd/system/upnp-mediaserver.service ]; }
 
 if [ -n "$uninstall" ]; then
   if service_exists && [ -x "$server" ]; then "$server" service uninstall; fi
-  rm -f "$bin/sharpupnp-server" "$bin/sharpupnp-launcher" "$bin/sharpupnp-controller" "$bin/sharpupnp-player" \
+  rm -f "$bin/sharpupnp-server" "$bin/sharpupnp-launcher" "$bin/sharpupnp-controller" "$bin/sharpupnp-controller-gui" "$bin/sharpupnp-player" \
     "$desktop" "$launcher_desktop"
   rm -rf /opt/sharpupnp
   echo "Removed."
@@ -83,6 +83,7 @@ Categories=AudioVideo;Settings;
 ENTRY
 fi
 ln -sfn "$target/controller/Upnp.App.Controller" "$bin/sharpupnp-controller"
+ln -sfn "$target/controller/Upnp.App.Controller.Gui" "$bin/sharpupnp-controller-gui"
 if [ -x "$target/media-player/Upnp.App.MediaPlayer" ]; then
   ln -sfn "$target/media-player/Upnp.App.MediaPlayer" "$bin/sharpupnp-player"
   mkdir -p "$(dirname "$desktop")"

@@ -57,7 +57,7 @@ function New-TarGz([string] $Folder, [string] $Archive) {
         foreach ($item in Get-ChildItem $Folder -Recurse -File) {
             $name = [IO.Path]::GetRelativePath($parent, $item.FullName).Replace('\', '/')
             $entry = [Formats.Tar.PaxTarEntry]::new([Formats.Tar.TarEntryType]::RegularFile, $name)
-            $runs = $item.Name -match '^(Upnp\.App\.(MediaServer(\.Launcher)?|MediaPlayer|Controller)|createdump|install\.sh)$'
+            $runs = $item.Name -match '^(Upnp\.App\.(MediaServer(\.Launcher)?|MediaPlayer|Controller(\.Gui)?)|createdump|install\.sh)$'
             $entry.Mode = [IO.UnixFileMode]$(if ($runs) { 493 } else { 420 }) # 0755 : 0644
             $entry.DataStream = $item.OpenRead()
             try { $tar.WriteEntry($entry) } finally { $entry.DataStream.Dispose() }
@@ -77,7 +77,7 @@ foreach ($target in $Rid) {
 
     # Project = folder. The launcher goes beside the server, where it looks for it.
     $apps = [ordered]@{ 'MediaServer' = 'media-server'; 'MediaServer.Launcher' = 'media-server'
-        'Controller' = 'controller' }
+        'Controller' = 'controller'; 'Controller.Gui' = 'controller' }
     # The player is set up for the LibVLC of Windows and Linux only.
     if (-not $target.StartsWith('osx')) { $apps['MediaPlayer'] = 'media-player' }
     foreach ($app in $apps.GetEnumerator()) {

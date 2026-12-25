@@ -214,7 +214,13 @@
       <Component Directory="ControllerDir">
         <RemoveFolder Id="RemoveMenuController" Directory="MenuFolder" On="uninstall" />
         <File Id="ControllerExe" Source="$(var.Staging)\controller\Upnp.App.Controller.exe" KeyPath="yes">
-          <Shortcut Id="ControllerShortcut" Icon="ControllerIcon.exe" Name="SharpUPnP Controller" Directory="MenuFolder" Advertise="yes"
+          <Shortcut Id="ControllerShortcut" Icon="ControllerIcon.exe" Name="SharpUPnP Controller (command line)" Directory="MenuFolder" Advertise="yes"
+                    WorkingDirectory="ControllerDir" />
+        </File>
+      </Component>
+      <Component Directory="ControllerDir">
+        <File Id="ControllerGuiExe" Source="$(var.Staging)\controller\Upnp.App.Controller.Gui.exe" KeyPath="yes">
+          <Shortcut Id="ControllerGuiShortcut" Icon="ControllerIcon.exe" Name="SharpUPnP Controller" Directory="MenuFolder" Advertise="yes"
                     WorkingDirectory="ControllerDir" />
         </File>
       </Component>
@@ -252,7 +258,7 @@
         <ComponentGroupRef Id="PlayerFirewall" />
       </Feature>
     </Feature>
-    <Feature Id="Controller" Title="Controller" Description="Command line control point." AllowAdvertise="no">
+    <Feature Id="Controller" Title="Controller" Description="Control point: a window and a command line program." AllowAdvertise="no">
       <ComponentGroupRef Id="Controller" />
       <ComponentGroupRef Id="Notices" />
     </Feature>
