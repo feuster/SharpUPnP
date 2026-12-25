@@ -58,7 +58,9 @@ public sealed class InstalledServiceTests
             """;
 
         var settings = Service(@"""--MediaServer:Folders:0=C:\My Music"" --MediaServer:FFmpegPath=C:\Bin\ffmpeg.exe "
-            + "--MediaServer:WebPort=80", file).Window();
+            + "--MediaServer:WebPort=80 --MediaServer:WebUpload=true --MediaServer:Ftp=True "
+            + "--MediaServer:FtpPlain=false --MediaServer:FtpPort=2200 --MediaServer:User=me "
+            + "--MediaServer:PasswordHash=pbkdf2-sha256.600000.a+b=.c/d=", file).Window();
 
         Assert.Equal(Program, settings.Program);
         // The command line replaces the file's first folder; the second stays.
@@ -69,6 +71,12 @@ public sealed class InstalledServiceTests
         Assert.True(settings.WebPage);
         Assert.Equal(@"C:\Bin\ffmpeg.exe", settings.FFmpegPath);
         Assert.Equal("", settings.RescanInterval);
+        Assert.True(settings.WebUpload);
+        Assert.True(settings.Ftp);
+        Assert.False(settings.FtpPlain);
+        Assert.Equal("2200", settings.FtpPort);
+        Assert.Equal("me", settings.User);
+        Assert.Equal("pbkdf2-sha256.600000.a+b=.c/d=", settings.PasswordHash);
     }
 
     [Theory]

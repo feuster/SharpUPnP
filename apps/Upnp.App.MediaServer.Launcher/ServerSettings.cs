@@ -19,6 +19,13 @@ internal sealed record ServerSettings
     public string FFmpegPath { get; init; } = "";
     public string StateDirectory { get; init; } = "";
     public string RescanInterval { get; init; } = "";
+    public bool WebUpload { get; init; }
+    public bool Ftp { get; init; }
+    public bool FtpPlain { get; init; }
+    public string FtpPort { get; init; } = "";
+    public string User { get; init; } = "";
+    /// <summary>The password itself is never held or saved.</summary>
+    public string PasswordHash { get; init; } = "";
 
     public static string DefaultFile => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ProductInfo.Name,
@@ -30,6 +37,10 @@ internal sealed record ServerSettings
         if (!Folders.Any(f => !string.IsNullOrWhiteSpace(f))) return "Name at least one media folder.";
         if (!IsPort(Port)) return "The port must be a number from 0 to 65535.";
         if (!IsPort(WebPort)) return "The web port must be a number from 0 to 65535.";
+        if (!IsPort(FtpPort)) return "The FTP port must be a number from 1 to 65535.";
+        if ((WebUpload || Ftp) && (User.Length == 0 || PasswordHash.Length == 0))
+            return "Upload and FTP need a user name and a password.";
+        if (WebUpload && !WebPage) return "Upload on the web page needs the web page.";
         if (RescanInterval.Length > 0
             && (!TimeSpan.TryParseExact(RescanInterval, @"hh\:mm\:ss", CultureInfo.InvariantCulture, out var every)
                 || (every > TimeSpan.Zero && every < TimeSpan.FromMinutes(1))))
@@ -57,6 +68,16 @@ internal sealed record ServerSettings
         Value("FFmpegPath", FFmpegPath);
         Value("StateDirectory", StateDirectory);
         Value("RescanInterval", RescanInterval);
+        // Always said, so that a box without a tick switches off what appsettings.json switches on.
+        Value("WebUpload", WebUpload ? "true" : "false");
+        Value("Ftp", Ftp ? "true" : "false");
+        Value("FtpPlain", FtpPlain ? "true" : "false");
+        if (Ftp) Value("FtpPort", FtpPort);
+        if (WebUpload || Ftp)
+        {
+            Value("User", User);
+            Value("PasswordHash", PasswordHash);
+        }
         return arguments;
 
         void Value(string name, string value)

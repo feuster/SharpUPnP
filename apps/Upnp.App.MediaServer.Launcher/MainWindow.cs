@@ -12,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Upnp.Core;
 using Upnp.Ssdp;
 
 namespace Upnp.App.MediaServer.Launcher;
@@ -30,6 +31,14 @@ internal sealed class MainWindow : Window
     private readonly TextBox _ffmpeg = Box("ffmpeg program", "searched for");
     private readonly TextBox _state = Box("State folder", "default");
     private readonly TextBox _rescan = Box("Rescan interval", "01:00:00");
+    private readonly CheckBox _webUpload = new() { Content = "Upload and delete files on the web page" };
+    private readonly CheckBox _ftp = new() { Content = "Serve FTP (with TLS)" };
+    private readonly CheckBox _ftpPlain = new() { Content = "FTP also without TLS (needed by the Windows Explorer; readable in the network)" };
+    private readonly TextBox _ftpPort = Box("FTP port", OperatingSystem.IsWindows() ? "21" : "2121");
+    private readonly TextBox _user = Box("User name for upload and FTP");
+    private readonly TextBox _password = Box("Password for upload and FTP");
+    // Only the hash is kept: the password typed is turned into it when it is used.
+    private string _hash = "";
     private readonly TextBox _command = Box("Command line");
     private readonly TextBox _log = Box("Server log", lines: 8);
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
@@ -80,6 +89,13 @@ internal sealed class MainWindow : Window
         Row("ffmpeg program", _ffmpeg, Button("Browse for ffmpeg", () => PickFile(_ffmpeg)));
         Row("State folder", _state, Button("Browse for the state folder", PickState));
         Row("Rescan interval (hh:mm:ss)", _rescan);
+        rows.Children.Add(_webUpload);
+        rows.Children.Add(_ftp);
+        rows.Children.Add(_ftpPlain);
+        Row("FTP port", _ftpPort);
+        Row("User name for upload and FTP", _user);
+        _password.PasswordChar = '•';
+        Row("Password for upload and FTP", _password);
         Row("Command line (in PowerShell, put & before it)", _command, Button("Copy", Copy));
         rows.Children.Add(new StackPanel
         {
@@ -100,9 +116,11 @@ internal sealed class MainWindow : Window
         Content = new ScrollViewer { Content = rows };
 
         Show(LoadSettings());
-        foreach (var box in new[] { _program, _folders, _name, _port, _webPort, _ffmpeg, _state, _rescan })
+        foreach (var box in new[] { _program, _folders, _name, _port, _webPort, _ffmpeg, _state, _rescan,
+            _ftpPort, _user, _password })
             box.TextChanged += (_, _) => Preview();
-        _webPage.IsCheckedChanged += (_, _) => Preview();
+        foreach (var check in new[] { _webPage, _webUpload, _ftp, _ftpPlain })
+            check.IsCheckedChanged += (_, _) => Preview();
         Preview();
         if (_fromService && _status.Text is not { Length: > 0 })
             _status.Text = "These are the values of the installed service.";
@@ -169,6 +187,13 @@ internal sealed class MainWindow : Window
         _ffmpeg.Text = settings.FFmpegPath;
         _state.Text = settings.StateDirectory;
         _rescan.Text = settings.RescanInterval;
+        _webUpload.IsChecked = settings.WebUpload;
+        _ftp.IsChecked = settings.Ftp;
+        _ftpPlain.IsChecked = settings.FtpPlain;
+        _ftpPort.Text = settings.FtpPort;
+        _user.Text = settings.User;
+        _hash = settings.PasswordHash;
+        _password.PlaceholderText = _hash.Length > 0 ? "set; type to change" : "none set";
         var adapters = NetworkInterfaceProvider.GetAdapters().Select(a => a.Name).ToList();
         // A chosen adapter that is not there now stays in the list, or saving would lose it.
         foreach (var name in adapters.Union(settings.Interfaces))
@@ -198,6 +223,13 @@ internal sealed class MainWindow : Window
         FFmpegPath = Text(_ffmpeg),
         StateDirectory = Text(_state),
         RescanInterval = Text(_rescan),
+        WebUpload = _webUpload.IsChecked == true,
+        Ftp = _ftp.IsChecked == true,
+        FtpPlain = _ftpPlain.IsChecked == true,
+        FtpPort = Text(_ftpPort),
+        User = Text(_user),
+        // A stand-in until it is used: making the hash at every letter would take too long.
+        PasswordHash = _password.Text is { Length: > 0 } ? "(made when used)" : _hash,
     };
 
     private static string Text(TextBox box) => box.Text?.Trim() ?? "";
@@ -227,17 +259,31 @@ internal sealed class MainWindow : Window
     // Null, with the reason shown, when there is nothing that could be run.
     private (ServerSettings Settings, IReadOnlyList<string> Arguments)? Ready()
     {
+        TakePassword();
         var settings = Read();
         Preview();
         if (_command.Text is not { Length: > 0 }) return null;
         if (!File.Exists(settings.Program)) _status.Text = "Choose the server program.";
+        // The message is far below: the field it is about comes into view with the focus.
+        if ((settings.WebUpload || settings.Ftp) && settings.User.Length == 0) _user.Focus();
+        else if ((settings.WebUpload || settings.Ftp) && settings.PasswordHash.Length == 0) _password.Focus();
         if (_status.Text is { Length: > 0 }) return null;
         Save();
         return (settings, Arguments(settings));
     }
 
+    // What is saved, copied or run holds the hash of the password typed, never a stand-in.
+    private void TakePassword()
+    {
+        if (_password.Text is not { Length: > 0 } password) return;
+        _hash = PasswordHash.Create(password);
+        _password.Text = "";
+        _password.PlaceholderText = "set; type to change";
+    }
+
     private void Save()
     {
+        TakePassword();
         try
         {
             Read().Save(ServerSettings.DefaultFile);
@@ -387,6 +433,11 @@ internal sealed class MainWindow : Window
 
     private async void Copy()
     {
+        if (_password.Text is { Length: > 0 })
+        {
+            TakePassword();
+            Preview();
+        }
         if (Clipboard is { } clipboard) await clipboard.SetTextAsync(_command.Text);
     }
 }

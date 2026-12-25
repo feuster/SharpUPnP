@@ -5,12 +5,15 @@ namespace Upnp.App.MediaServer.Launcher.Tests;
 
 public class ServerSettingsTests
 {
+    private static readonly string[] Off =
+        ["--MediaServer:WebUpload=false", "--MediaServer:Ftp=false", "--MediaServer:FtpPlain=false"];
+
     [Fact]
     public void Empty_fields_are_left_to_the_file()
     {
         var arguments = new ServerSettings { Folders = ["a", " ", "b"] }.Arguments([], []);
 
-        Assert.Equal(["--MediaServer:Folders:0=a", "--MediaServer:Folders:1=b", "--MediaServer:WebPage=true"],
+        Assert.Equal(["--MediaServer:Folders:0=a", "--MediaServer:Folders:1=b", "--MediaServer:WebPage=true", .. Off],
             arguments);
     }
 
@@ -20,7 +23,7 @@ public class ServerSettingsTests
         var arguments = new ServerSettings { Folders = ["a"] }.Arguments([0, 1, 8], [0]);
 
         Assert.Equal(["--MediaServer:Folders:0=a", "--MediaServer:Folders:1=", "--MediaServer:Folders:8=",
-            "--MediaServer:Interfaces:0=", "--MediaServer:WebPage=true"], arguments);
+            "--MediaServer:Interfaces:0=", "--MediaServer:WebPage=true", .. Off], arguments);
     }
 
     [Theory]
@@ -78,5 +81,22 @@ public class ServerSettingsTests
         Assert.Equal(settings.Arguments([], []), loaded.Arguments([], []));
         Assert.False(ServerSettings.Load(Path.Combine(folder, "none.json")).Folders.Any());
         Directory.Delete(folder, recursive: true);
+    }
+
+    [Fact]
+    public void Upload_and_ftp_need_a_login_and_pass_the_hash_on()
+    {
+        var on = new ServerSettings { Ftp = true, WebUpload = true };
+        Assert.NotNull(on.Problem());
+        Assert.NotNull((on with { User = "me", PasswordHash = "h", WebPage = false }).Problem());
+        var arguments = (on with { User = "me", PasswordHash = "h" }).Arguments([], []);
+        Assert.Contains("--MediaServer:Ftp=true", arguments);
+        Assert.Contains("--MediaServer:WebUpload=true", arguments);
+        Assert.Contains("--MediaServer:PasswordHash=h", arguments);
+        var off = new ServerSettings { User = "me", PasswordHash = "h" }.Arguments([], []);
+        Assert.Contains("--MediaServer:Ftp=false", off);
+        Assert.Contains("--MediaServer:WebUpload=false", off);
+        Assert.Contains("--MediaServer:FtpPlain=false", off);
+        Assert.DoesNotContain(off, a => a.Contains("User", StringComparison.Ordinal));
     }
 }

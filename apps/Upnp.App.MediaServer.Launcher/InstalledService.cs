@@ -112,6 +112,12 @@ internal sealed record InstalledService(string Program, bool WebPage, int Port, 
             FFmpegPath = Value("FFmpegPath"),
             StateDirectory = Value("StateDirectory"),
             RescanInterval = Value("RescanInterval"),
+            WebUpload = bool.TryParse(Value("WebUpload"), out var upload) && upload,
+            Ftp = bool.TryParse(Value("Ftp"), out var ftp) && ftp,
+            FtpPlain = bool.TryParse(Value("FtpPlain"), out var plain) && plain,
+            FtpPort = Value("FtpPort"),
+            User = Value("User"),
+            PasswordHash = Value("PasswordHash"),
         };
     }
 
