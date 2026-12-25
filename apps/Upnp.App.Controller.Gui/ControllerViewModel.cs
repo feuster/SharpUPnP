@@ -41,7 +41,9 @@ public sealed class ControllerViewModel : ObservableObject
     private Browse? _browse;
     private CancellationTokenSource _listing = new();
     private IReadOnlyList<Entry> _entries = [];
-    private bool _isBusy, _isPlaying, _isMuted, _seeking, _polling, _sending;
+    private bool _isBusy, _isPlaying, _isMuted, _seeking, _sought, _sending;
+    // The question to the renderer that is under way.
+    private CancellationTokenSource? _poll;
     private double _position, _duration;
     private int _volume;
     private string _message = "", _state = "", _title = "";
@@ -81,6 +83,9 @@ public sealed class ControllerViewModel : ObservableObject
     public bool CanGoBack => _path.Count > 0;
     public string Path => string.Join(" / ", _path.Reverse().Select(p => p.Title));
 
+    /// <summary>The folder that was left by going up: the list stands on it again.</summary>
+    public string? CameFrom { get; private set; }
+
     public Server? Server
     {
         get => _server;
@@ -88,6 +93,7 @@ public sealed class ControllerViewModel : ObservableObject
         {
             if (!SetProperty(ref _server, value)) return;
             _path.Clear();
+            CameFrom = null;
             Moved();
             _ = ConnectAsync();
         }
@@ -142,20 +148,30 @@ public sealed class ControllerViewModel : ObservableObject
 
     public async Task EndSeekAsync()
     {
+        // Releasing the slider ends the drag too: only the first of the two seeks.
         if (!_seeking) return;
-        var to = TimeSpan.FromSeconds(_position);
-        await SendAsync((r, ct) => r.Transport.SeekAsync(to, ct));
         _seeking = false;
+        var to = TimeSpan.FromSeconds(_position);
+        _sought = true;
+        try
+        {
+            await SendAsync((r, ct) => r.Transport.SeekAsync(to, ct));
+        }
+        finally
+        {
+            _sought = false;
+        }
+        await PollAsync();
     }
 
     /// <summary>Asks the renderer what it does.</summary>
     public async Task PollAsync()
     {
-        if (_renderer is not { } renderer || _polling) return;
-        _polling = true;
+        if (_renderer is not { } renderer || _poll is not null) return;
+        using var limit = new CancellationTokenSource(Limit);
+        _poll = limit;
         try
         {
-            using var limit = new CancellationTokenSource(Limit);
             var state = await renderer.Transport.GetStateAsync(limit.Token);
             var at = await renderer.Transport.GetPositionAsync(limit.Token);
             var volume = renderer.Rendering is null ? null : await renderer.Rendering.GetVolumeAsync(limit.Token);
@@ -171,7 +187,7 @@ public sealed class ControllerViewModel : ObservableObject
             // Someone else started something else: the title is not its name.
             if (_uri is not null && at.Uri is { Length: > 0 } now && now != _uri) (_uri, Title) = (null, "");
             SetDuration(at.Duration?.TotalSeconds ?? 0);
-            if (!_seeking && at.Position is { } position) SetPosition(position.TotalSeconds);
+            if (!_seeking && !_sought && at.Position is { } position) SetPosition(position.TotalSeconds);
             if (volume is { } percent && !_sending) SetProperty(ref _volume, percent, nameof(Volume));
             if (mute is { } muted) IsMuted = muted;
         }
@@ -181,7 +197,7 @@ public sealed class ControllerViewModel : ObservableObject
         }
         finally
         {
-            _polling = false;
+            if (_poll == limit) _poll = null;
         }
     }
 
@@ -197,7 +213,9 @@ public sealed class ControllerViewModel : ObservableObject
             var (server, renderer) = (Server?.Name, Renderer?.Name);
             Servers = found.Servers;
             Renderers = found.Renderers;
-            Renderer = found.Renderers.FirstOrDefault(r => r.Name == renderer) ?? found.Renderers.FirstOrDefault();
+            // Never one of several by itself: it would play in a room nobody chose.
+            Renderer = found.Renderers.FirstOrDefault(r => r.Name == renderer)
+                ?? (found.Renderers.Count == 1 ? found.Renderers[0] : null);
             Server = found.Servers.FirstOrDefault(s => s.Name == server) ?? found.Servers.FirstOrDefault();
             IsBusy = false;
             if (found.Servers.Count == 0 || found.Renderers.Count == 0)
@@ -270,6 +288,7 @@ public sealed class ControllerViewModel : ObservableObject
         if (entry.Object is not DidlItem item) 
         {
             _path.Push((entry.Object.Id, entry.Title));
+            CameFrom = null;
             Moved();
             return ListAsync();
         }
@@ -278,7 +297,8 @@ public sealed class ControllerViewModel : ObservableObject
 
     private Task BackAsync()
     {
-        if (!_path.TryPop(out _)) return Task.CompletedTask;
+        if (!_path.TryPop(out var left)) return Task.CompletedTask;
+        CameFrom = left.Id;
         Moved();
         return ListAsync();
     }
@@ -288,7 +308,7 @@ public sealed class ControllerViewModel : ObservableObject
         Message = "";
         if (_renderer is null)
         {
-            Message = "There is no renderer to play on.";
+            Message = "Choose a renderer first.";
             return;
         }
         if (item.Resources.FirstOrDefault(r => r.ProtocolInfo.Protocol == "http-get" && AVTransportClient.IsWeb(r.Uri))
@@ -349,6 +369,9 @@ public sealed class ControllerViewModel : ObservableObject
 
     private void Forget()
     {
+        // A renderer that hangs must not hold up the questions to the next.
+        _poll?.Cancel();
+        _poll = null;
         _seeking = false;
         _uri = null;
         Title = State = Message = "";

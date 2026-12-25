@@ -13,16 +13,31 @@ public sealed partial class MainWindow : Window
 {
     private const int VolumeStep = 5;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly ListBox _list;
+    // A folder was opened or left: its list gets the keyboard, which is lost with the old entries.
+    private bool _refocus;
 
     public MainWindow()
     {
         AvaloniaXamlLoader.Load(this);
-        var list = this.FindControl<ListBox>("Entries")!;
+        var list = _list = this.FindControl<ListBox>("Entries")!;
+        list.PropertyChanged += (_, change) =>
+        {
+            // A list fills after it is shown.
+            if (change.Property == ItemsControl.ItemsSourceProperty || change.Property == ItemsControl.ItemCountProperty)
+                Dispatcher.UIThread.Post(Refocus);
+        };
+        this.FindControl<Button>("Back")!.Click += (_, _) => _refocus = true;
         list.DoubleTapped += (_, e) => Open(list, e.Source);
         list.AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.Key != Key.Enter) return;
-            Open(list, e.Source);
+            if (e.Key == Key.Enter) Open(list, e.Source);
+            else if (e.Key == Key.Back && Model is { CanGoBack: true } model)
+            {
+                _refocus = true;
+                model.BackCommand.Execute(null);
+            }
+            else return;
             e.Handled = true;
         // The list marks Enter as its own, to select.
         }, handledEventsToo: true);
@@ -58,7 +73,28 @@ public sealed partial class MainWindow : Window
     private void Open(ListBox list, object? source)
     {
         if ((source as Control)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { DataContext: Entry entry })
+        {
+            _refocus = entry.IsFolder;
             Model?.OpenCommand.Execute(entry);
+        }
+    }
+
+    private void Refocus()
+    {
+        if (!_refocus || Model is not { } model) return;
+        var at = model.CameFrom is { } id ? model.Entries.ToList().FindIndex(e => e.Object.Id == id) : 0;
+        // Not there yet, or an empty folder: the list itself keeps the keyboard, so that Backspace leads out.
+        if (_list.ItemCount == 0 || at < 0 && model.IsBusy)
+        {
+            _list.Focus(NavigationMethod.Directional);
+            return;
+        }
+        _refocus = false;
+        at = Math.Max(0, at);
+        _list.SelectedIndex = at;
+        _list.ScrollIntoView(at);
+        _list.UpdateLayout();
+        _list.ContainerFromIndex(at)?.Focus(NavigationMethod.Directional);
     }
 
     private void OnKey(object? sender, KeyEventArgs e)

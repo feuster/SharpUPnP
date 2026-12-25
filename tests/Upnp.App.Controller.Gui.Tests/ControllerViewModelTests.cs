@@ -23,6 +23,14 @@ public sealed class ControllerViewModelTests
         Assert.Equal("Film", model.Title);
         Assert.True(model.IsPlaying);
         Assert.Equal("0:10 / 1:00", model.Time);
+        // Releasing the slider also ends the drag: one seek.
+        model.BeginSeek();
+        model.Position = 30;
+        await Task.WhenAll(model.EndSeekAsync(), model.EndSeekAsync());
+        Assert.Equal(1, transport.Seeks);
+        await model.BackCommand.ExecuteAsync(null);
+        Assert.Equal("1", model.CameFrom);
+
         await model.PlayPauseCommand.ExecuteAsync(null);
         Assert.False(model.IsPlaying);
 
@@ -42,6 +50,17 @@ public sealed class ControllerViewModelTests
         await model.StopCommand.ExecuteAsync(null);
 
         Assert.Equal("no answer", model.Message);
+    }
+
+    [Fact]
+    public async Task Of_several_renderers_none_is_chosen_by_itself()
+    {
+        var two = new Devices([], [new("A", new FakeTransport(), null), new("B", new FakeTransport(), null)]);
+        var model = new ControllerViewModel(_ => Task.FromResult(two));
+
+        await model.RefreshCommand.ExecuteAsync(null);
+
+        Assert.Null(model.Renderer);
     }
 
     private static ControllerViewModel Model(FakeTransport transport)
@@ -70,7 +89,8 @@ public sealed class ControllerViewModelTests
         public Task PlayAsync(CancellationToken ct) => Do(() => _state = "PLAYING");
         public Task PauseAsync(CancellationToken ct) => Do(() => _state = "PAUSED_PLAYBACK");
         public Task StopAsync(CancellationToken ct) => Do(() => _state = "STOPPED");
-        public Task SeekAsync(TimeSpan position, CancellationToken ct) => Task.CompletedTask;
+        public Task SeekAsync(TimeSpan position, CancellationToken ct) => Do(() => Seeks++);
+        public int Seeks { get; private set; }
         public Task NextAsync(CancellationToken ct) => Task.CompletedTask;
         public Task PreviousAsync(CancellationToken ct) => Task.CompletedTask;
         public Task<string> GetStateAsync(CancellationToken ct) => Task.FromResult(_state);

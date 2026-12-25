@@ -25,7 +25,7 @@
         <StackPanel Orientation="Horizontal" Spacing="8">
           <TextBlock Name="RendererLabel" Text="Renderer" VerticalAlignment="Center" Classes="muted" />
           <ComboBox ItemsSource="{Binding Renderers}" SelectedItem="{Binding Renderer}" Width="260"
-                    AutomationProperties.LabeledBy="{Binding #RendererLabel}" PlaceholderText="No renderer" />
+                    AutomationProperties.LabeledBy="{Binding #RendererLabel}" PlaceholderText="Choose a renderer" />
         </StackPanel>
         <Button Content="Search again" Command="{Binding RefreshCommand}" />
       </WrapPanel>
@@ -58,7 +58,7 @@
     </Border>
     <StackPanel DockPanel.Dock="Top" Margin="12,12,12,8" Spacing="8">
       <StackPanel Orientation="Horizontal" Spacing="12">
-        <Button Content="Back" Command="{Binding BackCommand}" IsEnabled="{Binding CanGoBack}" />
+        <Button Name="Back" Content="Back" Command="{Binding BackCommand}" IsEnabled="{Binding CanGoBack}" />
         <TextBlock Text="{Binding Path}" VerticalAlignment="Center" Classes="muted" />
       </StackPanel>
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" AutomationProperties.Name="Loading" />
