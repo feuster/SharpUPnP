@@ -88,7 +88,12 @@ internal static class ServiceCommand
             }
             line.Append('\\', backslashes * 2).Append('"');
         }
-        return line.ToString();
+        // Windows takes 32767 characters at most, and sc.exe gets the line with its quotes escaped once more.
+        var text = line.ToString();
+        if (text.Length + text.Count(c => c == '"') > 32_000)
+            throw new ArgumentException("The settings are too long for a Windows service: name fewer media folders "
+                + "here, or list them in appsettings.json.");
+        return text;
     }
 
     /// <summary>The systemd unit that starts <paramref name="program"/>.</summary>

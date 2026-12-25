@@ -34,6 +34,14 @@ public class ServiceCommandTests
     }
 
     [Fact]
+    public void A_command_line_too_long_for_windows_is_refused()
+    {
+        var folders = Enumerable.Range(0, 1000).Select(i => $@"--MediaServer:Folders:{i}=C:\My Media\{i}");
+
+        Assert.Throws<ArgumentException>(() => ServiceCommand.WindowsCommandLine(@"C:\S\server.exe", folders));
+    }
+
+    [Fact]
     public void A_systemd_unit_escapes_what_systemd_would_expand()
     {
         var unit = ServiceCommand.Unit("/opt/sharp upnp/server", ["--MediaServer:Folders:0=/srv/50% $x \"q\""]);
