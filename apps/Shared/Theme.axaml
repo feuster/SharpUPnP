@@ -38,6 +38,14 @@
           <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#FFFFFF" />
           <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#FFFFFF" />
           <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBackground" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#D5DCE3" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#1F5F99" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#1F5F99" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="GroundBrush" Color="#10161D" />
@@ -72,6 +80,14 @@
           <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#10161D" />
           <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#10161D" />
           <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#10161D" />
+          <SolidColorBrush x:Key="ComboBoxBackground" Color="#1A232D" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#1A232D" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#1A232D" />
+          <SolidColorBrush x:Key="ComboBoxBackgroundUnfocused" Color="#1A232D" />
+          <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#1A232D" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#2C3946" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#7DB8EE" />
+          <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#7DB8EE" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
 
