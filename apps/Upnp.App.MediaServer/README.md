@@ -136,7 +136,9 @@ these with ffmpeg (below), else download them.
 Music and videos of the listed folder or playlist play one after another, with previous, next and repeat (off, one,
 all). Radio and TV come straight from their stations to the browser. Where the browser cannot play TV (HLS) by itself,
 as Firefox on a computer, the page does it with [hls.js](https://github.com/video-dev/hls.js); the station then has to
-allow other web pages to fetch it (CORS), which not every one does. Channel logos are not shown.
+allow other web pages to fetch it (CORS), which not every one does. A channel with several sound tracks offers them
+above the picture there, not in full screen; browsers with HLS of their own (Chrome, Edge, Safari) do not.
+Channel logos are not shown.
 
 Everyone in the network who reaches the server can use the page, as with UPnP itself.
 

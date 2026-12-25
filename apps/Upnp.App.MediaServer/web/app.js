@@ -205,7 +205,8 @@ function failed(container, item, text) {
   const video = container.querySelector('video');
   if (video) { stopConverted(video); video.onerror = null; video.removeAttribute('src'); video.load(); }
   container.replaceChildren(element('p', { className: 'problem',
-    textContent: text || 'This browser cannot show this file. Download it and open it with another program.' }),
+    textContent: text || (isStream(item) ? item.title + ' cannot be played.'
+      : 'This browser cannot show this file. Download it and open it with another program.') }),
     ...(isStream(item) ? [] : [element('a', { className: 'action primary', textContent: 'Download', href: link(item.url),
       download: fileName(item) })]));
 }
@@ -451,7 +452,17 @@ async function playChannel(video, item) {
     if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !recovered) { recovered = true; return hls.recoverMediaError(); }
     failed(stage, item, item.title + ' cannot be played.');
   });
-  endings.set(video, () => hls.destroy());
+  const tracks = $('viewer-tracks');
+  // Only with a choice. The names are the station's own.
+  hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => {
+    tracks.replaceChildren(...hls.audioTracks.map((track, i) => element('option', { value: i,
+      textContent: track.name || track.lang || 'Audio ' + (i + 1) })));
+    tracks.value = hls.audioTrack;
+    tracks.hidden = hls.audioTracks.length < 2;
+  });
+  hls.on(Hls.Events.AUDIO_TRACK_SWITCHED, () => { tracks.value = hls.audioTrack; });
+  tracks.onchange = () => { hls.audioTrack = Number(tracks.value); };
+  endings.set(video, () => { tracks.hidden = true; tracks.onchange = null; tracks.replaceChildren(); hls.destroy(); });
   hls.loadSource(link(item.url));
   hls.attachMedia(video);
 }

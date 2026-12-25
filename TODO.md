@@ -129,7 +129,10 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Web page: TV with hls.js where the browser cannot play HLS itself
 - [x] Web page: in Firefox a double click on the video leaves full screen again (checked by the user, as is the sound
       of TV there)
-- [ ] Web page: TV not tried in Edge, Safari or on a phone; choice of the audio track with hls.js not offered or tried
+- [x] Web page: choice of the sound track of TV channels with hls.js (tried in Firefox)
+- [x] Web page: TV tried in Edge 159, which plays HLS itself
+- [ ] Web page: TV not tried in Safari or on a phone; no choice of the sound track where the browser plays HLS itself
+      (Chrome, Edge), which would need hls.js there too
 - [x] Playlists: sound of radio and TV in the player confirmed by the user
 - [ ] Playlists: other UPnP devices not tried with them
 - [x] Player: the log shows SOAP actions and GENA traffic
