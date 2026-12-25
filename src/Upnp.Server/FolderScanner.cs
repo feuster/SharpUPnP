@@ -34,6 +34,9 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
 {
     private const int MaxDepth = 32;
     private const string Song = "object.item.audioItem.musicTrack";
+    private const string Playlist = "object.container.playlistContainer";
+    private const string HlsType = "application/vnd.apple.mpegurl";
+    private readonly List<(string Id, FileInfo File)> _playlists = [];
 
     private Snapshot _previous = new();
     private Snapshot _next = new();
@@ -52,6 +55,7 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
             _previous = new();
             _next = new();
             _songs.Clear();
+            _playlists.Clear();
             _albumArtists.Clear();
         }
     }
@@ -85,6 +89,9 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
             }
         }
 
+        // Only now: an entry may name a file of any folder.
+        FillPlaylists(ct);
+
         Group(artists, "artist", "object.container.person.musicArtist", i => i.Artist);
         // Two albums of one title are told apart by their album artist. Without one they stay together, or the
         // tracks of a compilation would end up in an album each.
@@ -92,7 +99,9 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
             i => _albumArtists.GetValueOrDefault(i.Id));
         foreach (var container in new[] { folders, artists, albums }) Add(top.Id, container);
 
-        foreach (var list in _next.Children.Values) list.Sort(NaturalOrder);
+        // A playlist keeps its own order.
+        foreach (var (id, list) in _next.Children)
+            if (((DidlContainer)_next.Objects[id]).UpnpClass != Playlist) list.Sort(NaturalOrder);
         // Folders, Artists, Albums in this order, not by name.
         _next.Children["0"] = [_next.Objects["folders"], _next.Objects["artists"], _next.Objects["albums"]];
         foreach (var (id, list) in _next.Children)
@@ -156,7 +165,16 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
                 // Links could lead anywhere, so none is followed.
                 if (entry.LinkTarget is not null
                     || (entry.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0) continue;
-                if (entry is DirectoryInfo child)
+                if (entry is FileInfo list && Playlists.IsPlaylist(list.Name))
+                {
+                    var playlist = Container(Hash($"playlist|{root}|{Relative(root, list.FullName)}"), id,
+                        Path.GetFileNameWithoutExtension(list.Name), Playlist);
+                    // A changed playlist is a change too.
+                    _next.Files[list.FullName] = (list.Length, list.LastWriteTimeUtc, new());
+                    Add(id, playlist);
+                    _playlists.Add((playlist.Id, list));
+                }
+                else if (entry is DirectoryInfo child)
                 {
                     if (depth < MaxDepth && Folder(root, child, id, child.Name, depth + 1, ct) is { } found)
                         Add(id, found);
@@ -180,6 +198,105 @@ internal sealed class FolderScanner(IReadOnlyList<string> roots, ILogger logger,
         _next.Objects.Remove(id);
         _next.Children.Remove(id);
         return null;
+    }
+
+    private void FillPlaylists(CancellationToken ct)
+    {
+        if (_playlists.Count == 0) return;
+        // The files the scan found are all a playlist can name: nothing else is looked for on the disk.
+        var found = new Dictionary<string, DidlItem>(
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        foreach (var file in _next.Media.Values)
+            if (_next.Objects.GetValueOrDefault(Hash($"file|{file.Root}|{Relative(file.Root, file.Path)}")) is DidlItem item)
+                found[file.Path] = item;
+
+        foreach (var (id, file) in _playlists)
+        {
+            ct.ThrowIfCancellationRequested();
+            var missing = 0;
+            try
+            {
+                var index = 0;
+                DidlItem? Shared(string target) => Playlists.OtherReadings(target).Prepend(target)
+                    .Select(t => LocalPath(t, file.DirectoryName!) is { } path ? found.GetValueOrDefault(path) : null)
+                    .FirstOrDefault(item => item is not null);
+                foreach (var entry in Playlists.Read(file))
+                {
+                    var key = $"{id}|{index++}";
+                    var item = Remote(entry, id, key);
+                    if (item is null && Shared(entry.Target) is { } known)
+                        item = known with { Id = Hash($"{key}|{known.Id}"), ParentId = id };
+                    if (item is null)
+                    {
+                        missing++;
+                        continue;
+                    }
+                    _next.Objects[item.Id] = item;
+                    Add(id, item);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning(e, "{Path} cannot be read", file.FullName);
+            }
+            if (missing > 0)
+                logger.LogWarning("{Count} entries of {Path} name nothing that is shared", missing, file.FullName);
+            RemoveIfEmpty(id);
+        }
+    }
+
+    // A playlist without entries is not shown, nor a folder that only held such.
+    private void RemoveIfEmpty(string id)
+    {
+        while (_next.Children.TryGetValue(id, out var children) && children.Count == 0)
+        {
+            var parent = _next.Objects[id].ParentId;
+            if (parent == "0") return;
+            _next.Children[parent].RemoveAll(c => c.Id == id);
+            _next.Children.Remove(id);
+            _next.Objects.Remove(id);
+            id = parent;
+        }
+    }
+
+    private static DidlItem? Remote(PlaylistEntry entry, string parent, string key)
+    {
+        if (!Uri.TryCreate(entry.Target, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+            return null;
+        var (mime, kind) = uri.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase)
+            ? (HlsType, MediaKind.Video)
+            : MediaFormats.TryGet(uri.AbsolutePath, out var format) ? format
+            // A radio station's address often says nothing; most send MP3.
+            : ("audio/mpeg", MediaKind.Audio);
+        var upnpClass = kind switch
+        {
+            MediaKind.Audio => "object.item.audioItem.audioBroadcast",
+            MediaKind.Video => "object.item.videoItem.videoBroadcast",
+            _ => "object.item.imageItem.photo",
+        };
+        return new(Hash($"{key}|{uri.AbsoluteUri}"), parent, entry.Title ?? uri.Host, upnpClass,
+            [new(uri, new("http-get", "*", mime, "*"))]);
+    }
+
+    // Text work only. A share is refused before anything could ask the network about it.
+    private static string? LocalPath(string target, string folder)
+    {
+        if (target.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!Uri.TryCreate(target, UriKind.Absolute, out var uri) || uri.IsUnc) return null;
+            target = uri.LocalPath;
+        }
+        else if (target.Contains("://", StringComparison.Ordinal)) return null;
+        target = target.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
+        if (target.StartsWith(new string(Path.DirectorySeparatorChar, 2), StringComparison.Ordinal)) return null;
+        try
+        {
+            return Path.GetFullPath(target, folder);
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
 
     private DidlItem Item(string root, FileInfo file, string parent, string mime, FileInfo? cover)
