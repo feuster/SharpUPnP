@@ -80,15 +80,20 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] The Windows player leaves out the four LibVLC plugins that name the GPL
 - [x] Programs are single files; LibVLC for one architecture only
 - [x] `service install|start|stop|uninstall` in the media server; tried in Debian (WSL)
-- [ ] `service` commands on Windows: need an administrator, not run yet
+- [x] `service install|start|stop|uninstall` on Windows 11 (2026-12-25): runs as LocalService, listens, `uninstall`
+      removes the service and its `extract` folder
 - [x] Windows setup (MSI) with optional service and firewall rules; Linux `install.sh`, tried in Debian (WSL)
-- [ ] Windows setup: install, change and uninstall not run yet (only built, validated and unpacked)
+- [x] Windows setup (x64, silent, Windows 11, 2026-12-25): install, add and remove the service, uninstall with the
+      service running; no service, firewall rule, menu entry or registry key left, `appsettings.json` stays
+- [ ] Windows setup: dialogs not clicked through; firewall rules not tried from another device (test network was
+      "Public", the rules are for private networks); browsing the media folder of the service not checked
 - [x] Icons and setup pictures ("Triad"): programs, player windows, web page and Windows setup
 - [x] UPnP device icons of server and player (`IUpnpDevice.Icons`)
 - [x] Linux AppImage of the player (`installer/build-appimage.ps1`; x86_64 starts in WSL)
 - [ ] Setups are not signed
 - [ ] The Windows setup runs the server program as SYSTEM to install the service: it unpacks its
-  libraries with GetTempPath2 (admin-only for SYSTEM on current Windows); not observed, older Windows 10 not checked
+  libraries with GetTempPath2. Observed on Windows 11: `C:\Windows\SystemTemp\.net`, writable by SYSTEM and
+  administrators only; the folder stays after uninstalling. Older Windows 10 not checked
 - [x] Licence texts of the bundled components are in the archives (`licenses/components`, copied when a version changes)
 - [x] libgcrypt 1.12.2 and libgpg-error 1.61 inside LibVLC plugins: LGPL; the libgcrypt notices are in the archives
 - [x] Single-file player on Linux opens its window (AppImage in WSL; it said that LibVLC is missing)
@@ -115,7 +120,11 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 ## Phase 8 notes
 
 - [x] Renderer control takes duration, volume and media details from the backend's events
-- [ ] Player: media formats without a known binary signature are refused; playlists and HLS streams do not play
+- [ ] Player: media formats without a known binary signature are refused
+- [x] Playlists (M3U, PLS) from the media folders, radio and TV, queue with repeat and next/previous in player,
+      renderer and web page ([plan](docs/superpowers/plans/2026-12-25-playlists.md))
+- [ ] Web page: TV only in browsers that play HLS (tried in Chrome 159; not in Firefox, Safari or on a phone)
+- [ ] Playlists: sound of radio and TV not judged by a person; other UPnP devices not tried with them
 - [x] Player: the log shows SOAP actions and GENA traffic
 - [x] Player: accessibility tools can seek with the position slider
 - [x] Player: seeking (through UI Automation) and the settings window checked
@@ -164,8 +173,8 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Controller: media URLs may name any web host: intended (internet radio needs it)
 - [x] DIGITRADIO 143: our controller pauses an MP3 it sent (seek checked by SOAP). While DAB plays, the radio reports
       `NO_MEDIA_PRESENT` and answers Pause with "Transport is locked": live radio cannot be paused
-- [ ] DIGITRADIO 143: pause of a file played from a USB stick. The radio's USB entry stayed blocked
-      (`FS_NODE_BLOCKED`): insert a stick, start an MP3 and repeat
+- [x] DIGITRADIO 143: an MP3 played from a USB stick pauses over the radio's own interface (FSAPI), not over UPnP:
+      the radio reports `NO_MEDIA_PRESENT` and answers Pause with "Transport is locked" for what it plays itself
 
 ## Phase 5 review, deferred
 

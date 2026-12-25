@@ -187,6 +187,10 @@ media server app bundles the library (`MediaInfo.targets`): official MediaArea d
 with `-p:BundleMediaInfo=false`. A library installed by the distribution is used where none lies beside the program. The NuGet package `MediaInfo.Core.Native` is not used: its publisher is not MediaArea, and its Windows
 binaries are unsigned.
 
+**Playlists.** `.m3u`, `.m3u8` and `.pls` files are containers (`object.container.playlistContainer`) in their folder,
+in file order. A local entry is looked up among the scanned files only; names in the DOS or Windows code page are tried
+too. `http`/`https` entries are published unfetched as `audioBroadcast` or, for `.m3u8`, as `videoBroadcast`.
+
 **Web interface.** With `WebPages` set, the server answers browsers below `web/` and on `localhost`. The library
 serves the data, the application the page: `api/browse` lists a folder as JSON and `api/search` what has the text
 in its title. With a `Converter` there are also `api/info` (length, whether to convert, sound tracks), `api/stream`
@@ -219,6 +223,9 @@ public interface IMediaRendererControl {   // the ONLY way to change renderer st
     RendererState State { get; } TimeSpan Position { get; }
     event EventHandler<RendererState>? StateChanged;
     Task SetUriAsync(Uri? uri, string? didlMetadata, CancellationToken ct);
+    Task PlayQueueAsync(IReadOnlyList<QueueEntry> queue, int index, CancellationToken ct);  // a URI set alone ends it
+    Task SkipAsync(int tracks, CancellationToken ct);             // also AVTransport Next and Previous
+    Task SetRepeatAsync(RepeatMode mode, CancellationToken ct);   // off, one, all; no SetPlayMode
     Task PlayAsync(CancellationToken ct); /* Pause, Stop, Seek, SetVolume, SetMute */ }
 ```
 
@@ -467,7 +474,9 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
   `IMediaRendererControl`, like any controller would.
 - **The player fetches media itself** and hands LibVLC the bytes: LibVLC would follow redirects and playlists to
   local files and network shares. Only http and https are requested, and content without a known binary media
-  signature is refused. The volume follows hearing, gain = 10^(10·log2(p)/20). Behind an ID3 tag the demuxer is forced, so that LibVLC cannot choose a playlist reader.
+  signature is refused. HLS streams go through a relay on 127.0.0.1 (random port, unguessable path): it fetches with
+  http and https only, replaces every address in the manifests by one of its own and drops all others; LibVLC never
+  sees an address of the stream. The volume follows hearing, gain = 10^(10·log2(p)/20). Behind an ID3 tag the demuxer is forced, so that LibVLC cannot choose a playlist reader.
 - Data flow: `UI command → IMediaRendererControl → backend → state change → { GENA LastChange, UI }`.
   ViewModels never call the backend directly, so local actions are always evented to controllers.
 - Events are marshalled with `Dispatcher.UIThread.Post`. The seek slider ignores updates while being dragged.
@@ -499,7 +508,8 @@ Also usable with plain commands for scripts and headless hosts; `watch <renderer
   ([CVE-2020-12695, CallStranger](https://nvd.nist.gov/vuln/detail/CVE-2020-12695)). Cap subscriptions.
 - Validate the `Host` header against own addresses (DNS rebinding); `localhost` only on loopback.
 - Web page (media server, on unless switched off): read-only, open to the local network like UPnP itself. Pages and
-  `api/browse` and `api/search` below `web/`, with a Content-Security-Policy of `'self'`. Also served on 127.0.0.1 and ::1, where only
+  `api/browse` and `api/search` below `web/`, with a Content-Security-Policy of `'self'`; only media may also come from
+  `http` and `https`, for the stations of playlists. Also served on 127.0.0.1 and ::1, where only
   page, media and artwork are mapped; loopback is never announced.
 - Conversion for the web page runs an installed ffmpeg (`Upnp.Server`): looked for at the configured path, beside the
   program and in absolute PATH entries, never by bare name. It reads local files of known container and picture formats
@@ -507,6 +517,8 @@ Also usable with plain commands for scripts and headless hosts; `watch <renderer
   with its request; a request unread for ten minutes ends.
 - Rate-limit SSDP replies (amplification).
 - Media is served by opaque ID only, inside configured roots, without following links out of them.
+- A playlist can name only files that the scan found; its paths are never opened or probed. Its `http`/`https`
+  addresses are published without being fetched.
 - The renderer fetches only `http`/`https` URIs; `file:` and other schemes are rejected.
 - Treat all remote XML, headers and metadata as untrusted: size limits, no DTDs.
 

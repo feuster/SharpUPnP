@@ -316,6 +316,15 @@ control.StateChanged += (_, state) => Console.WriteLine($"{state.Transport} {sta
 await host.RunAsync();
 ```
 
+The control also plays a queue. It goes on by itself, controllers can skip through it with Next and Previous, and a URI
+that a controller sets ends it:
+
+```csharp
+await control.SetRepeatAsync(RepeatMode.All, ct);   // Off, One, All
+await control.PlayQueueAsync([new(firstUri, firstItem), new(secondUri, secondItem)], index: 0, ct);
+await control.SkipAsync(1, ct);                     // -1 goes back
+```
+
 ## Host your own device (`Upnp.Hosting`)
 
 A device is an `IUpnpDevice` with `IUpnpService`s. The host writes the descriptions, announces the device, dispatches

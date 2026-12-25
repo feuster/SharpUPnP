@@ -77,13 +77,17 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ## Working on the code
 
-- The apps consume the libraries as NuGet packages: after a change in `src/` run `bash build-packages.sh` (or
-  `./build-packages.ps1`) before building or testing the apps.
+- Apps and tests consume the libraries as NuGet packages: after a change in `src/` run `bash build-packages.sh` (or
+  `./build-packages.ps1`) before building or testing.
 - Tests: `dotnet test --solution Upnp.Libraries.slnx --filter-not-trait "Category=Network"` and
   `dotnet test --solution Upnp.Apps.slnx`. Warnings are errors.
 - MediaInfo and ffmpeg tests are skipped where the library or program is missing.
 - A running app locks its `bin` folder; leave the user's processes alone and build elsewhere with `-o <folder>`.
 - The web page (`apps/Upnp.App.MediaServer/web`) is embedded in the program: rebuild and restart to see a change.
+- The web page is served below `<device>/web/`; `/` only redirects there, and `api/...` is below it too.
+- The player never lets LibVLC open an address itself: files and radio go through `HttpInput`, HLS through
+  `HlsRelay`. Keep it that way (ARCHITECTURE.md 6.2).
+- Commits are `type(scope): subject`, one per area.
 
 ## Agents
 

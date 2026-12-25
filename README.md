@@ -9,7 +9,7 @@ The project is before release 1.0: the libraries and apps work, hardening is sti
 
 | App | What it does |
 |---|---|
-| [Media server](apps/Upnp.App.MediaServer/README.md) | Publishes folders of audio, video and images, also as a web page, which plays more with an installed [ffmpeg](apps/Upnp.App.MediaServer/README.md#conversion-with-ffmpeg). Runs as a Windows service or systemd unit. |
+| [Media server](apps/Upnp.App.MediaServer/README.md) | Publishes folders of audio, video and images with their playlists (music, internet radio, TV), also as a web page, which plays more with an installed [ffmpeg](apps/Upnp.App.MediaServer/README.md#conversion-with-ffmpeg). Runs as a Windows service or systemd unit. |
 | [Media player](apps/Upnp.App.MediaPlayer/README.md) | A renderer with a window, which can also browse media servers by itself. |
 | [Controller](apps/Upnp.App.Controller/README.md) | Command line control point: find devices, browse, play. |
 
