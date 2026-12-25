@@ -189,13 +189,20 @@ public sealed class LibraryViewModel : ObservableObject
         return why.Length > 0 ? why : "The server could not be read.";
     }
 
+    private static QueueEntry? Playable(LibraryEntry entry) =>
+        entry.Object is DidlItem item && item.Resources.FirstOrDefault(r => r.ProtocolInfo.Protocol == "http-get"
+            && r.Uri is { IsAbsoluteUri: true, Scheme: "http" or "https" }) is { } resource
+            // The resource that was chosen comes first: the queue plays that one.
+            ? new(resource.Uri, item with { Resources = [resource, .. item.Resources.Where(r => r != resource)] })
+            : null;
+
+    private static bool Runs(QueueEntry entry) =>
+        !entry.Item!.UpnpClass.StartsWith("object.item.imageItem", StringComparison.Ordinal);
+
     private async Task PlayAsync(LibraryEntry entry)
     {
         Message = "";
-        var item = entry.Object as DidlItem;
-        var resource = item?.Resources.FirstOrDefault(r => r.ProtocolInfo.Protocol == "http-get"
-            && r.Uri is { IsAbsoluteUri: true, Scheme: "http" or "https" });
-        if (resource is null)
+        if (Playable(entry) is not { } chosen)
         {
             Message = "There is nothing to play here.";
             return;
@@ -203,8 +210,24 @@ public sealed class LibraryViewModel : ObservableObject
         try
         {
             // Through the control, so that connected controllers hear of it.
-            await _control.SetUriAsync(resource.Uri, DidlLiteSerializer.Write([item!]), CancellationToken.None);
-            await _control.PlayAsync(CancellationToken.None);
+            if (Runs(chosen))
+            {
+                // What is listed now, from the chosen one on: a list that still loads gives what it has.
+                var queue = new List<QueueEntry>();
+                var index = 0;
+                foreach (var listed in Entries.ToList())
+                {
+                    if (listed == entry) index = queue.Count;
+                    if (Playable(listed) is { } playable && Runs(playable)) queue.Add(playable);
+                }
+                await _control.PlayQueueAsync(queue, index, CancellationToken.None);
+            }
+            else
+            {
+                // A picture stays until something else is chosen.
+                await _control.SetUriAsync(chosen.Uri, DidlLiteSerializer.Write([chosen.Item!]), CancellationToken.None);
+                await _control.PlayAsync(CancellationToken.None);
+            }
         }
         catch (UpnpException e)
         {

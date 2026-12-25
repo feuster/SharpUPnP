@@ -20,6 +20,8 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend
     private readonly Lock _lock = new();
     private Media? _media;
     private HttpInput? _input;
+    // For an HLS stream, in place of the input.
+    private HlsRelay? _relay;
     // Read without the lock, which is held while LibVLC stops.
     private long _time;
     private long _length;
@@ -106,7 +108,7 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend
         "audio/mpeg", "audio/mp4", "audio/aac", "audio/flac", "audio/x-flac", "audio/ogg", "audio/opus",
         "audio/wav", "audio/x-wav", "audio/x-ms-wma", "audio/aiff", "video/mp4", "video/x-matroska", "video/webm",
         "video/x-msvideo", "video/avi", "video/mpeg", "video/mp2t", "video/quicktime", "video/x-ms-wmv",
-        "video/x-flv", "video/3gpp", "image/jpeg", "image/png", "image/gif", "image/bmp",
+        "video/x-flv", "video/3gpp", "application/vnd.apple.mpegurl", "application/x-mpegurl", "image/jpeg", "image/png", "image/gif", "image/bmp",
     }.Select(mime => new ProtocolInfo("http-get", "*", mime, "*"))];
 
     public event EventHandler<PlaybackStateChangedEventArgs>? StateChanged;
@@ -123,6 +125,11 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend
             ObjectDisposedException.ThrowIf(_disposed, this);
             End();
         }
+        if (IsHls(uri, metadata))
+        {
+            await LoadHlsAsync(uri, ct).ConfigureAwait(false);
+            return;
+        }
         var input = await HttpInput.OpenAsync(uri, ct).ConfigureAwait(false);
         lock (_lock)
         {
@@ -136,6 +143,30 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend
             _input = input;
             _media = new(_vlc, input);
             if (input.Demux is { } demux) _media.AddOption(":demux=" + demux);
+        }
+    }
+
+    private static bool IsHls(Uri uri, DidlItem? metadata) =>
+        uri.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase)
+        || metadata?.Resources.Any(r => r.Uri == uri
+            && r.ProtocolInfo.ContentFormat.EndsWith("mpegurl", StringComparison.OrdinalIgnoreCase)) == true;
+
+    private async Task LoadHlsAsync(Uri uri, CancellationToken ct)
+    {
+        var relay = await HlsRelay.OpenAsync(uri, ct).ConfigureAwait(false);
+        lock (_lock)
+        {
+            if (_disposed || ct.IsCancellationRequested)
+            {
+                _ = relay.DisposeAsync().AsTask();
+                ct.ThrowIfCancellationRequested();
+                throw new ObjectDisposedException(nameof(LibVlcPlaybackBackend));
+            }
+            End();
+            _relay = relay;
+            _media = new(_vlc, relay.Address);
+            // By the content alone LibVLC could also take it for a list of other things.
+            _media.AddOption(":demux=adaptive");
         }
     }
 
@@ -257,6 +288,9 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend
         _media = null;
         _input?.Dispose();
         _input = null;
+        // Only after LibVLC has stopped asking it.
+        _ = _relay?.DisposeAsync().AsTask();
+        _relay = null;
         Volatile.Write(ref _time, 0);
         Volatile.Write(ref _length, 0);
     }

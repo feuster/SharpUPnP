@@ -24,6 +24,13 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
             RunAsync(IsPlaying ? _control.PauseAsync : _control.PlayAsync));
         StopCommand = new AsyncRelayCommand(() => RunAsync(_control.StopAsync));
         MuteCommand = new AsyncRelayCommand(() => RunAsync(ct => _control.SetMuteAsync(!_control.State.Mute, ct)));
+        PreviousCommand = new AsyncRelayCommand(() => RunAsync(ct => _control.SkipAsync(-1, ct)),
+            // Another press overtakes a track that is still loading.
+            () => _control.State.HasPrevious, AsyncRelayCommandOptions.AllowConcurrentExecutions);
+        NextCommand = new AsyncRelayCommand(() => RunAsync(ct => _control.SkipAsync(1, ct)),
+            () => _control.State.HasNext, AsyncRelayCommandOptions.AllowConcurrentExecutions);
+        RepeatCommand = new AsyncRelayCommand(() => RunAsync(ct =>
+            _control.SetRepeatAsync((RepeatMode)(((int)_control.State.Repeat + 1) % 3), ct)));
         control.StateChanged += OnState;
         Apply();
     }
@@ -31,6 +38,17 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
     public IAsyncRelayCommand PlayPauseCommand { get; }
     public IAsyncRelayCommand StopCommand { get; }
     public IAsyncRelayCommand MuteCommand { get; }
+    public IAsyncRelayCommand PreviousCommand { get; }
+    public IAsyncRelayCommand NextCommand { get; }
+    /// <summary>Goes through off, one and all.</summary>
+    public IAsyncRelayCommand RepeatCommand { get; }
+
+    public string RepeatLabel => _control.State.Repeat switch
+    {
+        RepeatMode.One => "Repeat: one",
+        RepeatMode.All => "Repeat: all",
+        _ => "Repeat: off",
+    };
 
     public bool HasMedia
     {
@@ -134,6 +152,9 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
         // Not through the property: that would send the value back.
         SetProperty(ref _volume, state.Volume, nameof(Volume));
         Duration = state.Duration?.TotalSeconds ?? 0;
+        OnPropertyChanged(nameof(RepeatLabel));
+        PreviousCommand.NotifyCanExecuteChanged();
+        NextCommand.NotifyCanExecuteChanged();
         if (state.Failed && state.Transport == TransportState.Stopped) Message = Failed;
         else if (Message == Failed) Message = "";
         Tick();
