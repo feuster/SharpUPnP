@@ -111,7 +111,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       (checked by the user on Android)
 - [x] Web page: double click on music or internet radio starts and stops it; on the message "cannot play TV streams"
       it leaves full screen
-- [x] Web page conversion: a choice of the subtitle tracks of text inside a file (tried in Firefox with a generated film)
+- [x] Web page conversion: a choice of the subtitle tracks of text inside a file (tried in Firefox and Edge with a generated film)
 - [ ] Web page: no subtitles for files the browser plays itself, none from subtitle files beside a film, none of
       pictures (PGS, DVD); reading them from a very large file was not timed
 - [x] Media server: AVI files of an hour or more showed too long a duration (MetadataExtractor counts full hours
