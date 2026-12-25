@@ -93,6 +93,10 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   page, and Chrome plays HLS itself, so hls.js does not run there.
 - The player never lets LibVLC open an address itself: files and radio go through `HttpInput`, HLS through
   `HlsRelay`. Keep it that way (ARCHITECTURE.md 6.2).
+- A conversion takes the viewer's one place (`Conversions`): what is read beside the film, such as subtitles, must not
+  go through it.
+- The renderer's services answer before a slow command has ended: in tests give a short limit only where a command is
+  held back on purpose.
 - Commits are `type(scope): subject`, one per area.
 
 ## Agents
