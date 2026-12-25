@@ -13,11 +13,20 @@
     <nav aria-label="Folder"><ol id="path"></ol></nav>
     <input type="search" id="search" placeholder="Search titles" aria-label="Search titles" maxlength="200">
     <label class="switch"><input type="checkbox" id="previews" checked> Previews</label>
+    <button type="button" id="login" hidden>Log in</button>
     <button type="button" id="about-open">About</button>
   </header>
   <main>
     <p id="scan" hidden><progress id="scan-bar" aria-label="Reading the media folders"></progress>
       <span id="scan-text"></span></p>
+    <div id="manage" hidden>
+      <button type="button" id="upload">Upload files</button>
+      <input type="file" id="upload-files" multiple hidden
+        accept="audio/*,video/*,image/*,.mkv,.flac,.m3u,.m3u8,.pls">
+      <span>or drop them on the page</span>
+      <progress id="upload-bar" aria-label="Upload" hidden></progress>
+      <p id="manage-status" role="status"></p>
+    </div>
     <p id="status" role="status"></p>
     <ul id="items"></ul>
     <button id="more" type="button" hidden>Show more</button>
@@ -29,6 +38,17 @@
     <p id="about-version"></p>
     <p id="about-copyright"></p>
     <button type="button" id="about-close">Close</button>
+  </dialog>
+
+  <dialog id="signin" aria-labelledby="signin-title">
+    <form id="signin-form">
+      <h2 id="signin-title">Log in to add and delete files</h2>
+      <label>User <input id="user" autocomplete="username" required maxlength="100"></label>
+      <label>Password <input id="password" type="password" autocomplete="current-password" required maxlength="200"></label>
+      <p id="signin-status" role="status"></p>
+      <button type="submit">Log in</button>
+      <button type="button" id="signin-close">Cancel</button>
+    </form>
   </dialog>
 
   <dialog id="viewer" aria-labelledby="viewer-title">

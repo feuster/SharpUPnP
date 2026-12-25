@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using Upnp.Core;
 
 namespace Upnp.App.MediaServer;
 
@@ -66,6 +67,41 @@ internal static class ServiceCommand
         return isPath && value.Length > 0 ? $"{key}={Path.GetFullPath(value)}" : setting;
     })];
 
+    private const string StoredValue = "ServicePasswordHash";
+
+    /// <summary>The password hash of an earlier installation on Windows, or null.</summary>
+    internal static string? StoredHash() => OperatingSystem.IsWindows()
+        ? Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\SharpUPnP", StoredValue, null) as string
+        : null;
+
+    /// <summary>A command line without its password hash, to be shown.</summary>
+    internal static string Masked(string line) =>
+        System.Text.RegularExpressions.Regex.Replace(line, "(?<=PasswordHash=)[^\" ]+", "***");
+
+    /// <summary>The password hash among the settings, or null.</summary>
+    internal static string? HashIn(IEnumerable<string> settings) =>
+        settings.Select(s => Setting(s, "PasswordHash")).LastOrDefault(v => v is not null);
+
+    // The value of a setting, or null. The configuration takes "--name=value", "/name=value" and "name=value" alike.
+    private static string? Setting(string argument, string name) => argument.TrimStart('-', '/')
+        .StartsWith($"MediaServer:{name}=", StringComparison.OrdinalIgnoreCase)
+        ? argument[(argument.IndexOf('=') + 1)..] : null;
+
+    /// <summary>The settings as the service stores them: its command line can be read on this machine, so a
+    /// password goes in as its hash only.</summary>
+    internal static string[] Hashed(IEnumerable<string> settings)
+    {
+        static bool Is(string setting, string name) => Setting(setting, name) is not null;
+        var all = settings.ToList();
+        var given = all.LastOrDefault(s => Is(s, "Password"));
+        if (given is null) return [.. all];
+        var password = given[(given.IndexOf('=') + 1)..];
+        all.RemoveAll(s => Is(s, "Password"));
+        if (password.Length == 0) return [.. all];
+        all.RemoveAll(s => Is(s, "PasswordHash"));
+        return [.. all, $"--MediaServer:PasswordHash={PasswordHash.Create(password)}"];
+    }
+
     /// <summary>One command line as a Windows program takes it apart again.</summary>
     internal static string WindowsCommandLine(string program, IEnumerable<string> arguments)
     {
@@ -109,8 +145,16 @@ internal static class ServiceCommand
         var start = "ExecStart=" + string.Join(' ', arguments.Prepend(program).Select(Quote));
         using var stream = typeof(ServiceCommand).Assembly.GetManifestResourceStream("upnp-mediaserver.service")!;
         using var reader = new StreamReader(stream);
+        // The unit may not write anywhere; where files are to be changed, the media folders are let through.
+        var writes = arguments.Any(a => a.Equals("--MediaServer:WebUpload=true", StringComparison.OrdinalIgnoreCase)
+            || a.Equals("--MediaServer:Ftp=true", StringComparison.OrdinalIgnoreCase));
+        var folders = writes ? arguments
+            .Where(a => a.StartsWith("--MediaServer:Folders:", StringComparison.OrdinalIgnoreCase))
+            .Select(a => a[(a.IndexOf('=') + 1)..]).Where(f => f.Length > 0)
+            .Select(f => $"ReadWritePaths=-{Quote(f)}").ToList() : [];
         var lines = reader.ReadToEnd().ReplaceLineEndings("\n").Split('\n')
-            .Select(line => line.StartsWith("ExecStart=", StringComparison.Ordinal) ? start : line);
+            .SelectMany(line => !line.StartsWith("ExecStart=", StringComparison.Ordinal) ? [line]
+                : folders.Prepend(start));
         return string.Join('\n', lines);
     }
 
@@ -139,7 +183,8 @@ internal static class ServiceCommand
                 break;
             default:
                 var program = Program();
-                var line = WindowsCommandLine(program, Absolute(settings));
+                var kept = Hashed(Absolute(settings));
+                var line = WindowsCommandLine(program, kept);
                 Call(sc, "create", WindowsName, "binPath=", line, "start=", "auto", "obj=", LocalService,
                     "DisplayName=", DisplayName);
                 Call(sc, "description", WindowsName, Description);
@@ -150,7 +195,11 @@ internal static class ServiceCommand
                 Call(Path.Combine(system, "reg.exe"), "add",
                     $@"HKLM\SYSTEM\CurrentControlSet\Services\{WindowsName}", "/v", "Environment",
                     "/t", "REG_MULTI_SZ", "/d", $"DOTNET_BUNDLE_EXTRACT_BASE_DIR={unpack}", "/f");
-                Console.WriteLine($"Installed, running as {LocalService}: {line}\n"
+                // Kept for the next installation: an upgrade of the setup installs the service again.
+                if (HashIn(kept) is { } hash)
+                    Call(Path.Combine(system, "reg.exe"), "add", @"HKLM\SOFTWARE\SharpUPnP", "/v", StoredValue,
+                        "/d", hash, "/f", "/reg:64");
+                Console.WriteLine($"Installed, running as {LocalService}: {Masked(line)}\n"
                     + "Start it with: service start\n"
                     + "Other devices reach it once the firewall lets it in:\n"
                     + $"  netsh advfirewall firewall add rule name=\"{DisplayName}\" dir=in action=allow "
@@ -176,7 +225,7 @@ internal static class ServiceCommand
             default:
                 if (File.Exists(UnitFile))
                     throw new InvalidOperationException($"{UnitFile} exists already: service uninstall removes it.");
-                var unit = Unit(Program(), Absolute(settings));
+                var unit = Unit(Program(), Hashed(Absolute(settings)));
                 File.WriteAllText(UnitFile, unit);
                 Call("/usr/bin/systemctl", "daemon-reload");
                 Call("/usr/bin/systemctl", "enable", UnitName);

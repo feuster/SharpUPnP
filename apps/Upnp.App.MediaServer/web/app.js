@@ -190,7 +190,7 @@ function card(item) {
     const open = element('a', { className: 'folder', href: '#' + encodeURIComponent(item.id) },
       preview(item), title, info);
     if (item.up) open.ariaLabel = 'One folder up';
-    return element('li', {}, open);
+    return element('li', {}, open, ...(item.playlist ? [deleteButton(item)] : []));
   }
   const kind = kindOf(item);
   const play = element('button', { type: 'button', className: 'action primary',
@@ -198,9 +198,10 @@ function card(item) {
   play.onclick = () => { enqueue(item); open(item); };
   // There is nothing to download of a broadcast.
   if (isStream(item)) return element('li', {}, preview(item), title, info, element('div', { className: 'actions' }, play));
+  const remove = deleteButton(item);
   const download = element('a', { className: 'action', textContent: 'Download', href: link(item.url),
     download: fileName(item), ariaLabel: 'Download ' + item.title });
-  return element('li', {}, preview(item), title, info, element('div', { className: 'actions' }, play, download));
+  return element('li', {}, preview(item), title, info, element('div', { className: 'actions' }, play, download, remove));
 }
 
 function failed(container, item, text) {
@@ -563,6 +564,8 @@ $('dock-close').onclick = () => {
 
 // Which folder is shown; an answer for another one is dropped.
 let folder = '', shown = 0, wanted = 0, listing = '';
+// The way to the folder shown, root first.
+let trail = [];
 
 function address(start) {
   return (folder.startsWith('search=') ? 'api/search?q=' + encodeURIComponent(folder.slice(7))
@@ -572,6 +575,7 @@ function address(start) {
 async function load() {
   const request = ++wanted;
   more.hidden = true;
+  if (shown === 0) { trail = []; offer(); }
   status.textContent = 'Loading…';
   const searched = folder.startsWith('search=') ? folder.slice(7) : null;
   try {
@@ -588,8 +592,10 @@ async function load() {
     if (request !== wanted) return;
     if (shown === 0) {
       listing = JSON.stringify(page);
-      const trail = searched === null ? page.path : [{ id: '0' }, { title: 'Search results' }];
-      $('path').replaceChildren(...trail.map((part, i) => element('li', {}, i === trail.length - 1
+      trail = searched === null ? page.path : [];
+      offer();
+      const crumbs = searched === null ? page.path : [{ id: '0' }, { title: 'Search results' }];
+      $('path').replaceChildren(...crumbs.map((part, i) => element('li', {}, i === crumbs.length - 1
         ? element('h1', { textContent: i === 0 ? 'Media library' : part.title })
         : element('a', { href: '#' + encodeURIComponent(part.id), textContent: i === 0 ? 'Media library' : part.title }))));
       items.replaceChildren();
@@ -683,6 +689,125 @@ async function watchScan() {
   } catch { /* load() says so when the server is gone */ }
   setTimeout(watchScan, soon ? 3000 : 15000);
 }
+
+// Upload and delete, where the server has them switched on. The token is sent by this script only.
+let writing = false, token = null, uploading = false;
+try { token = sessionStorage.getItem('token'); } catch { /* storage may be blocked */ }
+
+function keep(value) {
+  token = value;
+  try { value ? sessionStorage.setItem('token', value) : sessionStorage.removeItem('token'); } catch { /* as above */ }
+  offer();
+}
+
+// Files go into folders of the disk, below "folders", and into nothing else.
+const uploadFolder = () => writing && trail.length >= 3 && trail[1].id === 'folders'
+  && trail[trail.length - 1].storage ? trail[trail.length - 1].id : null;
+
+function offer() {
+  $('login').hidden = !writing;
+  $('login').textContent = token ? 'Log out' : 'Log in';
+  $('manage').hidden = !uploadFolder();
+  for (const button of document.querySelectorAll('.delete')) button.hidden = !deletable();
+}
+
+const deletable = () => token && uploadFolder();
+
+// Offered for a file or a playlist of a folder.
+function deleteButton(item) {
+  const button = element('button', { type: 'button', className: 'delete', textContent: 'Delete',
+    ariaLabel: 'Delete ' + item.title, hidden: !deletable() });
+  button.onclick = async () => {
+    if (!confirm('Delete "' + item.title + '" for good? There is no recycle bin.')) return;
+    const response = await fetch('api/file?id=' + encodeURIComponent(item.id),
+      { method: 'DELETE', headers: { 'X-Token': token } }).catch(() => null);
+    if (response?.ok) return show();
+    $('manage-status').textContent = refused(response?.status, item.title);
+  };
+  return button;
+}
+
+function refused(code, name) {
+  if (code === 401) keep(null);
+  const why = { 400: 'the name is not allowed or the file is not complete', 401: 'please log in again',
+    403: 'the server may not write there', 404: 'it is not there any more', 409: 'there is a file of that name',
+    415: 'only media files and playlists are taken', 503: 'too many uploads at once', 507: 'not enough space' };
+  return name + ': ' + (why[code] || 'the server does not answer');
+}
+
+// XMLHttpRequest: fetch tells nothing about how much has been sent.
+function send(folder, file) {
+  return new Promise(done => {
+    const request = new XMLHttpRequest();
+    request.open('PUT', 'api/file?folder=' + encodeURIComponent(folder) + '&name=' + encodeURIComponent(file.name));
+    request.setRequestHeader('X-Token', token);
+    request.upload.onprogress = e => {
+      if (e.lengthComputable) { $('upload-bar').max = e.total; $('upload-bar').value = e.loaded; }
+    };
+    request.onload = () => done(request.status);
+    request.onerror = request.onabort = () => done(0);
+    request.send(file);
+  });
+}
+
+async function upload(files) {
+  const into = uploadFolder();
+  if (!into || uploading || !files.length) return;
+  if (!token) return signIn();
+  uploading = true;
+  $('upload-bar').hidden = false;
+  let added = 0;
+  // Shown at the end: the line of the next file would cover them.
+  const problems = [];
+  for (const [index, file] of [...files].entries()) {
+    $('manage-status').textContent = 'Uploading ' + (index + 1) + ' of ' + files.length + ': ' + file.name;
+    const code = await send(into, file);
+    if (code === 201) { added++; continue; }
+    problems.push(refused(code, file.name));
+    if (code === 401 || code === 0) break;
+  }
+  uploading = false;
+  $('upload-bar').hidden = true;
+  const done = added === 1 ? 'Uploaded.' : added > 1 ? added + ' files uploaded.' : '';
+  $('manage-status').textContent = [done, ...problems].filter(Boolean).join(' · ');
+  if (added && uploadFolder() === into) show();
+}
+
+// Leaving the page would cut the upload off.
+addEventListener('beforeunload', e => { if (uploading) e.preventDefault(); });
+
+$('upload').onclick = () => token ? $('upload-files').click() : signIn();
+$('upload-files').onchange = async () => { await upload($('upload-files').files); $('upload-files').value = ''; };
+// A file dropped beside a folder must not replace the page.
+addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+addEventListener('drop', e => {
+  if (!e.dataTransfer.types.includes('Files')) return;
+  e.preventDefault();
+  upload(e.dataTransfer.files);
+});
+
+function signIn() {
+  $('signin-status').textContent = '';
+  $('signin').showModal();
+}
+$('login').onclick = () => token ? keep(null) : signIn();
+$('signin-close').onclick = () => $('signin').close();
+$('signin-form').onsubmit = async e => {
+  e.preventDefault();
+  $('signin-status').textContent = 'Checking…';
+  const response = await fetch('api/login', { method: 'PUT',
+    body: JSON.stringify({ user: $('user').value, password: $('password').value }) }).catch(() => null);
+  if (response?.ok) {
+    keep((await response.json()).token);
+    $('password').value = '';
+    $('signin').close();
+    return;
+  }
+  $('signin-status').textContent = response?.status === 429 ? 'Too many attempts. Try again in a few minutes.'
+    : response?.status === 401 ? 'Wrong user or password.' : 'The server does not answer.';
+};
+
+fetch('api/write').then(response => { writing = response.ok; offer(); }).catch(() => { /* reading works */ });
 
 try { previews.checked = localStorage.getItem('previews') !== 'off'; } catch { /* storage may be blocked */ }
 previews.onchange = () => {

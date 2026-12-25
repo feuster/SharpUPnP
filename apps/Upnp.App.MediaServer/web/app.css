@@ -73,6 +73,15 @@ dialog {
 #about { text-align: center; padding: 1.5rem 2rem; max-width: min(90vw, 26rem); }
 #about p { color: var(--muted); }
 #about button { margin-top: 1rem; }
+#signin { padding: 1.5rem 2rem; width: min(90vw, 22rem); }
+#signin label { display: flex; flex-direction: column; gap: .6rem; margin-top: 1rem; }
+#signin input { font: inherit; padding: .4rem .6rem; border-radius: .5rem; border: 1px solid var(--line); background: var(--ground); color: var(--ink); }
+#signin p { color: var(--muted); margin: .6rem 0; }
+#manage { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; margin-bottom: 1rem; color: var(--muted); }
+#manage[hidden] { display: none; }
+#manage p { flex-basis: 100%; }
+#manage progress { accent-color: var(--accent); }
+.delete { align-self: flex-start; }
 dialog::backdrop { background: rgb(0 0 0 / .75); }
 .bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .7rem 1rem; }
 #stage { display: grid; place-items: center; gap: 1rem; background: #000; color: #fff; min-height: 12rem; }

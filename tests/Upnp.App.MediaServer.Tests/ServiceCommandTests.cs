@@ -58,4 +58,37 @@ public class ServiceCommandTests
     {
         Assert.Throws<ArgumentException>(() => ServiceCommand.Unit("/opt/server", ["--a=b\nUser=root"]));
     }
+
+    [Fact]
+    public void A_hash_is_not_shown() => Assert.Equal("x \"--MediaServer:PasswordHash=***\" --a=b",
+        ServiceCommand.Masked("x \"--MediaServer:PasswordHash=pbkdf2-sha256.1.a+/=.b=\" --a=b"));
+
+    [Fact]
+    public void A_password_is_stored_as_its_hash_only()
+    {
+        var stored = ServiceCommand.Hashed(["--MediaServer:User=me", "--MediaServer:Password=secret",
+            "--MediaServer:PasswordHash=old"]);
+        var hash = Assert.Single(stored, s => s.StartsWith("--MediaServer:PasswordHash=", StringComparison.Ordinal));
+        Assert.True(Upnp.Core.PasswordHash.Verify("secret", hash[(hash.IndexOf('=') + 1)..]));
+        Assert.Equal(2, stored.Length);
+        Assert.DoesNotContain(stored, s => s.Contains("secret", StringComparison.Ordinal));
+        // What an upgrade takes over is read from what is stored, not from what was given.
+        Assert.Equal(hash[(hash.IndexOf('=') + 1)..], ServiceCommand.HashIn(stored));
+        foreach (var other in new[] { "/MediaServer:Password=secret", "mediaserver:password=secret" })
+            Assert.DoesNotContain(ServiceCommand.Hashed([other]),
+                s => s.Contains("secret", StringComparison.Ordinal));
+        // "--name value" is refused before anything is stored, without naming the value.
+        var refused = Assert.Throws<ArgumentException>(
+            () => ServiceCommand.Absolute(["--MediaServer:Password", "secret"]));
+        Assert.DoesNotContain("secret", refused.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_unit_may_write_the_media_folders_only_when_files_are_to_be_changed()
+    {
+        string[] folders = ["--MediaServer:Folders:0=/srv/media"];
+        Assert.DoesNotContain("ReadWritePaths", ServiceCommand.Unit("/opt/server", folders), StringComparison.Ordinal);
+        Assert.Contains("ReadWritePaths=-\"/srv/media\"\n",
+            ServiceCommand.Unit("/opt/server", [.. folders, "--MediaServer:Ftp=true"]), StringComparison.Ordinal);
+    }
 }

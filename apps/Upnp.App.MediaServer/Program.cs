@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Upnp.App.MediaServer;
+using Upnp.Core;
 using Upnp.Hosting;
 using Upnp.Server;
 using Upnp.Ssdp;
@@ -103,6 +104,59 @@ if (web)
         return 1;
     }
 }
+// Changing files, by the web page or FTP: off unless switched on, and never without a password.
+var access = new FileAccessOptions { User = settings["User"] ?? "", PasswordHash = settings["PasswordHash"] ?? "" };
+foreach (var (name, set) in new (string, Action<bool>)[]
+    { ("WebUpload", v => access.WebUpload = v), ("Ftp", v => access.Ftp = v), ("FtpPlain", v => access.FtpPlain = v) })
+{
+    if (settings[name] is not { Length: > 0 } value) continue;
+    if (!bool.TryParse(value, out var on))
+    {
+        Console.Error.WriteLine($"MediaServer:{name} must be true or false.");
+        return 1;
+    }
+    set(on);
+}
+if (settings["FtpPort"] is { Length: > 0 } ftpNumber)
+{
+    if (!ushort.TryParse(ftpNumber, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) || parsed == 0)
+    {
+        Console.Error.WriteLine("MediaServer:FtpPort must be a number from 1 to 65535.");
+        return 1;
+    }
+    access.FtpPort = parsed;
+}
+if (settings["Password"] is { Length: > 0 } password) access.PasswordHash = PasswordHash.Create(password);
+// An installation without a password keeps the one of the installation before it.
+else if (verb == "install" && (access.WebUpload || access.Ftp) && access.PasswordHash.Length == 0
+    && ServiceCommand.StoredHash() is { } stored)
+{
+    access.PasswordHash = stored;
+    args = [.. args, $"--MediaServer:PasswordHash={stored}"];
+}
+if (access.WebUpload || access.Ftp)
+{
+    if (access.User.Length == 0 || !PasswordHash.IsValid(access.PasswordHash))
+    {
+        Console.Error.WriteLine("MediaServer:WebUpload and MediaServer:Ftp need MediaServer:User and "
+            + "MediaServer:Password (or MediaServer:PasswordHash).");
+        return 1;
+    }
+    if (access.WebUpload && !web)
+    {
+        Console.Error.WriteLine("MediaServer:WebUpload needs the web page (MediaServer:WebPage).");
+        return 1;
+    }
+}
+// A service does not see the environment of the shell that installs it.
+if (verb is not null && (access.WebUpload || access.Ftp)
+    && (Environment.GetEnvironmentVariable("MediaServer__Password") is { Length: > 0 }
+        || Environment.GetEnvironmentVariable("MediaServer__PasswordHash") is { Length: > 0 }))
+{
+    Console.Error.WriteLine("For a service pass the password as --MediaServer:Password=<password>, "
+        + "not by the environment.");
+    return 1;
+}
 // The settings have been checked: a service with wrong ones is not installed.
 if (verb is not null) return ServiceCommand.Run(verb, args);
 // systemd sets STATE_DIRECTORY for a unit with StateDirectory=.
@@ -126,6 +180,7 @@ builder.Services.AddUpnpMediaServer<FolderLibrary>(o =>
     o.StateDirectory = state;
     if (web) o.WebPages = new WebPages();
     o.Converter = converter;
+    o.FileAccess = access;
     o.Icons = AppIcons.Of(typeof(WebPages).Assembly);
 });
 
