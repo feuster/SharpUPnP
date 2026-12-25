@@ -4,9 +4,13 @@
         xmlns:views="using:Upnp.App.MediaPlayer.Views"
         x:Class="Upnp.App.MediaPlayer.Views.MiniPlayerWindow"
         x:DataType="vm:Screen"
-        Title="SharpUPnP Mini Player" Icon="/Assets/icon.ico" Width="560" SizeToContent="Height" Topmost="True" CanResize="False">
-  <StackPanel>
-    <TextBlock Text="{Binding NowPlaying.Title}" Margin="12,8,12,0" TextTrimming="CharacterEllipsis" />
-    <views:TransportBar />
-  </StackPanel>
+        Title="SharpUPnP Mini Player" Icon="/Assets/icon.ico" Width="660" SizeToContent="Height" Topmost="True" CanResize="False">
+  <Border Classes="bar">
+    <StackPanel>
+      <TextBlock Text="{Binding NowPlaying.Title}" Classes="title" FontSize="16" Margin="12,10,12,0"
+                 IsVisible="{Binding NowPlaying.Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                 TextTrimming="CharacterEllipsis" />
+      <views:TransportBar />
+    </StackPanel>
+  </Border>
 </Window>

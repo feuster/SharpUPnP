@@ -5,63 +5,109 @@
         xmlns:vlc="using:LibVLCSharp.Avalonia"
         x:Class="Upnp.App.MediaPlayer.Views.MainWindow"
         x:DataType="vm:Screen"
-        Title="SharpUPnP Media Player" Icon="/Assets/icon.ico" Width="900" Height="600" MinWidth="560" MinHeight="360">
+        Title="SharpUPnP Media Player" Icon="/Assets/icon.ico" Width="960" Height="660" MinWidth="760" MinHeight="500"
+        DragDrop.AllowDrop="True">
   <DockPanel>
-    <DockPanel DockPanel.Dock="Bottom" Margin="12,4">
-      <StackPanel Orientation="Horizontal" Spacing="8" DockPanel.Dock="Right">
+    <Border Name="Header" DockPanel.Dock="Top" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1"
+            Padding="16,10">
+      <WrapPanel ItemSpacing="12" LineSpacing="12">
+        <Button Content="Open files…" Click="OnOpenFiles" ToolTip.Tip="Ctrl+O" />
+        <Button Content="Open folder…" Click="OnOpenFolder" />
         <ToggleButton Name="LibraryButton" Content="Library" Click="OnLibrary" />
         <ToggleButton Name="LogButton" Content="Log" />
+        <Button Content="Full screen" Click="OnFullScreen" IsEnabled="{Binding !NowPlaying.IsIdle}"
+                ToolTip.Tip="F11 or double click on the picture" />
         <Button Content="Mini player" Click="OnMiniPlayer" />
         <Button Content="Settings" Click="OnSettings" />
-      </StackPanel>
-      <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
-        <!-- In full where the window is too narrow for the line. -->
-        <ToolTip.Tip>
-          <StackPanel>
-            <TextBlock Text="{Binding Network.Name}" />
-            <TextBlock Text="{Binding Network.Address}" />
-            <TextBlock Text="{Binding Network.Controllers}" />
+      </WrapPanel>
+    </Border>
+    <Border Name="Dock" DockPanel.Dock="Bottom" Classes="bar">
+      <StackPanel>
+        <StackPanel Margin="16,10,16,0">
+          <TextBlock Text="{Binding NowPlaying.Title}" Classes="title" TextTrimming="CharacterEllipsis"
+                     IsVisible="{Binding NowPlaying.Title, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <!-- Only the title while idle: the stage needs the room. -->
+          <StackPanel IsVisible="{Binding !NowPlaying.IsIdle}">
+            <TextBlock Text="{Binding NowPlaying.Details}" TextTrimming="CharacterEllipsis" />
+            <SelectableTextBlock Text="{Binding NowPlaying.Address}" Foreground="{DynamicResource MutedBrush}"
+                                 IsVisible="{Binding NowPlaying.Address, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>
-        </ToolTip.Tip>
-        <Run Text="{Binding Network.Name}" />
-        <Run Text="·" />
-        <Run Text="{Binding Network.Address}" />
-        <Run Text="·" />
-        <Run Text="{Binding Network.Controllers}" />
-      </TextBlock>
-    </DockPanel>
-    <views:TransportBar DockPanel.Dock="Bottom" />
-    <StackPanel DockPanel.Dock="Bottom" Margin="12,6">
-      <TextBlock Text="{Binding NowPlaying.Title}" FontSize="18" FontWeight="SemiBold"
-                 TextTrimming="CharacterEllipsis" />
-      <!-- Only the title while idle: the stage needs the room. -->
-      <StackPanel IsVisible="{Binding !NowPlaying.IsIdle}">
-        <TextBlock Text="{Binding NowPlaying.Details}" TextTrimming="CharacterEllipsis" />
-        <SelectableTextBlock Text="{Binding NowPlaying.Address}" Opacity="0.7"
-                             IsVisible="{Binding NowPlaying.Address, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+        <views:TransportBar Margin="4,0" />
+        <TextBlock Margin="16,0,16,8" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis">
+          <!-- In full where the window is too narrow for the line. -->
+          <ToolTip.Tip>
+            <StackPanel>
+              <TextBlock Text="{Binding Network.Name}" />
+              <TextBlock Text="{Binding Network.Address}" />
+              <TextBlock Text="{Binding Network.Controllers}" />
+            </StackPanel>
+          </ToolTip.Tip>
+          <Run Text="{Binding Network.Name}" />
+          <Run Text="·" />
+          <Run Text="{Binding Network.Address}" />
+          <Run Text="·" />
+          <Run Text="{Binding Network.Controllers}" />
+        </TextBlock>
       </StackPanel>
-    </StackPanel>
-    <views:LibraryDrawer DockPanel.Dock="Left" Width="320" IsVisible="{Binding #LibraryButton.IsChecked}" />
-    <views:LogDrawer DockPanel.Dock="Right" Width="380" IsVisible="{Binding #LogButton.IsChecked}" />
-    <!-- The video surface is a window of its own: nothing can lie on top of it. -->
-    <Panel Background="Black">
-      <vlc:VideoView Name="Video" IsVisible="{Binding NowPlaying.ShowsVideo}" />
+    </Border>
+    <Border Name="LibraryPane" DockPanel.Dock="Left">
+      <views:LibraryDrawer Width="340" IsVisible="{Binding #LibraryButton.IsChecked}" />
+    </Border>
+    <Border Name="LogPane" DockPanel.Dock="Right">
+      <views:LogDrawer Width="380" IsVisible="{Binding #LogButton.IsChecked}" />
+    </Border>
+    <!-- The video surface is a window of its own: what lies on it has to be its content. -->
+    <Panel Name="Stage" Background="Black" Focusable="True" IsTabStop="False">
+      <vlc:VideoView Name="Video" IsVisible="{Binding NowPlaying.ShowsVideo}">
+        <!-- Almost transparent: with nothing there, clicks would fall through. -->
+        <Panel Name="Overlay" Background="#01000000" Focusable="True" IsTabStop="False"
+               DragDrop.AllowDrop="True">
+          <Border Name="VideoControls" Classes="bar" VerticalAlignment="Bottom" IsVisible="False">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Exit full screen" Classes="accent" Click="OnFullScreen"
+                            VerticalAlignment="Bottom" Margin="4,0,12,36" />
+              <views:TransportBar />
+            </DockPanel>
+          </Border>
+        </Panel>
+      </vlc:VideoView>
+      <!-- Behind the cover, for sound that has none. -->
+      <Border IsVisible="{Binding NowPlaying.ShowsCover}" IsHitTestVisible="False" Width="160" Height="160"
+              CornerRadius="4" Background="{StaticResource AudioBrush}">
+        <Viewbox Margin="32">
+          <Canvas Width="64" Height="64">
+            <Path Data="{StaticResource audioIcon}" Stroke="White" StrokeThickness="2.5" StrokeLineCap="Round"
+                  StrokeJoin="Round" />
+          </Canvas>
+        </Viewbox>
+      </Border>
       <Image Name="Cover" Margin="16" IsVisible="{Binding NowPlaying.ShowsCover}"
              AutomationProperties.Name="Album art" />
       <!-- The stage is black in both themes. -->
       <ThemeVariantScope RequestedThemeVariant="Dark" IsVisible="{Binding NowPlaying.IsIdle}">
         <ScrollViewer>
-        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24,8" Spacing="8">
-          <TextBlock Text="Ready to play" FontSize="28" FontWeight="SemiBold" Foreground="White"
-                     TextAlignment="Center" TextWrapping="Wrap" />
-          <TextBlock Text="{Binding Network.Name}" FontSize="18" Foreground="White" TextAlignment="Center"
-                     TextWrapping="Wrap" />
-          <TextBlock Text="Choose this name in a UPnP app to play on this computer." Foreground="White" Opacity="0.7"
-                     TextAlignment="Center" TextWrapping="Wrap" />
-          <Button Content="Open library" Click="OnOpenLibrary" HorizontalAlignment="Center" Margin="0,8,0,0" />
-        </StackPanel>
+          <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24,8" Spacing="8">
+            <TextBlock Text="Ready to play" Classes="title" FontSize="28" Foreground="White"
+                       TextAlignment="Center" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Network.Name}" FontSize="18" Foreground="White" TextAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Text="Choose this name in a UPnP app to play on this computer, or open or drop files here."
+                       Foreground="#9FB0BF" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
+            <WrapPanel ItemSpacing="12" LineSpacing="12" HorizontalAlignment="Center" Margin="0,12,0,0">
+              <Button Content="Open files…" Classes="accent" Click="OnOpenFiles" />
+              <Button Content="Open library" Click="OnOpenLibrary" />
+            </WrapPanel>
+          </StackPanel>
         </ScrollViewer>
       </ThemeVariantScope>
+      <Border Name="CoverControls" Classes="bar" VerticalAlignment="Bottom" IsVisible="False">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Exit full screen" Classes="accent" Click="OnFullScreen"
+                        VerticalAlignment="Bottom" Margin="4,0,12,36" />
+          <views:TransportBar />
+        </DockPanel>
+      </Border>
     </Panel>
   </DockPanel>
 </Window>

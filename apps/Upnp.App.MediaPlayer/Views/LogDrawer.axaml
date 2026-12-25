@@ -3,7 +3,7 @@
              xmlns:vm="using:Upnp.App.MediaPlayer"
              x:Class="Upnp.App.MediaPlayer.Views.LogDrawer"
              x:DataType="vm:Screen">
-  <ListBox ItemsSource="{Binding Log.Lines}" AutomationProperties.Name="Log" FontSize="11"
+  <ListBox ItemsSource="{Binding Log.Lines}" AutomationProperties.Name="Log" FontSize="12" Background="{DynamicResource SurfaceBrush}" Padding="4"
            ScrollViewer.HorizontalScrollBarVisibility="Disabled">
     <ListBox.ItemTemplate>
       <DataTemplate x:DataType="x:String">

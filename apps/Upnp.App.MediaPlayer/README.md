@@ -14,6 +14,14 @@ needs X11 or XWayland. A desktop system has the other libraries the window needs
 (Debian, Ubuntu: `libice6`, `libsm6`, `libfontconfig1`). The release also has the player as an
 [AppImage](../../installer/README.md), which needs the same libraries. macOS is not supported yet.
 
+It looks like the media server's web page and follows the light or dark setting of the system.
+
+**Files of this computer** play without a server: **Open files…** (Ctrl+O), **Open folder…** (with its subfolders), or
+drop files and folders on the window. They become the queue; pictures are left out where there is also music or video.
+
+**Full screen:** the button, F11 or a double click on the picture; the same or Esc leads back. A click or a key brings
+the controls up, and they go two seconds after the last action. The player leaves full screen when nothing plays.
+
 Keys: Space plays or pauses, Ctrl+M mutes, Ctrl+Up and Ctrl+Down change the volume, Ctrl+Left and Ctrl+Right (or
 the media keys) go to the previous and next track. A focused button or list keeps the
 keys it uses itself. In a narrow window the library and the log take turns.
@@ -25,6 +33,8 @@ click opens a folder or plays a file. What is listed with it, a folder or a play
 from the chosen track, **Repeat** goes through off, one and all, and controllers can skip with Next and Previous. A
 controller that sends media of its own ends the queue.
 
-Only http and https addresses are played. Playlist files are not: the media server shows them as folders. HLS
+Controllers can send http and https addresses only. Your own files are served to the player itself on 127.0.0.1,
+so no path of this computer reaches a controller; it learns the title. Another user of the same computer who reads
+that address from the player could fetch the files chosen in this session. Only the files and addresses themselves are played, not playlist files: the media server shows those as folders. HLS
 streams (TV channels) play through a relay inside the player, so that VLC itself opens no address the stream names.
 The device name is set under **Settings** and applies after a restart.

@@ -1,12 +1,15 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using LibVLCSharp.Avalonia;
 using SkiaSharp;
+using Upnp.App.MediaPlayer.Services;
 using Upnp.Client;
 using Upnp.Core;
 using VlcPlayer = LibVLCSharp.Shared.MediaPlayer;
@@ -28,6 +31,11 @@ public sealed partial class MainWindow : Window
     private readonly IMediaRendererControl _control;
     private readonly Func<Task> _leave;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly LocalMedia _local = new();
+    // In full screen the controls come with a click or a key and go this long after the last action.
+    private readonly DispatcherTimer _idle = new() { Interval = TimeSpan.FromSeconds(2) };
+    private WindowState _windowed = WindowState.Normal;
+    private bool _held;
     private MiniPlayerWindow? _mini;
     private Uri? _art;
     private bool _closing, _stopped;
@@ -44,20 +52,54 @@ public sealed partial class MainWindow : Window
         library.IsCheckedChanged += (_, _) => MakeRoom(library, log);
         log.IsCheckedChanged += (_, _) => MakeRoom(log, library);
         SizeChanged += (_, _) => MakeRoom(library, log);
-        KeyDown += (_, e) =>
+        KeyDown += OnKey;
+        var stage = Part<Panel>("Stage");
+        var overlay = Part<Panel>("Overlay");
+        // What lies on the video is a window of its own: keys pressed there do not reach this one.
+        overlay.AttachedToVisualTree += (_, _) =>
         {
-            // The lists leave Space unmarked although it selects in them.
-            if (e is { Key: Key.Space, Source: ListBox or ListBoxItem }) return;
-            if (Screen is { } screen) e.Handled = Shortcuts.Handle(e.Key, e.KeyModifiers, screen.Transport);
+            if (GetTopLevel(overlay) is not { } top || top == this) return;
+            top.KeyDown -= OnKey;
+            top.KeyDown += OnKey;
+        };
+        foreach (var surface in new[] { stage, overlay })
+        {
+            // Not DoubleTapped: on the video it comes twice for one double click, and undoes itself.
+            surface.AddHandler(PointerPressedEvent, (_, e) =>
+            {
+                _held = true;
+                // The second click beside the controls, and not on the idle screen.
+                if (e.ClickCount == 2 && (e.Source == surface || e.Source is Image)
+                    && e.GetCurrentPoint(surface).Properties.IsLeftButtonPressed)
+                    ToggleFullScreen();
+                Wake();
+            }, RoutingStrategies.Tunnel, handledEventsToo: true);
+            surface.AddHandler(PointerReleasedEvent, (_, _) => _held = false, RoutingStrategies.Tunnel,
+                handledEventsToo: true);
+            // Moving keeps the controls, but does not bring them up.
+            surface.AddHandler(PointerMovedEvent, (_, _) =>
+            {
+                if (_idle.IsEnabled) Wake();
+            }, RoutingStrategies.Tunnel, handledEventsToo: true);
+            surface.AddHandler(DragDrop.DropEvent, OnDrop);
+        }
+        AddHandler(DragDrop.DropEvent, OnDrop);
+        _idle.Tick += (_, _) =>
+        {
+            // Not from under a finger that holds the bar still.
+            if (!_held) ShowControls(false);
         };
         // Only an open window has something to draw into.
         Opened += (_, _) =>
         {
             video.MediaPlayer = player;
             if (Screen is not { } screen) return;
+            overlay.DataContext = screen;
             screen.NowPlaying.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(screen.NowPlaying.Art)) _ = ShowArtAsync(screen.NowPlaying.Art);
+                if (e.PropertyName == nameof(screen.NowPlaying.IsIdle)) _ = LeaveWhenIdleAsync(screen);
+                if (e.PropertyName == nameof(screen.NowPlaying.ShowsVideo) && _idle.IsEnabled) Wake();
             };
             _ = ShowArtAsync(screen.NowPlaying.Art);
             _timer.Tick += (_, _) => screen.Transport.Tick();
@@ -66,6 +108,119 @@ public sealed partial class MainWindow : Window
     }
 
     private Screen? Screen => DataContext as Screen;
+
+    private T Part<T>(string name) where T : Control => this.FindControl<T>(name)!;
+
+    private bool IsFullScreen => WindowState == WindowState.FullScreen;
+
+    private void OnKey(object? sender, KeyEventArgs e)
+    {
+        Wake();
+        switch (e.Key, e.KeyModifiers)
+        {
+            case (Key.F11, KeyModifiers.None):
+                ToggleFullScreen();
+                break;
+            case (Key.Escape, KeyModifiers.None) when IsFullScreen:
+                WindowState = _windowed;
+                break;
+            case (Key.O, KeyModifiers.Control):
+                _ = OpenFilesAsync();
+                break;
+            // The lists leave Space unmarked although it selects in them.
+            case (Key.Space, _) when e.Source is ListBox or ListBoxItem:
+                return;
+            default:
+                if (Screen is { } screen) e.Handled = Shortcuts.Handle(e.Key, e.KeyModifiers, screen.Transport);
+                return;
+        }
+        e.Handled = true;
+    }
+
+    private void ToggleFullScreen()
+    {
+        if (IsFullScreen) WindowState = _windowed;
+        // There is nothing to fill the screen with while nothing plays.
+        else if (Screen?.NowPlaying.IsIdle == false) WindowState = WindowState.FullScreen;
+    }
+
+    // Also when the system changes the state.
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property != WindowStateProperty) return;
+        var (old, now) = change.GetOldAndNewValue<WindowState>();
+        // Never back to minimised.
+        if (old is WindowState.Normal or WindowState.Maximized) _windowed = old;
+        var full = now == WindowState.FullScreen;
+        foreach (var part in new[] { "Header", "Dock", "LibraryPane", "LogPane" })
+            Part<Control>(part).IsVisible = !full;
+        ShowControls(false);
+        if (!full) return;
+        // Keys keep arriving: what had the focus may be hidden now.
+        Part<Panel>(Screen?.NowPlaying.ShowsVideo == true ? "Overlay" : "Stage").Focus();
+        Wake();
+    }
+
+    private void Wake()
+    {
+        if (!IsFullScreen) return;
+        _idle.Stop();
+        ShowControls(true);
+        _idle.Start();
+    }
+
+    private void ShowControls(bool show)
+    {
+        var video = Screen?.NowPlaying.ShowsVideo == true;
+        Part<Border>("VideoControls").IsVisible = show && video;
+        Part<Border>("CoverControls").IsVisible = show && !video;
+        var cursor = !show && IsFullScreen ? new Cursor(StandardCursorType.None) : Cursor.Default;
+        Part<Panel>("Stage").Cursor = Part<Panel>("Overlay").Cursor = cursor;
+        if (show) return;
+        _idle.Stop();
+        // A hidden button must not be pressed by the next Space.
+        if (IsFullScreen) Part<Panel>(video ? "Overlay" : "Stage").Focus();
+    }
+
+    // The end of a film, and why it did not play, would stay out of sight. Between two tracks it may be idle for a
+    // moment.
+    private async Task LeaveWhenIdleAsync(Screen screen)
+    {
+        if (!screen.NowPlaying.IsIdle) return;
+        await Task.Delay(500);
+        if (screen.NowPlaying.IsIdle && IsFullScreen) WindowState = _windowed;
+    }
+
+    private void OnFullScreen(object? sender, RoutedEventArgs e) => ToggleFullScreen();
+
+    private void OnOpenFiles(object? sender, RoutedEventArgs e) => _ = OpenFilesAsync();
+
+    private async Task OpenFilesAsync()
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new()
+        {
+            Title = "Open files",
+            AllowMultiple = true,
+            FileTypeFilter = [new("Music, video and pictures") { Patterns = LocalMedia.Patterns }],
+        });
+        await PlayLocalAsync(files);
+    }
+
+    private async void OnOpenFolder(object? sender, RoutedEventArgs e) => await PlayLocalAsync(
+        await StorageProvider.OpenFolderPickerAsync(new() { Title = "Open folder", AllowMultiple = false }));
+
+    private async void OnDrop(object? sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        await PlayLocalAsync(e.DataTransfer.TryGetFiles() ?? []);
+    }
+
+    private async Task PlayLocalAsync(IReadOnlyList<IStorageItem> items)
+    {
+        var paths = items.Select(item => item.TryGetLocalPath()).OfType<string>().ToList();
+        if (paths.Count > 0 && Screen is { } screen) screen.Transport.Report(await _local.PlayAsync(paths, _control));
+    }
 
     private void MakeRoom(ToggleButton keep, ToggleButton other)
     {
@@ -86,6 +241,7 @@ public sealed partial class MainWindow : Window
         // First off the network, or a controller could start something again.
         await TryAsync(_leave);
         await TryAsync(() => _control.StopAsync(CancellationToken.None));
+        await TryAsync(() => _local.DisposeAsync().AsTask());
         _stopped = true;
         Close();
     }

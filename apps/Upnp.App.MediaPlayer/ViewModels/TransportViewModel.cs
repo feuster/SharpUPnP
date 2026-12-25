@@ -76,6 +76,9 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
     /// <summary>Why the last command did not work; empty when it did.</summary>
     public string Message { get => _message; private set => SetProperty(ref _message, value); }
 
+    /// <summary>Shows why something the view did has not worked; empty takes it away.</summary>
+    public void Report(string message) => Message = message;
+
     /// <summary>Seconds.</summary>
     public double Position
     {

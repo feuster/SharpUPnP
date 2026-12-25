@@ -47,7 +47,8 @@ public sealed class NowPlayingViewModel : ObservableObject, IDisposable
         Title = Text.Clean(string.IsNullOrWhiteSpace(item?.Title) ? name : item.Title);
         Details = Text.Clean(string.Join(" · ", new[] { item?.Artist ?? item?.Creator, item?.Album }
             .Where(s => !string.IsNullOrWhiteSpace(s))));
-        Address = Text.Clean(state.Uri?.AbsoluteUri);
+        // Of a local file the address says nothing.
+        Address = state.Uri is { IsLoopback: false } address ? Text.Clean(address.AbsoluteUri) : "";
         Art = item?.AlbumArtUri is { IsAbsoluteUri: true, Scheme: "http" or "https" } art ? art : null;
         IsIdle = state.Transport is TransportState.NoMediaPresent or TransportState.Stopped;
         ShowsVideo = !IsIdle

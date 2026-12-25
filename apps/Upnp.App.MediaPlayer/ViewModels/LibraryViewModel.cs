@@ -14,7 +14,21 @@ public sealed record LibraryServer(string Name,
 /// <summary>A line of the library: a server, a folder or a file.</summary>
 public sealed record LibraryEntry(string Title, bool IsFolder, LibraryServer Server, DidlObject? Object)
 {
-    public string Label => (IsFolder ? "▸ " : "") + (string.IsNullOrWhiteSpace(Title) ? "(no title)" : Title);
+    public string Label => string.IsNullOrWhiteSpace(Title) ? "(no title)" : Title;
+
+    /// <summary>What it is, as the web page tells it apart: folder, audio, video, image or file.</summary>
+    public string Kind => IsFolder ? "folder" : Object?.UpnpClass switch
+    {
+        { } c when c.StartsWith("object.item.audioItem", StringComparison.Ordinal) => "audio",
+        { } c when c.StartsWith("object.item.videoItem", StringComparison.Ordinal) => "video",
+        { } c when c.StartsWith("object.item.imageItem", StringComparison.Ordinal) => "image",
+        _ => "file",
+    };
+
+    public bool IsAudio => Kind == "audio";
+    public bool IsVideo => Kind == "video";
+    public bool IsImage => Kind == "image";
+    public bool IsFile => Kind == "file";
 }
 
 /// <summary>Browses media servers and plays a file, without a controller.</summary>
