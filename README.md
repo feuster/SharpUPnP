@@ -59,6 +59,8 @@ without arguments, so it builds everything. The macOS archives have no player. N
 are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); notes for Linux
 and macOS are in the [media server README](apps/Upnp.App.MediaServer/README.md#quick-start).
 
+On GitHub, `.github/workflows/release.yml` builds the same: a tag `v<VERSION>` collects all targets with their checksums in a draft release, which is published by hand; started by hand (*Run workflow*) it only builds and keeps the files with the run.
+
 ## Build
 
 You need the .NET 10 SDK. The apps consume the libraries as NuGet packages, so pack them first, and again after

@@ -18,7 +18,9 @@ server program on its command line; `appsettings.json` is not changed.
   Linux the launcher shows the `sudo` command to run in a terminal. To change an installed service, remove and install it.
   A service does not see mapped drives and must be able to read the folders.
 
-**Settings** chooses the theme of the windows; the player and the controller use the same choice.
+**Settings** chooses the theme and the language of the windows (English, German, French, Spanish, Italian); the
+player and the controller use the same choice. **Stop** asks the server it started to end, so that it says goodbye on
+the network.
 
 ## Tray icon
 

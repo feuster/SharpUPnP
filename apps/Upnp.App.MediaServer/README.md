@@ -173,8 +173,13 @@ Channel logos are not shown.
 
 A film the page converts offers the subtitle tracks of text inside it (SRT, ASS, MP4 text), by the titles the file gives
 them, as the sound tracks are. They are off until chosen; a line ends where the next begins. With subtitles on, a jump
-always encodes the picture anew. Files the browser plays itself, subtitle files beside a film and picture subtitles
-(PGS, DVD) have none.
+always encodes the picture anew.
+
+Subtitle files beside a film (SRT, VTT, ASS, SSA) are offered too: named like the film, with a language if you like
+(`Film.srt`, `Film.de.srt`, `Film.eng.forced.ass`). A file that is not UTF-8 is read as Western European. A video the
+browser plays itself gets the page's own controls when it has subtitles, so that the page can draw them; where a page
+cannot go full screen (iPhone) it keeps the browser's controls and has none. Picture subtitles (PGS, DVD) are not
+shown.
 
 Everyone in the network who reaches the server can use the page, as with UPnP itself. Only changing files needs a login.
 

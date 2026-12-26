@@ -10,7 +10,8 @@ a folder or plays a file on the renderer, **Back** leads up. At the bottom: posi
 and what the renderer says it does; it is asked once a second. Space plays or pauses, Ctrl+M mutes, Ctrl+Up and
 Ctrl+Down change the volume.
 
-It does not go on with the next file by itself and has no search. The first server found is preselected; a renderer only if it is the only one, so that nothing
+When a file has played to its end, the next one of the list follows; **Stop** ends that. **Search** looks for a
+word in the titles of the whole server. The first server found is preselected; a renderer only if it is the only one, so that nothing
 plays in a room you did not choose.
 On Windows the firewall may ask for permission the first time, so that devices can answer the search.
 

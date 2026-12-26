@@ -90,12 +90,14 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   only the user can tell.
 - `Directory.Build.targets` adds the commit to the version (`-dirty` with uncommitted changes); the version itself is in
   `VERSION`.
+- `publish-release.ps1` also runs on GitHub (`release.yml`), on Windows and on Linux: keep it free of what only one
+  machine has.
 - The license page of the setup is made from the staged release (`installer/make-license-rtf.ps1`): a new component
   needs its text in `licenses/components` and a row in `THIRD-PARTY-NOTICES.md`, nothing in the setup.
 - A scan must stay cheap per file: the user's drive holds over 80,000 files on a slow disk. Do not let a reader seek
   through whole files (ARCHITECTURE.md), and do not hold anything back until the scan ends.
 - The web page (`apps/Upnp.App.MediaServer/web`) is embedded in the program: rebuild and restart to see a change.
-- A new text the user reads in the player or on the web page is written in English (`{l:Tr '…'}`, `L.T`, `tr('…')`)
+- A new text the user reads in a window or on the web page is written in English (`{l:Tr '…'}`, `L.T`, `tr('…')`)
   and gets a line in every file of `apps/Shared/lang`; the English text is the key.
 - One media server per computer (`SingleInstance`): a second test server does not start while one runs, the installed
   service included. Stop only your own; for the user's service ask.

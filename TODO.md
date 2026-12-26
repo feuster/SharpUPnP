@@ -85,8 +85,10 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Windows setup (MSI) with optional service and firewall rules; Linux `install.sh`, tried in Debian (WSL)
 - [x] Windows setup (x64, silent, Windows 11, 2026-12-25): install, add and remove the service, uninstall with the
       service running; no service, firewall rule, menu entry or registry key left, `appsettings.json` stays
-- [ ] Windows setup: licence to *Install* not run through by hand; firewall rules not tried from another device (test network was
-      "Public", the rules are for private networks); browsing the media folder of the service not checked
+- [ ] Windows setup: licence to *Install* not run through by hand; browsing the media folder of the service not checked
+- [x] Windows setup: web page, UPnP and FTP reached from another PC (checked by the user, 2026-12-26)
+- [ ] Windows setup: settings only the launcher knows (name, interfaces, UPnP port, rescan interval, web page off, state
+      folder) are lost when the setup installs the service again: it does not read the service that is there
 - [x] Icons and setup pictures ("Triad"): programs, player windows, web page and Windows setup
 - [x] UPnP device icons of server and player (`IUpnpDevice.Icons`)
 - [x] Linux AppImage of the player (`installer/build-appimage.ps1`; x86_64 starts in WSL)
@@ -96,9 +98,11 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       menu entry with several long folder paths not checked (it may be cut off)
 - [x] Media server launcher: a window for all settings and the service
       ([plan](docs/superpowers/plans/2026-12-25-server-settings.md)); start and stop of the server tried on Windows 11
-- [ ] Launcher not tried: its service buttons (administrator prompt), file and folder pickers, Linux, macOS; on Windows
-      "Stop" ends the server without its goodbye on the network
+- [ ] Launcher not tried: its service buttons (administrator prompt), file and folder pickers, Linux, macOS
+- [x] Launcher: *Stop* asks the server to end, so that it says goodbye on the network
 - [x] Release: all six targets build, with both setups for Windows and both AppImages (2026-12-26)
+- [x] GitHub workflow for releases (`release.yml`); its Linux build and the tests run through in WSL
+- [ ] The release workflow has not run on GitHub yet
 - [ ] Setups are not signed
 - [ ] The Windows setup runs the server program as SYSTEM to install the service: it unpacks its
   libraries with GetTempPath2. Observed on Windows 11: `C:\Windows\SystemTemp\.net`, writable by SYSTEM and
@@ -121,8 +125,11 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Web page: double click on music or internet radio starts and stops it; on the message "cannot play TV streams"
       it leaves full screen
 - [x] Web page conversion: a choice of the subtitle tracks of text inside a file (tried in Firefox and Edge with a generated film)
-- [ ] Web page: no subtitles for files the browser plays itself, none from subtitle files beside a film, none of
-      pictures (PGS, DVD); reading them from a very large file was not timed
+- [x] Web page: subtitles for files the browser plays itself, and from subtitle files beside a film (Chromium,
+      Firefox, WebKit)
+- [ ] Web page: no picture subtitles (PGS, DVD); reading subtitles from a very large file was not timed
+- [ ] app.js has no automated tests; the windows of launcher, controller and player and the media server's `Program.cs`
+      are hardly covered (coverage 2026-12-26: libraries 87 to 98 %, MediaInfo 28 %; apps 15 to 53 %)
 - [x] Media server: AVI files of an hour or more showed too long a duration (MetadataExtractor counts full hours
       twice; corrected, and the tag cache is read again)
 - [x] Media server: systemd unit tried in Debian (WSL): start, web page, stop, restart after a kill; without
@@ -183,7 +190,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Web page: *..* with an arrow leads one folder up, never above a shared folder
 - [x] Setup: the license page holds all included licenses below the MIT license
 - [x] Version 0.9.0
-- [ ] Large PNG files are slow too (about 17 s for 100 MB, rare): their size stands at the start of the file
+- [x] Large PNG files: only the size at their start is read
 
 ## Adding and deleting files (web page and FTP)
 
@@ -192,11 +199,11 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Checked by the user with the installed service: upload on the web page, FTP, new files appearing in the page
 - [x] Upload, delete and login in Chromium, Firefox and WebKit; FTP with TLS listing on Linux (WSL)
 - [x] FTP upload and delete on Linux (WSL)
-- [ ] Untested: another device, Explorer, WinSCP, the launcher's new fields by hand, web upload on Linux
+- [ ] Untested: Explorer, WinSCP, the launcher's new fields by hand, web upload on Linux
 - [x] A setup page for these settings; an upgrade keeps them
 - [x] FTP on port 21 by default on Windows
 - [ ] Untested: an upgrade with the password left empty, and that the password stays out of the installer's log
-- [ ] An empty shared folder cannot be uploaded into on the web page
+- [x] An empty shared folder is listed, so that files can be uploaded into it
 
 ## Player: web page look, local files, full screen
 
@@ -206,7 +213,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [ ] Untested: drag and drop, Open folder by hand, a real mouse and double click, screen reader
 - [x] Linux (release archive under WSLg): the overlay over the video does not cover the picture
 - [ ] Untested: the overlay on a Linux desktop without a compositor
-- [ ] The volume slider has no visible label (tooltip and accessible name only)
+- [x] The volume slider has a visible label, in the player and the controller window
 
 ## Controller window, subtitles, style guide
 
@@ -219,7 +226,8 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Full screen of the web page with subtitles in Firefox (checked by the user and with Playwright)
 - [x] Titles of the sound tracks; version in the window titles
 - [ ] Untested: controller window with a third-party renderer, Linux, screen reader
-- [ ] Controller window: no next file by itself, no search
+- [x] Controller window: the next file of the list follows, and titles can be searched
+- [ ] Untested: both against a real renderer and server
 - [x] The launcher follows the style guide, with the themes
 
 ## Test devices
@@ -309,7 +317,8 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Web page in all languages in Chromium, Firefox and WebKit, also at 360 px; the player's windows in all
       languages (Windows)
 - [x] The heading of the log-in dialog was cut off in French and Spanish on a narrow screen
-- [ ] The controller, the launcher, the tray and the setup are English only
+- [x] Controller, launcher and tray in the five languages
+- [ ] The Windows setup is English only
 - [x] The firewall rules of the setup hold on public networks too, for the local subnet only
 
 ## Untested
