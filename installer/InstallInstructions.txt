@@ -94,7 +94,29 @@ Without installing, start the programs straight from the unpacked folders media-
 To update, unpack the new archive and run its install.sh; settings are kept.
 
 
-4. macOS (not tried)
+4. Upload and delete files (FTP, web page)
+------------------------------------------
+
+Both are off until switched on. They share one user name and password and reach the media folders only. Replace
+<name> and <password>. FTP needs a client that knows FTP with TLS ("explicit"), such as FileZilla or WinSCP; the port
+is 21 on Windows and 2121 on Linux.
+
+Windows with the setup: choose the Windows service; the setup then has a page for this. Without questions, in a
+terminal started as administrator (ADDLOCAL=ALL installs every feature, the service included):
+
+  msiexec /i SharpUPnP-<version>-<commit>-win-x64.msi /qn ADDLOCAL=ALL MEDIAFOLDER="D:\Media" FTP=true WEBUPLOAD=true UPLOADUSER="<name>" UPLOADPASSWORD="<password>"
+
+Linux, after "sudo ./install.sh" (without --service):
+
+  sudo /opt/sharpupnp/media-server/Upnp.App.MediaServer service install "--MediaServer:Folders:0=/srv/media" --MediaServer:Ftp=true --MediaServer:WebUpload=true "--MediaServer:User=<name>" "--MediaServer:Password=<password>"
+  sudo /opt/sharpupnp/media-server/Upnp.App.MediaServer service start
+
+The service stores the password as a hash only; the command line may stay in your shell history. The media folder must
+be writable by the service: on Windows by LocalService, on Linux by the user that systemd makes up for it, which in
+practice means writable by everyone. "install.sh --service" installs the service anew without these settings.
+
+
+5. macOS (not tried)
 --------------------
 
 The archive holds the media server and the controller, no player, and there is no setup.

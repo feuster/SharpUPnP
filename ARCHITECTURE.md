@@ -2,7 +2,8 @@
 
 Modular UPnP AV / DLNA-compatible ecosystem in C# 14 on .NET 10, for Windows and Linux (x64 and ARM64); server and controller are
 also published for macOS.
-Status: all eight libraries and three apps are implemented; hardening and release 1.0 are open. Delivery order is in [ROADMAP.md](ROADMAP.md).
+Status: release 1.0.0, with eight libraries and the programs media server (with launcher), media player and controller
+(command line and window). Delivery order is in [ROADMAP.md](ROADMAP.md), what is open in [TODO.md](TODO.md).
 
 ## 1. Goals and constraints
 
@@ -27,12 +28,16 @@ SharpUPnP/
   Directory.Build.props
   Directory.Packages.props
   build-packages.ps1 / build-packages.sh
+  publish-release.ps1          # release archives and Windows setups
+  Push_Release.bat             # pushes and tags the version, which starts release.yml
+  .github/workflows/           # ci.yml, release.yml
+  installer/                   # MSI, install.sh, InstallInstructions.txt
   Upnp.Libraries.slnx          # src/ + tests/
   Upnp.Apps.slnx               # apps/
   src/    Upnp.Core  Upnp.Ssdp  Upnp.WebServer  Upnp.Hosting  Upnp.Server  Upnp.Server.MediaInfo
           Upnp.Client  Upnp.Controller
   apps/   Upnp.App.MediaServer  Upnp.App.MediaServer.Launcher  Upnp.App.MediaPlayer  Upnp.App.Controller
-          Upnp.App.Controller.Gui  Shared (banner, icons, theme)
+          Upnp.App.Controller.Gui  Shared (banner, icons, themes, languages)
   tests/  one test project per library, plus those of the server, its launcher, the player and the controller window
   artifacts/packages/.gitkeep  # local feed
 ```
@@ -176,7 +181,8 @@ The library interface is the extension point. `FolderLibrary` is the ready one: 
 albums) from audio, video and images, watches for changes (`FileSystemWatcher`, inotify on Linux, plus a rescan
 every hour by default, since watching misses changes on network shares), never follows links, and keeps its index in
 memory. Tags are cached in a JSON file, so that a restart reads only new and changed files. Object and resource IDs are
-opaque and stable across restarts; paths are never taken from a request. A scan lists the files first and
+opaque and stable across restarts; paths are never taken from a request. A media folder that holds nothing is listed
+all the same, so that a first file can be uploaded. A scan lists the files first and
 reads their tags afterwards, the folder last browsed first. While there is nothing else to show, the listing and then
 the progress are published; the web interface asks `api/status` how far it is. Metadata comes from
 [ATL](https://www.nuget.org/packages/z440.atl.core) (audio tags, duration, cover art) and
@@ -191,7 +197,7 @@ media server app bundles the library (`MediaInfo.targets`): official MediaArea d
 with `-p:BundleMediaInfo=false`. A library installed by the distribution is used where none lies beside the program. The NuGet package `MediaInfo.Core.Native` is not used: its publisher is not MediaArea, and its Windows
 binaries are unsigned.
 
-**Playlists.** `.m3u`, `.m3u8` and `.pls` files are containers (`object.container.playlistContainer`) in their folder,
+**Playlists** ([formats](docs/playlists.md)). `.m3u`, `.m3u8` and `.pls` files are containers (`object.container.playlistContainer`) in their folder,
 in file order. A local entry is looked up among the scanned files only; names in the DOS or Windows code page are tried
 too. `http`/`https` entries are published unfetched as `audioBroadcast` or, for `.m3u8`, as `videoBroadcast`.
 
@@ -470,7 +476,8 @@ configuration (media folders, friendly name, port, state directory). See its
 [README](apps/Upnp.App.MediaServer/README.md).
 
 The launcher (`Upnp.App.MediaServer.Launcher`, Avalonia) holds no server code: it builds the server program's command
-line, runs it, and calls its `service` command, elevated on Windows.
+line, runs it, and calls its `service` command, elevated on Windows. It ends its server by closing the server's input
+(`MediaServer:StopWithInput`). One media server runs per computer (`SingleInstance`), the service included.
 
 ### 6.2 Upnp.App.MediaPlayer (Avalonia)
 
@@ -498,7 +505,8 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
 - **Look:** that of the server's web page, in `apps/Shared/Theme.axaml`; the colour themes of both are data in
   `apps/Shared/Themes.cs` ([style guide](docs/style-guide.md)).
 - **Languages:** `apps/Shared/lang/<id>.json`, keyed by the English text, so that English is the default and what
-  shows where a translation is missing. The player embeds them; the server gives the page all of them as `texts.js`.
+  shows where a translation is missing. The windows embed them; the server gives the page all of them as `texts.js`. Until the user chooses one, windows and
+  page take the language the Windows setup was run in (`HKLM\Software\SharpUPnP`, `Language`).
   The Windows setup has its texts in `installer/lang/*.wxl`; `build-msi.ps1` builds it once per language and stores
   the differences in the one `.msi` as transforms, of which Windows Installer applies that of the display language.
 - **Sound and subtitle tracks** are chosen through `ITracks` of the backend; subtitles are off until chosen. This is a
@@ -527,7 +535,8 @@ Also usable with plain commands for scripts and headless hosts; `watch <renderer
 
 `Upnp.App.Controller.Gui` is the same control point as a window (Avalonia, the shared theme). It is a program of its
 own, so that the command line one keeps its console output. It asks the renderer for state, position and volume once a
-second instead of subscribing to events, which needs no inbound connection.
+second instead of subscribing to events, which needs no inbound connection. When a file has played to its end it starts
+the next one of the list; its search uses `Search` of the whole server.
 
 ## 7. Cross-cutting
 
@@ -576,6 +585,9 @@ second instead of subscribing to events, which needs no inbound connection.
   the MIT license, then `THIRD-PARTY-NOTICES.md` and the license texts of the components.
 - Setups (`installer/`): a WiX 5 MSI per Windows architecture, whose optional service feature runs the server's own
   `service` command, and `install.sh` in the Linux archives.
+- Releases: a tag `v<VERSION>` makes `.github/workflows/release.yml` run `publish-release.ps1` for all six targets and
+  attach the files, `SHA256SUMS.txt` and `installer/InstallInstructions.txt` to the release of that tag, or draft one.
+  Nothing is signed.
 - AOT: libraries are marked AOT compatible; releases are JIT.
 
 ### 7.3 Testing
@@ -584,15 +596,15 @@ Unit tests for XML round trips (with captured real-world samples), SSDP parsing,
 and GENA behaviour. Integration tests run host and control point over loopback (test-only option that allows it);
 multicast and interop tests are separate and manual or on dedicated runners (VLC, Kodi, a smart TV).
 CI matrix: Windows and Linux. Tests use xunit.v3 on Microsoft.Testing.Platform (selected in `global.json`), run with
-`dotnet test --solution Upnp.Libraries.slnx`.
+`dotnet test --solution Upnp.Libraries.slnx` and, for the apps, `dotnet test --solution Upnp.Apps.slnx`.
 
 ## 8. Dependencies
 
-Candidate versions as of 2026-12-23; pinned in phase 0.
+Versions of release 1.0.0; `Directory.Packages.props` is what counts.
 
 | Package | Version | License | Used by |
 |---|---|---|---|
-| Avalonia | 12.x | MIT | player |
+| Avalonia | 12.2.2 | MIT | player, launcher, controller window |
 | LibVLCSharp, LibVLCSharp.Avalonia | 3.10.2 | LGPL-2.1-or-later | player |
 | VideoLAN.LibVLC.Windows | 3.0.24 | LGPL-2.1-or-later | player (Windows) |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | player, controller window |
@@ -603,8 +615,8 @@ Candidate versions as of 2026-12-23; pinned in phase 0.
 | xunit.v3 | 4.0.4 | Apache-2.0 | tests |
 
 LGPL libraries are used unmodified and dynamically linked, only by the player; the MIT license of the packages is
-unaffected, and player distributions must include the LGPL notices. Some VLC plugins are GPL, which has to be
-reviewed before distributing bundled binaries.
+unaffected, and player distributions include the LGPL notices. What a release holds, and under which license, is listed
+in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 Further documentation: [dotnet pack](https://learn.microsoft.com/dotnet/core/tools/dotnet-pack),
 [local feeds](https://learn.microsoft.com/nuget/hosting-packages/local-feeds),

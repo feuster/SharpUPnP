@@ -174,6 +174,8 @@ await builder.Build().RunAsync();
 return 0;
 ```
 
+`FolderLibrary` also reads the playlists in its folders ([formats](playlists.md)).
+
 ### Your own content
 
 To let users add and delete files of a `FolderLibrary`, set `FileAccess` (off otherwise): `WebUpload` answers the
@@ -209,7 +211,8 @@ internal sealed class Pages : IWebContentProvider
 With `o.Converter = FFmpegConverter.TryFind(null, out var problem);` the pages can also play what a browser cannot:
 `api/info?id=&viewer=` says whether a file needs it, `api/stream?id=&viewer=&start=` converts it with the installed
 ffmpeg. `viewer` is any random text of the page, so that seeking replaces its own stream; `api/thumb?id=` is a
-picture of a video. `api/info` also lists the subtitle tracks of text; `api/subtitles?id=&track=` returns one as WebVTT
+picture of a video. `api/info` also lists the subtitle tracks of text, subtitle files beside the video among them;
+`api/subtitles?id=&track=` returns one as WebVTT
 with the times of the whole file, so a page has to move them by the start it asked for, and to ask for the stream with
 `&exact=1` so that the picture begins exactly there. When you host `MediaServerDevice` yourself, pass the converter to its constructor and dispose the
 device to end what still runs. Your own pages can make content while it is sent: return a `WebContent` with `Open`.

@@ -69,3 +69,5 @@ Security review of ARCHITECTURE section 7.1, interop matrix with real devices, I
 RIDs, license notices, user documentation.
 
 **Check:** full test run on Windows and Linux; interop matrix recorded; no open high-severity findings.
+
+Released as 1.0.0 on 2026-12-26; the interop matrix was not written down.

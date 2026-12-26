@@ -197,8 +197,8 @@ A password on a command line can be read by other users of the machine while the
 `MediaServer__Password` in the environment, or use the launcher or `service install`, which store a hash only.
 
 - **Web page:** open a folder below *Folders*, then *Upload files* or drop them on the page; it asks you to log in.
-  Once logged in, each file and playlist there has a *Delete* button. A shared folder that holds nothing to show is not listed, so upload into it
-  by FTP first. The page is served by HTTP, so the password and the files cross the network unencrypted.
+  Once logged in, each file and playlist there has a *Delete* button. An empty media folder is listed too; an empty
+  folder inside one is not, so fill that by FTP. The page is served by HTTP, so the password and the files cross the network unencrypted.
 - **FTP:** connect to the server (port 21 on Windows; on Linux and macOS 2121, which the client has to be given) with
   FileZilla, WinSCP or another client that knows FTP with TLS
   ("explicit"). The certificate is the server's own; its SHA-256 fingerprint is in the log at start. Folders can be made,

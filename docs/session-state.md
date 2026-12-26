@@ -4,50 +4,24 @@ Where the work stands, for picking it up in a new session. Open items are in [TO
 
 ## Git
 
-- Branch `master`: the work below is committed, one commit per area, on top of `6277621`. The user pushes.
-- Version 0.9.0. Setup with these changes: `artifacts/release/0.9.0/SharpUPnP-0.9.0-6277621-dirty-win-x64.msi`, not
-  installed yet (built before the commits; build again for a clean version).
+- Branch `master`, one commit per area. The user pushes and tags.
+- Version 1.0.0 (`VERSION`). The tag `v1.0.0` starts the release build (`Push_Release.bat`); its release is a draft
+  until it is published on GitHub. The pre-release `V0.9.0` is there too.
 
-After that, committed too: the Windows setup in five languages, its language as the default of the programs and the
-web page, and the translation rules in `CLAUDE.md`. Build the setup again to install it; an upgrade over an
-installation in another language is not tried.
+## Last tasks
 
-## Last task: finish open TODO items, review all code, extend the CI
-
-Review: `src/` and `apps/` read over this and the previous session; no security defect found.
-
-Fixed or added:
-
-- Empty media folders are listed (web page and UPnP), so a first file can be uploaded.
-- PNG tags are read from the header only (large PNG files were slow).
-- Subtitle files beside a video (`name[.lang].srt|vtt|ass|ssa`) are offered on the web page; files that are not UTF-8
-  are read as Windows-1252 without losing lines.
-- Volume sliders of player and controller have a visible label.
-- Launcher *Stop* ends its server cleanly (`MediaServer:StopWithInput`).
-- Controller: plays the next file, searches titles.
-- Controller, launcher and tray are translated (de, fr, es, it); language selection in their settings.
-- `.github/workflows/release.yml`: builds all six targets on a tag `v<VERSION>` or by hand, and drafts a release
-  that requires the Windows x64 setup and the Linux x64 archive.
+README with features and screenshots, `docs/playlists.md`, installation instructions on every release, no AppImage of
+the player any more, version 1.0.0.
 
 ## Checked
 
-- Windows: library tests 637 (4 skipped), app tests 100, no failures. Win-x64 setup builds.
-- Web page: Chromium, Firefox and WebKit, five languages; subtitle files, also the fall back to conversion when
-  such a video fails. Upload into an empty folder: Chromium only.
-- WSL Ubuntu: `publish-release.ps1 -Rid linux-x64` and both test solutions (before the last fixes).
-- On screen: controller (fr) and the upper part of the launcher (de).
+- 2026-12-26, Windows, version 1.0.0: library tests 637 (633 passed, 4 skipped, network tests left out), app tests 104.
+- `release.yml` ran on GitHub for `V0.9.0` and attached the files.
 
 ## Not checked
 
-- The release workflow has never run on GitHub (actionlint and the shell steps of the draft job only).
-- Auto-next and search of the controller against real devices (tested with fakes).
-- The launcher's *Stop* button by hand; its lower part with the long FTP checkbox text in other languages.
-- Installing the new setup; the volume label of the mini player on screen.
-
-## Waiting for the user
-
-- Push, then install the new setup.
-- A tag or a manual run for the first release build on GitHub.
+- None of the released packages was installed or run.
+- The rest is in [TODO.md](../TODO.md).
 
 ## Test helpers (not in git)
 
