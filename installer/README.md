@@ -6,6 +6,8 @@ The file names carry the version and the commit (`-dirty` with uncommitted chang
 in them. The setup shows both under *Installed apps*.
 Its license page is made at each build (`make-license-rtf.ps1`): the MIT license of SharpUPnP, then the third-party
 notices and the license texts of the components. `SHA256SUMS.txt` lists the files of the last build's commit.
+[InstallInstructions.txt](InstallInstructions.txt) goes beside them and onto every release: keep it true when an
+installation changes.
 
 ## Windows (`SharpUPnP-<version>-<commit>-win-<arch>.msi`)
 

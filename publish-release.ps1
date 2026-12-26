@@ -118,6 +118,8 @@ foreach ($target in $Rid) {
     }
 }
 
+Copy-Item installer/InstallInstructions.txt $release
+
 # Only the files of this build: those of earlier commits stay in the folder.
 Get-ChildItem $release -File -Filter 'SharpUPnP-*' |
     Where-Object Name -match "-$([regex]::Escape($build))-(win|linux|osx)" |

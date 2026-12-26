@@ -1,0 +1,112 @@
+SharpUPnP - installation
+========================
+
+Every program is self-contained: no .NET is needed. Nothing is signed, so Windows and macOS may warn.
+Replace <version>, <commit> and <arch> with what the file you downloaded is named, and D:\Media or /srv/media with
+your own media folder.
+
+Which file?
+
+  Windows PC                        SharpUPnP-<version>-<commit>-win-x64.msi     (without installing: .zip)
+  Windows on ARM                    SharpUPnP-<version>-<commit>-win-arm64.msi   (without installing: .zip)
+  Linux PC                          SharpUPnP-<version>-<commit>-linux-x64.tar.gz
+  Linux on ARM64 (Raspberry Pi)     SharpUPnP-<version>-<commit>-linux-arm64.tar.gz
+  macOS (Intel / Apple silicon)     SharpUPnP-<version>-<commit>-osx-x64.tar.gz / -osx-arm64.tar.gz
+
+SHA256SUMS.txt lists the checksums:
+
+  PowerShell:  Get-FileHash .\SharpUPnP-<version>-<commit>-win-x64.msi
+  Linux:       sha256sum -c SHA256SUMS.txt --ignore-missing
+
+
+1. Windows with the setup
+-------------------------
+
+Start the .msi, choose the programs and, under the media server, whether it shall run as a Windows service and get a
+Windows Firewall rule. The setup asks for the media folders. It follows the language of Windows (English, German,
+French, Spanish, Italian). Start the programs from the start menu.
+
+Without questions, in a terminal started as administrator (all programs with their firewall rules, no service):
+
+  msiexec /i SharpUPnP-<version>-<commit>-win-x64.msi /qn MEDIAFOLDER="D:\Media"
+
+The media server's web page is at http://localhost:8290/ while the server runs.
+
+Change or remove: Settings > Apps > Installed apps > SharpUPnP.
+
+
+2. Windows without installing
+-----------------------------
+
+Unpack the .zip, then in PowerShell, in the unpacked folder:
+
+  cd media-server
+  .\Upnp.App.MediaServer.exe "--MediaServer:Folders:0=D:\Media"
+
+Open http://localhost:8290/. Ctrl+C stops the server.
+The launcher (Upnp.App.MediaServer.Launcher.exe, same folder) does this from a window.
+The player and the controller are in the folders media-player and controller.
+
+As a service, in a terminal started as administrator. Put the folder where it is to stay first, such as below
+C:\Program Files:
+
+  .\Upnp.App.MediaServer.exe service install "--MediaServer:Folders:0=D:\Media"
+  .\Upnp.App.MediaServer.exe service start
+  .\Upnp.App.MediaServer.exe service stop
+  .\Upnp.App.MediaServer.exe service uninstall
+
+Firewall, so that other devices reach the server:
+
+  netsh advfirewall firewall add rule name="SharpUPnP Media Server" dir=in action=allow program="<install-dir>\Upnp.App.MediaServer.exe" profile=any remoteip=localsubnet
+
+
+3. Linux
+--------
+
+  tar -xzf SharpUPnP-<version>-<commit>-linux-x64.tar.gz
+  cd SharpUPnP-<version>-<commit>-linux-x64
+
+Install into /opt/sharpupnp:
+
+  sudo ./install.sh
+
+Or install and also run the media server as a systemd service. The folder must be readable by everyone, not inside a
+private home folder. With ffmpeg the web page also plays files the browser cannot:
+
+  sudo ./install.sh --service /srv/media
+  sudo ./install.sh --service /srv/media --ffmpeg /usr/bin/ffmpeg
+
+Commands afterwards: sharpupnp-server, sharpupnp-launcher, sharpupnp-controller, sharpupnp-controller-gui,
+sharpupnp-player. Menu entries are added for the player and the launcher.
+
+  sharpupnp-server "--MediaServer:Folders:0=/srv/media"      # without a service, then http://localhost:8290/
+  journalctl -u upnp-mediaserver                             # log of the service
+  sudo /opt/sharpupnp/install.sh --uninstall                 # remove
+
+Needed from the system:
+
+  server:            libicu (desktop systems have it)
+  player:            VLC's libraries; Ubuntu: sudo apt install libvlc5 vlc-plugin-base vlc-plugin-video-output
+  minimal systems:   sudo apt install libice6 libsm6 libfontconfig1
+
+Without installing, start the programs straight from the unpacked folders media-server, controller and media-player.
+
+To update, unpack the new archive and run its install.sh; settings are kept.
+
+
+4. macOS (not tried)
+--------------------
+
+The archive holds the media server and the controller, no player, and there is no setup.
+
+  tar -xzf SharpUPnP-<version>-<commit>-osx-arm64.tar.gz
+  cd SharpUPnP-<version>-<commit>-osx-arm64
+  xattr -dr com.apple.quarantine .
+  ./media-server/Upnp.App.MediaServer "--MediaServer:Folders:0=$HOME/Music"
+
+
+More
+----
+
+Settings, upload and FTP, firewall and more: https://github.com/feuster/SharpUPnP
+The server has no authentication, as UPnP has none: run it only in a network you trust.
