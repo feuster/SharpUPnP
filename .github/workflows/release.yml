@@ -1,10 +1,10 @@
 name: release
 
-# A tag v<VERSION> builds everything and collects it in a draft release; publishing it stays a manual step.
+# A tag v<VERSION> or V<VERSION> builds everything and collects it in a draft release; publishing it stays a manual step.
 # Run by hand it only builds, and keeps the files as artifacts of the run.
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', 'V*']
   workflow_dispatch:
 
 permissions:
@@ -32,7 +32,7 @@ jobs:
       - name: The tag is the version
         if: github.ref_type == 'tag'
         shell: bash
-        run: test "$GITHUB_REF_NAME" = "v$(tr -d '[:space:]' < VERSION)"
+        run: test "${GITHUB_REF_NAME#[vV]}" = "$(tr -d '[:space:]' < VERSION)"
       - name: Build
         shell: pwsh
         run: ./publish-release.ps1 -Rid ${{ matrix.rid }}
@@ -67,4 +67,4 @@ jobs:
         working-directory: release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "SharpUPnP ${GITHUB_REF_NAME#v}" --generate-notes SharpUPnP-* SHA256SUMS.txt
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "SharpUPnP ${GITHUB_REF_NAME#[vV]}" --generate-notes SharpUPnP-* SHA256SUMS.txt
