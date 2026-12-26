@@ -5,21 +5,21 @@ Where the work stands, for picking it up in a new session. Open items are in [TO
 ## Git
 
 - Branch `master`, one commit per area. The user pushes and tags.
-- Version 1.0.0 (`VERSION`). The tag `v1.0.0` starts the release build (`Push_Release.bat`); its release is a draft
-  until it is published on GitHub. The pre-release `V0.9.0` is there too.
+- Version 1.1.0 (`VERSION`), not tagged. `v1.0.0` and the pre-release `V0.9.0` are on GitHub.
 
 ## Last tasks
 
-README with features and screenshots, `docs/playlists.md`, installation instructions on every release, no AppImage of
-the player any more, version 1.0.0.
+Themes blue, red and green for windows and web page, with their own folder colour; version 1.1.0.
 
 ## Checked
 
-- 2026-12-26, Windows, version 1.0.0: library tests 637 (633 passed, 4 skipped, network tests left out), app tests 104.
-- `release.yml` ran on GitHub for `V0.9.0` and attached the files.
+- 2026-12-26, Windows, version 1.1.0: library and app tests without failures.
+- The new themes on screen: web page (Chromium; before the folder colours also Firefox and WebKit), player, controller
+  and launcher.
 
 ## Not checked
 
+- Open drop-downs and progress bars of the windows in the new themes.
 - None of the released packages was installed or run.
 - The rest is in [TODO.md](../TODO.md).
 

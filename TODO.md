@@ -1,6 +1,6 @@
 # TODO
 
-Release 1.0.0 (2026-12-26). Open items first, then what is done; both by topic. Phases and their checks are in [ROADMAP.md](ROADMAP.md).
+Release 1.0.0 (2026-12-26); `VERSION` is 1.1.0, not tagged yet. Open items first, then what is done; both by topic. Phases and their checks are in [ROADMAP.md](ROADMAP.md).
 
 ## Open
 
@@ -89,6 +89,7 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [x] CI workflow runs on GitHub (Ubuntu and Windows)
 - [x] Phase 9, hardening: security review of the code (no defect found, 2026-12-26), IPv6, builds for all six targets,
       license notices, user documentation
+- [x] Themes blue, red and green, for windows and web page (1.1.0)
 - [x] Phase 9, release 1.0.0 (2026-12-26): nothing open holds it back
 - [x] Phase 1: Upnp.Core ([plan](docs/superpowers/plans/2026-12-23-phase-1-upnp-core.md); 88 tests on Windows and Ubuntu)
 - [x] Phase 2: Upnp.Ssdp ([plan](docs/superpowers/plans/2026-12-23-phase-2-upnp-ssdp.md), 159 tests)

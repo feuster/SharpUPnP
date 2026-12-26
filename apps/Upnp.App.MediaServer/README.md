@@ -74,7 +74,7 @@ Only one server runs on a computer: a second one, also beside the installed serv
 
 ## Settings
 
-**Settings** on the web page chooses the theme (as the system, light or dark) and the language (English, the default,
+**Settings** on the web page chooses the theme (as the system, light, dark, blue, red or green) and the language (English, the default,
 German, French, Spanish or Italian); the browser remembers both.
 
 Settings (`appsettings.json`, section `MediaServer`, or the command line):

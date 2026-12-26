@@ -10,13 +10,14 @@ The web page of the media server and the windows of the player, the controller a
 
 ## Colours
 
-A theme is one line in `Themes.All`: an id, a name, whether it builds on the dark or the light look, and eight colours.
+A theme is one line in `Themes.All`: an id, a name, whether it builds on the dark or the light look, and ten colours.
 The settings of the windows and of the web page list what is there. A test holds text to at least 4.5:1 against
 ground, surface and accent. *As the system* (the default) switches between `light` and `dark`. The windows share one
 choice (`theme.txt` in the user's application data; open windows of other programs follow at their next start); the web
 page keeps its own per browser. The black video area, and what stands on it, stays dark in every theme.
 
-The two themes that are there:
+`Blue`, `Red` and `Green` are dark themes after the palettes Glacier Blue, Ruby Red and Olive Luxe; their
+values are in `Themes.cs`. They come on top of light and dark, which stay as they were. The two the system switches between:
 
 | Role | Light | Dark | CSS | XAML |
 |---|---|---|---|---|
@@ -29,7 +30,7 @@ The two themes that are there:
 | Text on the accent | `#FFFFFF` | `#10161D` | `--ground` | `AccentButtonForeground` |
 | Error | `#B3261E` | `#FF8A65` | (none yet) | `ErrorBrush` |
 
-Video, music and picture are shown on black in both themes.
+Video, music and picture are shown on black in every theme.
 
 ## Kinds of content
 
@@ -41,9 +42,9 @@ differ too, and the windows give the kind to screen readers.
 | Audio | `#5B3FA8` | square, like a record sleeve |
 | Video | `#0D6470` | 4:3, rounded |
 | Image | `#9A4A14` | 4:3, rounded |
-| Folder | `#3D5A80` | with a tab |
+| Folder | the theme's; `#3D5A80` in light and dark | with a tab |
 | File | `#52616F` | 4:3, rounded |
-| One folder up | `#52616F` | arrow up |
+| One folder up | the theme's; `#52616F` in light and dark | arrow up |
 
 ## Type
 
@@ -55,6 +56,7 @@ differ too, and the windows give the kind to screen readers.
 
 - Buttons, the search field and the selections of the windows are pills with a 1 px border on the surface colour; in
   the windows they are at least 36 px high. Selections on the web page have 8 px corners.
+- Checkboxes, sliders and progress bars are drawn in the accent.
 - One primary action per group (Play, View, Save) is filled with the accent.
 - Hover colours the border. A pressed or switched-on button is filled with the accent.
 - A disabled button is faded (40 to 45 %), not greyed.

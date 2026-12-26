@@ -2,7 +2,7 @@
 
 Modular UPnP AV / DLNA-compatible ecosystem in C# 14 on .NET 10, for Windows and Linux (x64 and ARM64); server and controller are
 also published for macOS.
-Status: release 1.0.0, with eight libraries and the programs media server (with launcher), media player and controller
+Status: release 1.1.0, with eight libraries and the programs media server (with launcher), media player and controller
 (command line and window). Delivery order is in [ROADMAP.md](ROADMAP.md), what is open in [TODO.md](TODO.md).
 
 ## 1. Goals and constraints
@@ -503,7 +503,8 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
   would be made anew. Controls on the video are the content of `VideoView`, a window of its own: keys are handled
   there too, and a double click is read from `ClickCount`, since `DoubleTapped` comes twice there.
 - **Look:** that of the server's web page, in `apps/Shared/Theme.axaml`; the colour themes of both are data in
-  `apps/Shared/Themes.cs` ([style guide](docs/style-guide.md)).
+  `apps/Shared/Themes.cs` ([style guide](docs/style-guide.md)): light and dark, between which the system's choice
+  switches, and blue, red and green.
 - **Languages:** `apps/Shared/lang/<id>.json`, keyed by the English text, so that English is the default and what
   shows where a translation is missing. The windows embed them; the server gives the page all of them as `texts.js`. Until the user chooses one, windows and
   page take the language the Windows setup was run in (`HKLM\Software\SharpUPnP`, `Language`).

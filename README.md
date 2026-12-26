@@ -9,7 +9,7 @@
 UPnP AV / DLNA-compatible libraries and apps in C# on .NET 10, for Windows and Linux. The server and the controller are
 also built for macOS, where they have not been run yet.
 
-Release 1.0.0. Known limits and what was not tried are listed in [TODO.md](TODO.md).
+Release 1.1.0. Known limits and what was not tried are listed in [TODO.md](TODO.md).
 
 ## Features
 
@@ -41,7 +41,7 @@ Release 1.0.0. Known limits and what was not tried are listed in [TODO.md](TODO.
 - A window for all settings of the media server, to start it or install it as a service; a tray icon for the service
 - Windows setup with optional service and firewall rules; `install.sh` for Linux
 
-Windows, web page and setup speak English, German, French, Spanish and Italian, and have a light and a dark theme (web
+Windows, web page and setup speak English, German, French, Spanish and Italian, and have light, dark, blue, red and green themes (web
 page and windows).
 
 ## Screenshots
@@ -57,6 +57,12 @@ page and windows).
 | Web page: radio playlist | Web page: TV from a playlist |
 |---|---|
 | ![Web page playing an internet radio station of a playlist](docs/screenshots/web-radio.png) | ![Web page playing a TV channel of a playlist](docs/screenshots/web-tv.png) |
+
+| Themes of the web page and the windows |
+|---|
+| ![The web page in the themes light, dark, blue, red and green](docs/screenshots/themes.png) |
+
+Light and dark are what *As the system* switches between; blue, red and green are chosen in the settings.
 
 | Media player | Controller |
 |---|---|
