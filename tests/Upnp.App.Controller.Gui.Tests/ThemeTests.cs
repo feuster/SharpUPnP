@@ -15,6 +15,8 @@ public sealed class ThemeTests
                 Assert.True(Contrast(text, behind) >= 4.5, $"{theme.Id}: {text} on {behind}");
             Assert.True(Contrast(theme.OnAccent, theme.Accent) >= 4.5, $"{theme.Id}: text on the accent");
             Assert.True(Contrast(theme.OnAccent, theme.AccentHover) >= 4.5, $"{theme.Id}: text on the hover colour");
+            Assert.True(Contrast("#FFFFFF", theme.Folder) >= 4.5, $"{theme.Id}: the icon of a folder");
+            Assert.True(Contrast("#FFFFFF", theme.Up) >= 4.5, $"{theme.Id}: the icon of one folder up");
         }
     }
 

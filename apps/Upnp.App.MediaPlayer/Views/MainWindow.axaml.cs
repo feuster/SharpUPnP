@@ -1,3 +1,4 @@
+using Avalonia.Styling;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -41,6 +42,10 @@ public sealed partial class MainWindow : Window
     private Uri? _art;
     private bool _closing, _stopped;
 
+    // The idle stage is black: it takes the colours of a dark theme, else those of "dark".
+    private static void FollowTheme(ThemeVariantScope scope, Application app) => scope.RequestedThemeVariant =
+        app.ActualThemeVariant.InheritVariant == ThemeVariant.Dark ? app.ActualThemeVariant : ThemeVariant.Dark;
+
     public MainWindow(IMediaRendererControl control, VlcPlayer player, Func<Task> leave, IReadOnlyList<string> open)
     {
         _control = control;
@@ -56,6 +61,10 @@ public sealed partial class MainWindow : Window
         SizeChanged += (_, _) => MakeRoom(library, log);
         KeyDown += OnKey;
         var stage = Part<Panel>("Stage");
+        var idle = this.FindControl<ThemeVariantScope>("IdleScope")!;
+        var app = Application.Current!;
+        app.ActualThemeVariantChanged += (_, _) => FollowTheme(idle, app);
+        FollowTheme(idle, app);
         var overlay = Part<Panel>("Overlay");
         // What lies on the video is a window of its own: keys pressed there do not reach this one.
         overlay.AttachedToVisualTree += (_, _) =>

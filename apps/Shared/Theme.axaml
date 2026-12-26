@@ -8,7 +8,6 @@
       <SolidColorBrush x:Key="AudioBrush" Color="#5B3FA8" />
       <SolidColorBrush x:Key="VideoBrush" Color="#0D6470" />
       <SolidColorBrush x:Key="ImageBrush" Color="#9A4A14" />
-      <SolidColorBrush x:Key="FolderBrush" Color="#3D5A80" />
       <SolidColorBrush x:Key="FileBrush" Color="#52616F" />
       <StreamGeometry x:Key="audioIcon">M11,48 a8,8 0 1 0 16,0 a8,8 0 1 0 -16,0 M39,42 a8,8 0 1 0 16,0 a8,8 0 1 0 -16,0 M27,48 V14 L55,8 V42 M27,24 L55,18</StreamGeometry>
       <StreamGeometry x:Key="videoIcon">M10,12 H54 A4,4 0 0 1 58,16 V48 A4,4 0 0 1 54,52 H10 A4,4 0 0 1 6,48 V16 A4,4 0 0 1 10,12 Z M26,23 L42,32 L26,41 Z</StreamGeometry>

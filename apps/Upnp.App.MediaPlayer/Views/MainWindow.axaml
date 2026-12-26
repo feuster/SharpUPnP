@@ -86,8 +86,8 @@
       </Border>
       <Image Name="Cover" Margin="16" IsVisible="{Binding NowPlaying.ShowsCover}"
              AutomationProperties.Name="{l:Tr 'Album art'}" />
-      <!-- The stage is black in both themes. -->
-      <ThemeVariantScope RequestedThemeVariant="Dark" IsVisible="{Binding NowPlaying.IsIdle}">
+      <!-- The stage is black in every theme; a dark theme gives it its colours. -->
+      <ThemeVariantScope Name="IdleScope" RequestedThemeVariant="Dark" IsVisible="{Binding NowPlaying.IsIdle}">
         <ScrollViewer>
           <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24,8" Spacing="8">
             <TextBlock Text="{l:Tr 'Ready to play'}" Classes="title" FontSize="28" Foreground="White"
@@ -95,7 +95,7 @@
             <TextBlock Text="{Binding Network.Name}" FontSize="18" Foreground="White" TextAlignment="Center"
                        TextWrapping="Wrap" />
             <TextBlock Text="{l:Tr 'Choose this name in a UPnP app to play on this computer, or open or drop files here.'}"
-                       Foreground="#9FB0BF" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
+                       Foreground="{DynamicResource MutedBrush}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
             <WrapPanel ItemSpacing="12" LineSpacing="12" HorizontalAlignment="Center" Margin="0,12,0,0">
               <Button Content="{l:Tr 'Open files…'}" Classes="accent" Click="OnOpenFiles" />
               <Button Content="{l:Tr 'Open library'}" Click="OnOpenLibrary" />

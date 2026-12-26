@@ -39,7 +39,7 @@
         <DataTemplate x:DataType="vms:LibraryEntry">
           <DockPanel>
             <Panel DockPanel.Dock="Left" Width="32" Height="32" Margin="0,0,10,0">
-              <Border CornerRadius="6" Background="{StaticResource FolderBrush}" />
+              <Border CornerRadius="6" Background="{DynamicResource FolderBrush}" />
               <Border CornerRadius="6" Background="{StaticResource AudioBrush}" IsVisible="{Binding IsAudio}" />
               <Border CornerRadius="6" Background="{StaticResource VideoBrush}" IsVisible="{Binding IsVideo}" />
               <Border CornerRadius="6" Background="{StaticResource ImageBrush}" IsVisible="{Binding IsImage}" />

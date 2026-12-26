@@ -60,7 +60,7 @@ internal sealed class WebPages : IWebContentProvider
     {
         static string Rule(string selector, Theme t) => $"{selector} {{ color-scheme: {(t.Dark ? "dark" : "light")}; "
             + $"--ground: {t.Ground}; --surface: {t.Surface}; --ink: {t.Ink}; --muted: {t.Muted}; --line: {t.Line}; "
-            + $"--accent: {t.Accent}; }}\n";
+            + $"--accent: {t.Accent}; --folder: {t.Folder}; --up: {t.Up}; }}\n";
         return Rule(":root", Themes.Find("light")!)
             + "@media (prefers-color-scheme: dark) {\n" + Rule(":root", Themes.Find("dark")!) + "}\n"
             + string.Concat(Themes.All.Select(t => Rule($":root[data-theme=\"{t.Id}\"]", t)));

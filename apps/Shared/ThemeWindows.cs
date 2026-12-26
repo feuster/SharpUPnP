@@ -51,6 +51,7 @@ internal static class ThemeWindows
             "AccentButtonForegroundPressed", "ToggleButtonForegroundChecked",
             "ToggleButtonForegroundCheckedPointerOver", "ToggleButtonForegroundCheckedPressed");
         Set(theme.Error, "ErrorBrush");
+        Set(theme.Folder, "FolderBrush");
 
         // Fluent keeps its own accent in a variant of our own: name what is drawn in it.
         foreach (var state in new[] { "", "PointerOver", "Pressed" })
