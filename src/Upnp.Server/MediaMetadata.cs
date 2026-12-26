@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using MetadataExtractor;
 using Upnp.Core;
@@ -46,6 +47,8 @@ internal sealed record MediaMetadata(string? Title = null, string? Artist = null
         // MetadataExtractor seeks past every cluster of a Matroska video, which takes seconds on a slow disk, and
         // nothing it finds there is used. Duration and resolution are the probe's.
         if (mimeType is "video/x-matroska" or "video/webm") return new();
+        // It would read every chunk of a PNG; the size, all that is used, stands at the start.
+        if (mimeType == "image/png") return Png(content);
         using var stream = new WatchedStream(content);
         try
         {
@@ -58,6 +61,24 @@ internal sealed record MediaMetadata(string? Title = null, string? Artist = null
             // Only a file that could not be read is worth another try, not an unknown format.
             return new(Failed: stream.Broke || e is IOException or UnauthorizedAccessException);
         }
+    }
+
+    private static MediaMetadata Png(Stream content)
+    {
+        // Signature, length and name of the first chunk, IHDR, which begins with width and height.
+        Span<byte> head = stackalloc byte[24];
+        try
+        {
+            if (content.ReadAtLeast(head, head.Length, throwOnEndOfStream: false) < head.Length
+                || !head[12..16].SequenceEqual("IHDR"u8)) return new();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return new(Failed: true);
+        }
+        var width = BinaryPrimitives.ReadInt32BigEndian(head[16..]);
+        var height = BinaryPrimitives.ReadInt32BigEndian(head[20..]);
+        return new(Resolution: width > 0 && height > 0 ? $"{width}x{height}" : null);
     }
 
     private static MediaMetadata Completed(MediaMetadata metadata, string path, MediaKind kind, IMediaProbe probe)

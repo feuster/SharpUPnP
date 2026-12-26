@@ -171,7 +171,7 @@ internal sealed partial class FolderScanner
             var parent = container.ParentId;
             var siblings = _next.Children.GetValueOrDefault(parent);
             var at = siblings?.FindIndex(c => c.Id == id) ?? -1;
-            if (list.Count == 0 && parent is not ("0" or "-1"))
+            if (list.Count == 0 && parent is not ("0" or "-1" or "folders"))
             {
                 if (at >= 0) siblings!.RemoveAt(at);
                 _next.Children.Remove(id);

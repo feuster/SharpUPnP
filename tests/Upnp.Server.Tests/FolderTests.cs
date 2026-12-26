@@ -174,6 +174,31 @@ public sealed class FolderTests : IDisposable
     }
 
     [Fact]
+    public async Task A_media_folder_without_media_is_shown_so_that_files_can_be_put_into_it()
+    {
+        var library = await Scan(_folder.Library());
+        Assert.Equal(["root"], (await Children(library, "Folders")).Select(o => o.Title));
+        Assert.Empty(await Children(library, "Folders", "root"));
+
+        // Also after the last file went through the server.
+        var song = _folder.File("a.wav", MediaFolder.Wav());
+        library.Refresh(_folder.Root);
+        File.Delete(song);
+        library.Refresh(_folder.Root);
+        Assert.Equal(["root"], (await Children(library, "Folders")).Select(o => o.Title));
+    }
+
+    [Fact]
+    public void Of_a_png_only_the_size_at_its_start_is_read()
+    {
+        // The header and nothing else: the rest of a large picture is never looked at.
+        byte[] head = [.. MediaFolder.Png()[..16], 0, 0, 2, 128, 0, 0, 1, 224];
+        var metadata = MediaMetadata.Read(new MemoryStream(head), MediaKind.Image, "image/png");
+        Assert.Equal(("640x480", false), (metadata.Resolution, metadata.Failed));
+        Assert.Equal(new MediaMetadata(), MediaMetadata.Read(new MemoryStream(head[..20]), MediaKind.Image, "image/png"));
+    }
+
+    [Fact]
     public async Task Sort_and_page()
     {
         _folder.Song("a.wav", "A", "x", "y", 2);

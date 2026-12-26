@@ -32,7 +32,7 @@ internal sealed class Snapshot
     /// <summary>The containers that are playlists, and their files.</summary>
     public Dictionary<string, string> Playlists { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>Differs when any file does.</summary>
+    /// <summary>Differs when any file does, or the folders shown.</summary>
     public string Fingerprint { get; set; } = "";
 }
 
@@ -334,7 +334,9 @@ internal sealed partial class FolderScanner(IReadOnlyList<string> roots, ILogger
     }
 
     private static string Fingerprint(Snapshot snapshot) => Hash(string.Join('\n', snapshot.Files
-        .Select(f => $"{f.Key}|{f.Value.Size}|{f.Value.Written.Ticks}|{f.Value.Metadata.Failed}").Order(StringComparer.Ordinal)));
+        .Select(f => $"{f.Key}|{f.Value.Size}|{f.Value.Written.Ticks}|{f.Value.Metadata.Failed}")
+        // An empty media folder holds no file and is shown all the same.
+        .Concat(snapshot.Folders.Values).Order(StringComparer.Ordinal)));
 
     private DidlContainer Container(string id, string parent, string title, string upnpClass)
     {
@@ -346,7 +348,7 @@ internal sealed partial class FolderScanner(IReadOnlyList<string> roots, ILogger
 
     private void Add(string parent, DidlObject child) => _next.Children[parent].Add(child);
 
-    // Null for a folder without any media.
+    // Null for a folder without any media; a media folder of its own is always there, to put files into.
     private DidlContainer? Folder(string root, DirectoryInfo directory, string parent, string title,
         CancellationToken ct)
     {
@@ -403,7 +405,7 @@ internal sealed partial class FolderScanner(IReadOnlyList<string> roots, ILogger
             }
         }
 
-        if (_next.Children[id].Count > 0) return container;
+        if (_next.Children[id].Count > 0 || parent == "folders") return container;
         _next.Objects.Remove(id);
         _next.Children.Remove(id);
         _next.Folders.Remove(id);
@@ -462,7 +464,8 @@ internal sealed partial class FolderScanner(IReadOnlyList<string> roots, ILogger
         while (_next.Children.TryGetValue(id, out var children) && children.Count == 0)
         {
             var parent = _next.Objects[id].ParentId;
-            if (parent == "0") return;
+            // The media folders themselves stay.
+            if (parent is "0" or "folders") return;
             _next.Children[parent].RemoveAll(c => c.Id == id);
             _next.Children.Remove(id);
             _next.Objects.Remove(id);
