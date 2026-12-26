@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
 using System.Text;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -164,6 +165,86 @@ public sealed class FileAccessTests : IDisposable
         Assert.Equal(404, (await Call("DELETE", "api/file", token, query: ("id", folder.Id)))!.Status);
         Assert.Equal(204, (await Call("DELETE", "api/file", token, query: ("id", artistsView.Id)))!.Status);
         Assert.Null(await Call("POST", "api/file", token));
+    }
+
+    [Fact]
+    public async Task Ftp_with_tls_protects_commands_and_data_and_stops_guessing()
+    {
+        using var certificate = FtpCertificate.LoadOrCreate(Path.Combine(_folder.Outside, "state"), NullLogger.Instance);
+        await using var server = new FtpServer(_files, new("me", PasswordHash.Create("secret"), NullLogger.Instance),
+            certificate, false, () => [], NullLogger.Instance);
+        server.Start(0);
+        using var client = new TcpClient();
+        await client.ConnectAsync(IPAddress.Loopback, server.Port, Ct);
+        Stream control = client.GetStream();
+        var reader = new StreamReader(control, Encoding.UTF8, false, 1024, leaveOpen: true);
+        async Task<string> Send(string line)
+        {
+            await control.WriteAsync(Encoding.UTF8.GetBytes(line + "\r\n"), Ct);
+            return (await reader.ReadLineAsync(Ct))!;
+        }
+        await reader.ReadLineAsync(Ct);
+        Assert.StartsWith("234", await Send("AUTH TLS"));
+        control = await Secured(control);
+        reader = new StreamReader(control, Encoding.UTF8, false, 1024, leaveOpen: true);
+
+        Assert.StartsWith("200", await Send("PBSZ 0"));
+        Assert.StartsWith("534", await Send("PROT C"));
+        Assert.StartsWith("331", await Send("USER me"));
+        Assert.StartsWith("230", await Send("PASS secret"));
+
+        // Data in the clear is refused until it is asked to be protected.
+        Assert.StartsWith("229", await Send("EPSV"));
+        Assert.StartsWith("521", await Send("LIST"));
+        Assert.StartsWith("200", await Send("PROT P"));
+
+        Assert.StartsWith("257", await Send("MKD /root/new"));
+        Assert.StartsWith("226", await Transfer("STOR /root/new/b.m3u", "a.wav\n", null));
+        var got = new StringBuilder();
+        Assert.StartsWith("226", await Transfer("RETR /root/new/b.m3u", "", got));
+        Assert.Equal("a.wav\n", got.ToString());
+        got.Clear();
+        Assert.StartsWith("226", await Transfer("MLSD /root/new", "", got));
+        Assert.Contains("type=file;size=6;", got.ToString(), StringComparison.Ordinal);
+        Assert.Equal("213 6", await Send("SIZE /root/new/b.m3u"));
+        Assert.StartsWith("213 ", await Send("MDTM /root/new/b.m3u"));
+        Assert.StartsWith("550", await Send("RMD /root/new"));
+        Assert.StartsWith("250", await Send("DELE /root/new/b.m3u"));
+        Assert.StartsWith("250", await Send("RMD /root/new"));
+        Assert.StartsWith("425", await Send("RETR /root/sub/a.wav"));
+
+        for (var i = 0; i < LoginGuard.MaxFailures; i++)
+        {
+            await Send("USER me");
+            Assert.StartsWith("530", await Send("PASS wrong"));
+        }
+        await Send("USER me");
+        Assert.StartsWith("421", await Send("PASS secret"));
+
+        async Task<Stream> Secured(Stream plain)
+        {
+            var tls = new SslStream(plain, false, (_, shown, _, _) => shown?.GetCertHashString()
+                == certificate.GetCertHashString());
+            await tls.AuthenticateAsClientAsync("localhost");
+            return tls;
+        }
+
+        async Task<string> Transfer(string command, string send, StringBuilder? received)
+        {
+            var passive = await Send("EPSV");
+            var port = int.Parse(passive.Split('|')[3], System.Globalization.CultureInfo.InvariantCulture);
+            using var data = new TcpClient();
+            await data.ConnectAsync(IPAddress.Loopback, port, Ct);
+            Assert.StartsWith("150", await Send(command));
+            await using var secured = await Secured(data.GetStream());
+            if (received is null)
+            {
+                await secured.WriteAsync(Encoding.UTF8.GetBytes(send), Ct);
+                await ((SslStream)secured).ShutdownAsync();
+            }
+            else received.Append(await new StreamReader(secured).ReadToEndAsync(Ct));
+            return (await reader.ReadLineAsync(Ct))!;
+        }
     }
 
     [Theory]
