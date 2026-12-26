@@ -30,6 +30,8 @@ Open items first, then what is done; both by topic. Phases and their checks are 
 - [ ] Web page: no picture subtitles (PGS, DVD); reading subtitles from a very large file was not timed
 - [ ] app.js has no automated tests; the windows of launcher, controller and player and the media server's `Program.cs`
       are hardly covered (coverage 2026-12-26: libraries 87 to 98 %, MediaInfo 28 %; apps 15 to 53 %)
+- [ ] Web page: a radio stream (streams.rockland.de) did not load in Edge run by Playwright, visible or not, but played
+      in Playwright's Chromium; try it in Edge by hand
 - [ ] Web page: TV not tried in Safari or on a phone; no choice of the sound track where the browser plays HLS itself
       (Chrome, Edge), which would need hls.js there too
 - [ ] iPhone and Safari: the web page, above all playing a converted file (Playwright WebKit is not Safari; Safari may

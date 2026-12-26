@@ -14,7 +14,7 @@ The project is before release 1.0: the libraries and apps work, hardening is sti
 ## Features
 
 **Media server**
-- Publishes folders of audio, video and images, with playlists for music, internet radio and TV, to any UPnP or DLNA
+- Publishes folders of audio, video and images, with [playlists](docs/playlists.md) for music, internet radio and TV, to any UPnP or DLNA
   player on the network
 - Folders, artists and albums, with tags and cover art; duration and resolution through MediaInfoLib
 - Shows what it has found while the first scan of a large drive still runs
@@ -54,13 +54,18 @@ page and windows).
 |---|---|
 | ![Web page playing an MP3 from a folder of music with cover art](docs/screenshots/web-music.png) | |
 
+| Web page: radio playlist | Web page: TV from a playlist |
+|---|---|
+| ![Web page playing an internet radio station of a playlist](docs/screenshots/web-radio.png) | ![Web page playing a TV channel of a playlist](docs/screenshots/web-tv.png) |
+
 | Media player | Controller |
 |---|---|
 | ![Media player playing a video](docs/screenshots/player.png) | ![Controller window with server, renderer and playback controls](docs/screenshots/controller.png) |
 
 *Big Buck Bunny* (c) copyright 2008, Blender Foundation, [peach.blender.org](https://peach.blender.org), licensed under
 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The pictures are CC0. The music is
-from [Remix.Kwed.Org](https://remix.kwed.org/), where the remixes of C64 tunes are free to download.
+from [Remix.Kwed.Org](https://remix.kwed.org/), where the remixes of C64 tunes are free to download. Radio and TV are the public streams of Rockland Radio and ARTE;
+the rights to what they show remain with them.
 
 ## Apps
 
