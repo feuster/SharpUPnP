@@ -318,7 +318,9 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       languages (Windows)
 - [x] The heading of the log-in dialog was cut off in French and Spanish on a narrow screen
 - [x] Controller, launcher and tray in the five languages
-- [ ] The Windows setup is English only
+- [x] Windows setup in the five languages, chosen by the display language of Windows
+- [x] The setup's own pages in German, French, Spanish and Italian on screen
+- [ ] Setup: an upgrade over an installation made in another language
 - [x] The firewall rules of the setup hold on public networks too, for the local subnet only
 
 ## Untested

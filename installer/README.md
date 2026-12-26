@@ -9,6 +9,13 @@ notices and the license texts of the components. `SHA256SUMS.txt` lists the file
 
 ## Windows (`SharpUPnP-<version>-<commit>-win-<arch>.msi`)
 
+The setup speaks English, German, French, Spanish and Italian and follows the display language of Windows; elsewhere
+it is English. All are in the one file: `build-msi.ps1` builds it once per file of `lang/` and stores the difference in
+it as a transform. `msiexec /i <setup>.msi TRANSFORMS=:1036` shows another language (1031 German, 1036 French, 1040
+Italian, 3082 Spanish). The license page stays English.
+The language it was installed in is kept in the registry (`HKLM\Software\SharpUPnP`, `Language`): windows and web page
+use it until the user chooses one.
+
 Installs into `C:\Program Files\SharpUPnP`, one folder per program. Choose the programs, and under the media server:
 
 - **Windows service** (off unless chosen): installs and starts the service `SharpUPnPMediaServer` for the

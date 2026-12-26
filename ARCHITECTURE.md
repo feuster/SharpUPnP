@@ -499,6 +499,8 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
   `apps/Shared/Themes.cs` ([style guide](docs/style-guide.md)).
 - **Languages:** `apps/Shared/lang/<id>.json`, keyed by the English text, so that English is the default and what
   shows where a translation is missing. The player embeds them; the server gives the page all of them as `texts.js`.
+  The Windows setup has its texts in `installer/lang/*.wxl`; `build-msi.ps1` builds it once per language and stores
+  the differences in the one `.msi` as transforms, of which Windows Installer applies that of the display language.
 - **Sound and subtitle tracks** are chosen through `ITracks` of the backend; subtitles are off until chosen. This is a
   matter of the window: UPnP has no action for it, so it does not go through `IMediaRendererControl`.
 - Data flow: `UI command → IMediaRendererControl → backend → state change → { GENA LastChange, UI }`.

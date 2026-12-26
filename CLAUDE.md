@@ -97,8 +97,13 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - A scan must stay cheap per file: the user's drive holds over 80,000 files on a slow disk. Do not let a reader seek
   through whole files (ARCHITECTURE.md), and do not hold anything back until the scan ends.
 - The web page (`apps/Upnp.App.MediaServer/web`) is embedded in the program: rebuild and restart to see a change.
-- A new text the user reads in a window or on the web page is written in English (`{l:Tr '…'}`, `L.T`, `tr('…')`)
-  and gets a line in every file of `apps/Shared/lang`; the English text is the key.
+- A new **or changed** text the user reads is translated into every language in the same change, without being asked.
+  In a window or on the web page it is written in English (`{l:Tr '…'}`, `L.T`, `tr('…')`) with a line in every file of
+  `apps/Shared/lang` (the English text is the key: a changed one needs its key changed). In the setup it is a string of
+  `installer/lang/*.wxl`, never a literal in `sharpupnp.wxs`.
+- A new language is always added to all parts, web page, windows and setup: `L.All` (`apps/Shared/Languages.cs`),
+  `apps/Shared/lang/<id>.json` and `installer/lang/<id>-<COUNTRY>.wxl` with its language number. The web page and
+  `build-msi.ps1` take it from there (each `.wxl` also names it as `LanguageId`); `LanguageTests` checks that nothing is missing.
 - One media server per computer (`SingleInstance`): a second test server does not start while one runs, the installed
   service included. Stop only your own; for the user's service ask.
 - The web page is served below `<device>/web/`; `/` only redirects there, and `api/...` is below it too.

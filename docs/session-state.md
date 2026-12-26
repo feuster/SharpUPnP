@@ -8,6 +8,10 @@ Where the work stands, for picking it up in a new session. Open items are in [TO
 - Version 0.9.0. Setup with these changes: `artifacts/release/0.9.0/SharpUPnP-0.9.0-6277621-dirty-win-x64.msi`, not
   installed yet (built before the commits; build again for a clean version).
 
+After that, committed too: the Windows setup in five languages, its language as the default of the programs and the
+web page, and the translation rules in `CLAUDE.md`. Build the setup again to install it; an upgrade over an
+installation in another language is not tried.
+
 ## Last task: finish open TODO items, review all code, extend the CI
 
 Review: `src/` and `apps/` read over this and the previous session; no security defect found.
