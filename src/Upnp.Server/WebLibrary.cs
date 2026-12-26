@@ -176,12 +176,17 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
         if (path == "api/subtitles")
         {
             if (!int.TryParse(query.GetValueOrDefault("track"), NumberStyles.None, CultureInfo.InvariantCulture,
-                    out var wanted) || !source!.Subtitles.Any(s => s.Track == wanted))
+                    out var wanted))
                 return null;
-            var which = $"{version}|{wanted}";
+            var beside = wanted >= FFmpegConverter.FirstFileTrack
+                ? FFmpegConverter.SubtitleFiles(file).FirstOrDefault(f => f.Track.Track == wanted).Path : null;
+            if (beside is null && !source!.Subtitles.Any(s => s.Track == wanted)) return null;
+            var which = beside is null ? $"{version}|{wanted}"
+                : $"{beside}|{File.GetLastWriteTimeUtc(beside).Ticks}";
             if (!_texts.TryGetValue(which, out var text))
             {
-                text = await converter.SubtitlesAsync(file, wanted, until.Token).ConfigureAwait(false);
+                text = await (beside is null ? converter.SubtitlesAsync(file, wanted, until.Token)
+                    : converter.SubtitleFileAsync(beside, until.Token)).ConfigureAwait(false);
                 if (text is null) return null;
                 if (_texts.Count >= 20) _texts.Clear();
                 _texts[which] = text;
@@ -209,7 +214,9 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
                 }
                 json.WriteEndArray();
                 json.WriteStartArray("subtitles");
-                foreach (var subtitle in source.Subtitles)
+                IEnumerable<SubtitleTrack> beside = source.VideoCodec is null
+                    ? [] : FFmpegConverter.SubtitleFiles(file).Select(f => f.Track);
+                foreach (var subtitle in source.Subtitles.Concat(beside))
                 {
                     json.WriteStartObject();
                     json.WriteNumber("track", subtitle.Track);

@@ -310,8 +310,9 @@ document.addEventListener('fullscreenchange', () => {
 const trackName = (track, fallback) => (track.title || fallback) + (track.language ? ' (' + track.language + ')' : '');
 
 // A converted stream has no length and cannot be sought in: the page keeps the time and asks for a new
-// stream from wherever the viewer wants to be. It returns the controls for that.
-function converted(media, item, about, box, fail) {
+// stream from wherever the viewer wants to be. It returns the controls for that. A file the browser plays
+// itself ("direct") gets them too when it has subtitles, which the page draws itself.
+function converted(media, item, about, box, fail, direct = false) {
   const seconds = about.seconds;
   let from = 0, track = 0;
   const playing = element('button', { type: 'button', textContent: tr('Pause') });
@@ -320,7 +321,7 @@ function converted(media, item, about, box, fail) {
   const volume = element('input', { type: 'range', className: 'volume', min: 0, max: 1, step: .05,
     value: media.volume, ariaLabel: tr('Volume') });
   const controls = element('div', { className: 'controls' }, playing, bar, time, volume);
-  const tracks = about.tracks?.length > 1 ? element('select', { ariaLabel: tr('Audio track') },
+  const tracks = !direct && about.tracks?.length > 1 ? element('select', { ariaLabel: tr('Audio track') },
     ...about.tracks.map((t, i) => element('option', { value: i, textContent: trackName(t, tr('Audio {0}', i + 1)) }))) : null;
   if (tracks) controls.append(tracks);
   // Only for a picture: the text of one subtitle track, fetched as a whole. Its times stay those of the film.
@@ -359,9 +360,10 @@ function converted(media, item, about, box, fail) {
     full.onclick = fullScreen;
     controls.append(full);
   }
-  const position = () => Math.min(seconds, from + media.currentTime);
+  const position = () => Math.min(seconds || media.duration, from + media.currentTime);
   const tell = at => { time.textContent = duration(Math.floor(at)) + ' / ' + duration(Math.floor(seconds)); };
   const go = at => {
+    if (direct) return;
     from = Math.max(0, Math.min(at, seconds - 1));
     // A new source has no size until its start arrives, and the player would shrink meanwhile.
     if (media.videoWidth) {
@@ -394,6 +396,7 @@ function converted(media, item, about, box, fail) {
     // Again from here, so that the picture and the text's times agree.
     go(position());
   };
+  if (direct) bar.onchange = () => { dragging = false; media.currentTime = Number(bar.value); draw(); };
   playing.onclick = () => media.paused ? media.play().catch(() => go(position())) : media.pause();
   media.onplay = () => { playing.textContent = tr('Pause'); };
   media.onpause = () => { playing.textContent = tr('Play'); };
@@ -428,7 +431,12 @@ function converted(media, item, about, box, fail) {
     caption.remove();
     controls.remove();
   });
-  go(0);
+  if (direct) {
+    media.onended = () => { playing.textContent = tr('Play'); ended(item); };
+    media.onerror = () => fail('');
+    playing.textContent = media.paused ? tr('Play') : tr('Pause');
+    tell(position());
+  } else go(0);
   return controls;
 }
 
@@ -567,7 +575,16 @@ async function watch(item) {
   if (about?.convert) return convert();
   video.onerror = () => about ? convert() : failed(stage, item);
   // Some formats give sound and no picture without complaining.
-  video.onloadedmetadata = () => { if (!video.videoWidth && about) { video.onerror = null; convert(); } };
+  video.onloadedmetadata = () => {
+    if (!video.videoWidth && about) { video.onerror = null; convert(); }
+    // Subtitles need the page's own controls; without full screen for them (iPhone) the browser's stay.
+    else if (about?.subtitles?.length && about.seconds && document.fullscreenEnabled) {
+      video.onloadedmetadata = null;
+      video.controls = false;
+      // What fails while playing is still converted.
+      stage.append(converted(video, item, about, stage, () => { stopConverted(video); convert(); }, true));
+    }
+  };
   video.src = link(item.url);
 }
 

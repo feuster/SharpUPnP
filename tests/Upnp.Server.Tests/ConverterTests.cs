@@ -307,6 +307,36 @@ public sealed class ConverterTests : IDisposable
     }
 
     [Fact]
+    public void Subtitle_files_are_those_with_the_name_of_the_film()
+    {
+        foreach (var name in new[] { "film.mkv", "film.srt", "Film.de.forced.ass", "film.eng.vtt", "film.2.srt",
+            "film.Director.srt", "filmed.srt", "film.de.txt", "other.srt" })
+            _folder.File(name, [1]);
+
+        var files = FFmpegConverter.SubtitleFiles(Path.Combine(_folder.Root, "film.mkv"));
+
+        Assert.Equal([("Film.de.forced.ass", 1000, "de", "forced"), ("film.eng.vtt", 1001, "eng", ""),
+            ("film.srt", 1002, "", "")],
+            files.Select(f => (Path.GetFileName(f.Path), f.Track.Track, f.Track.Language, f.Track.Title)));
+    }
+
+    [Fact]
+    public async Task A_subtitle_file_that_is_not_utf_8_is_read_when_ffmpeg_is_installed()
+    {
+        var converter = FFmpegConverter.TryFind(null, out _);
+        Assert.SkipWhen(converter is null, "No ffmpeg with libx264.");
+        var file = _folder.File("film.de.srt",
+            System.Text.Encoding.Latin1.GetBytes("1\n00:00:01,000 --> 00:00:02,000\none\n\n"
+                + "2\n00:00:03,000 --> 00:00:04,000\nGr\u00fc\u00dfe\n\n3\n00:00:05,000 --> 00:00:06,000\nthree\n"));
+
+        var text = await converter.SubtitleFileAsync(file, Ct);
+
+        var read = System.Text.Encoding.UTF8.GetString(text!);
+        Assert.Contains("Gr\u00fc\u00dfe", read);
+        Assert.Contains("three", read);
+    }
+
+    [Fact]
     public async Task A_file_is_converted_when_ffmpeg_is_installed()
     {
         var converter = FFmpegConverter.TryFind(null, out _);

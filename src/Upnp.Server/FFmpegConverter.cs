@@ -174,6 +174,71 @@ public sealed partial class FFmpegConverter
         }
     }
 
+    // Subtitle files beside a film are numbered from here, apart from the tracks inside it.
+    internal const int FirstFileTrack = 1000;
+
+    /// <summary>The subtitle files of a film: its name, then possibly a language: "film.srt", "film.de.forced.ass".
+    /// </summary>
+    internal static IReadOnlyList<(string Path, SubtitleTrack Track)> SubtitleFiles(string film)
+    {
+        var name = System.IO.Path.GetFileNameWithoutExtension(film);
+        try
+        {
+            return [.. new DirectoryInfo(System.IO.Path.GetDirectoryName(film)!).EnumerateFiles()
+                // A link could lead out of the media folders.
+                .Where(f => f.LinkTarget is null && SubtitleFormat(f.Name) is not null
+                    && f.Name.StartsWith(name + ".", StringComparison.OrdinalIgnoreCase))
+                .Select(f => (File: f, Match: SubtitleName().Match(f.Name[name.Length..])))
+                .Where(f => f.Match.Success)
+                .OrderBy(f => f.File.Name, StringComparer.OrdinalIgnoreCase)
+                .Take(10)
+                .Select((f, i) => (f.File.FullName, new SubtitleTrack(FirstFileTrack + i,
+                    f.Match.Groups["language"].Value.ToLowerInvariant(), f.Match.Groups["kind"].Value)))];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    // Named to ffmpeg, never guessed: a file could pose as a list that leads it elsewhere.
+    private static string? SubtitleFormat(string file) => System.IO.Path.GetExtension(file).ToLowerInvariant() switch
+    {
+        ".srt" => "srt", ".vtt" => "webvtt", ".ass" or ".ssa" => "ass", _ => null,
+    };
+
+    /// <summary>A subtitle file as WebVTT; null when ffmpeg cannot read it.</summary>
+    internal async Task<byte[]?> SubtitleFileAsync(string file, CancellationToken ct)
+    {
+        if (SubtitleFormat(file) is not { } format) return null;
+        await _subtitles.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            // Asked beforehand: ffmpeg leaves out the lines it cannot decode and reports success.
+            string[] encoding = await IsUnicodeAsync(file, ct).ConfigureAwait(false) ? [] : ["-sub_charenc", "CP1252"];
+            var (exit, text, _) = await Run(Path, ["-v", "error", "-nostdin", "-protocol_whitelist", "file",
+                "-format_whitelist", format, .. encoding, "-f", format, "-i", file, "-fs", "4M", "-f", "webvtt",
+                "pipe:1"], ct).ConfigureAwait(false);
+            return exit == 0 && text.Length > 0 ? text : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+        finally
+        {
+            _subtitles.Release();
+        }
+    }
+
+    // UTF-8, or UTF-16 marked as such; older files are Western European. A file too large for a subtitle is not read.
+    private static async Task<bool> IsUnicodeAsync(string file, CancellationToken ct)
+    {
+        if (new FileInfo(file).Length > 8 << 20) throw new IOException("Too large for a subtitle file.");
+        var bytes = await File.ReadAllBytesAsync(file, ct).ConfigureAwait(false);
+        return bytes is [0xFF, 0xFE, ..] or [0xFE, 0xFF, ..] || System.Text.Unicode.Utf8.IsValid(bytes);
+    }
+
     /// <summary>A small JPEG of a video, a tenth into it; null when ffmpeg finds no picture.</summary>
     internal async Task<byte[]?> ThumbnailAsync(string file, ConversionSource source, CancellationToken ct)
     {
@@ -260,6 +325,9 @@ public sealed partial class FFmpegConverter
     // Full HD at most, upright or lying: more costs time a viewer waits for. Even sides, as H.264 wants them.
     private const string Scale = "scale=w='min(iw,if(gt(iw,ih),1920,1080))':h='min(ih,if(gt(iw,ih),1080,1920))'"
         + ":force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2";
+
+    [GeneratedRegex(@"^(\.(?<language>[a-z]{2,3}))?(\.(?<kind>forced|sdh|cc))?\.[a-z]+$", RegexOptions.IgnoreCase)]
+    private static partial Regex SubtitleName();
 
     private static string[] Input(string file) =>
         ["-protocol_whitelist", "file", "-format_whitelist", Formats, "-i", file];
