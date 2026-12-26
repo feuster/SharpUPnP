@@ -1,5 +1,11 @@
 # SharpUPnP
 
+[![CI](https://github.com/feuster/SharpUPnP/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/feuster/SharpUPnP/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/feuster/SharpUPnP)](https://github.com/feuster/SharpUPnP/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![.NET](https://img.shields.io/badge/.NET-10.0-512BD4)
+![Platform](https://img.shields.io/badge/platform-windows%20%7C%20linux-lightgrey)
+
 UPnP AV / DLNA-compatible libraries and apps in C# on .NET 10, for Windows and Linux. The server and the controller are
 also built for macOS, where they have not been run yet.
 
