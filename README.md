@@ -1,7 +1,7 @@
 # SharpUPnP
 
 [![CI](https://github.com/feuster/SharpUPnP/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/feuster/SharpUPnP/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/feuster/SharpUPnP)](https://github.com/feuster/SharpUPnP/releases)
+[![Release](https://img.shields.io/github/v/release/feuster/SharpUPnP?include_prereleases)](https://github.com/feuster/SharpUPnP/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![.NET](https://img.shields.io/badge/.NET-10.0-512BD4)
 ![Platform](https://img.shields.io/badge/platform-windows%20%7C%20linux-lightgrey)
@@ -11,18 +11,68 @@ also built for macOS, where they have not been run yet.
 
 The project is before release 1.0: the libraries and apps work, hardening is still open (see [TODO.md](TODO.md)).
 
+## Features
+
+**Media server**
+- Publishes folders of audio, video and images, with playlists for music, internet radio and TV, to any UPnP or DLNA
+  player on the network
+- Folders, artists and albums, with tags and cover art; duration and resolution through MediaInfoLib
+- Shows what it has found while the first scan of a large drive still runs
+- Runs as a program, Windows service or systemd unit
+
+**Web page** of the media server
+- Browse, search, play and download in any browser, also on a phone; previews, full screen, repeat
+- With an installed [ffmpeg](apps/Upnp.App.MediaServer/README.md#conversion-with-ffmpeg) it plays files the browser
+  cannot, with a choice of sound and subtitle tracks; subtitle files beside a film are offered too
+- TV (HLS) also where the browser cannot play it itself, with [hls.js](THIRD-PARTY-NOTICES.md)
+- [Upload and delete files](apps/Upnp.App.MediaServer/README.md#adding-and-deleting-files) there or by FTP with TLS
+  (both off by default, behind a login)
+
+**Media player** (Windows, Linux)
+- A UPnP renderer: controllers send it music, video and pictures
+- Also plays on its own: from media servers, or files and folders of the computer
+- Queue with repeat, sound and subtitle tracks, full screen, mini player, keyboard control
+
+**Controller**
+- Finds servers and renderers, browses and searches, plays one file after the other
+- As a window or on the command line
+
+**Launcher and setup**
+- A window for all settings of the media server, to start it or install it as a service; a tray icon for the service
+- Windows setup with optional service and firewall rules; `install.sh` and an AppImage of the player for Linux
+
+Windows, web page and setup speak English, German, French, Spanish and Italian, and have a light and a dark theme (web
+page and windows).
+
+## Screenshots
+
+| Web page: pictures | Web page: video |
+|---|---|
+| ![Web page showing a folder of pictures, dark theme](docs/screenshots/web-pictures.png) | ![Web page playing a video, light theme](docs/screenshots/web-video.png) |
+
+| Web page: music | |
+|---|---|
+| ![Web page playing an MP3 from a folder of music with cover art](docs/screenshots/web-music.png) | |
+
+| Media player | Controller |
+|---|---|
+| ![Media player playing a video](docs/screenshots/player.png) | ![Controller window with server, renderer and playback controls](docs/screenshots/controller.png) |
+
+*Big Buck Bunny* (c) copyright 2008, Blender Foundation, [peach.blender.org](https://peach.blender.org), licensed under
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The pictures are CC0. The music is
+from [Remix.Kwed.Org](https://remix.kwed.org/), where the remixes of C64 tunes are free to download.
+
 ## Apps
 
 | App | What it does |
 |---|---|
-| [Media server](apps/Upnp.App.MediaServer/README.md) | Publishes folders of audio, video and images with their playlists (music, internet radio, TV), also as a web page (and, if switched on, lets you [upload and delete files](apps/Upnp.App.MediaServer/README.md#adding-and-deleting-files) there or by FTP), which plays TV in Firefox too (with [hls.js](THIRD-PARTY-NOTICES.md)) and more files, with their subtitles, with an installed [ffmpeg](apps/Upnp.App.MediaServer/README.md#conversion-with-ffmpeg). Runs as a Windows service or systemd unit. |
-| [Media server launcher](apps/Upnp.App.MediaServer.Launcher/README.md) | A window for all settings of the media server; starts it or installs it as a service. As a tray icon it reaches the installed service. |
-| [Media player](apps/Upnp.App.MediaPlayer/README.md) | A renderer with a window, which can also browse media servers by itself. |
-| [Controller](apps/Upnp.App.Controller/README.md) | Control point, as a window or on the command line: find devices, browse, play. |
+| [Media server](apps/Upnp.App.MediaServer/README.md) | Publishes media folders, also as a web page |
+| [Media server launcher](apps/Upnp.App.MediaServer.Launcher/README.md) | Settings, start and service of the media server; tray icon |
+| [Media player](apps/Upnp.App.MediaPlayer/README.md) | A renderer with a window, which can also browse media servers by itself |
+| [Controller](apps/Upnp.App.Controller/README.md) | Control point, as a window or on the command line |
 
-The look of the web page and the windows is described in the [style guide](docs/style-guide.md); both can be switched
-between light and dark under **Settings**. The web page and the player also offer English, German, French, Spanish and
-Italian there. One media server runs per computer, and the player plays the files given on its command line.
+The look of the web page and the windows is described in the [style guide](docs/style-guide.md). One media server runs
+per computer, and the player plays the files given on its command line.
 
 ## Libraries
 
@@ -65,7 +115,7 @@ without arguments, so it builds everything. The macOS archives have no player. N
 are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); notes for Linux
 and macOS are in the [media server README](apps/Upnp.App.MediaServer/README.md#quick-start).
 
-On GitHub, `.github/workflows/release.yml` builds the same: a tag `v<VERSION>` (or `V<VERSION>`) collects all targets with their checksums in a draft release, which is published by hand; started by hand (*Run workflow*) it only builds and keeps the files with the run.
+On GitHub, `.github/workflows/release.yml` builds the same: a tag `v<VERSION>` (or `V<VERSION>`) collects all targets with their checksums in a draft release, which is published by hand, or adds them to the release already made for that tag; started by hand (*Run workflow*) it only builds and keeps the files with the run.
 
 ## Build
 
