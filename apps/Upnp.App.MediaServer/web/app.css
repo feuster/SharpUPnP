@@ -73,6 +73,7 @@ dialog {
 #settings { padding: 1.5rem; width: min(22rem, 92vw); }
 #settings label { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin: 1rem 0; }
 #signin { padding: 1.5rem 2rem; width: min(90vw, 22rem); }
+#signin h2 { white-space: normal; }
 #signin label { display: flex; flex-direction: column; gap: .6rem; margin-top: 1rem; }
 #signin input { font: inherit; padding: .4rem .6rem; border-radius: .5rem; border: 1px solid var(--line); background: var(--ground); color: var(--ink); }
 #signin p { color: var(--muted); margin: .6rem 0; }

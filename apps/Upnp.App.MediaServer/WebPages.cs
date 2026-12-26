@@ -36,6 +36,25 @@ internal sealed class WebPages : IWebContentProvider
         return new(buffer.WrittenMemory, "application/json; charset=utf-8");
     }
 
+    // All languages at once, as a script: the page's texts are there before anything is drawn.
+    private static string Texts()
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartObject();
+            foreach (var (id, _) in L.All)
+            {
+                json.WriteStartObject(id);
+                foreach (var (english, text) in L.Texts(id)) json.WriteString(english, text);
+                json.WriteEndObject();
+            }
+            json.WriteEndObject();
+        }
+        var names = string.Join(", ", L.All.Select(l => $"['{l.Id}', '{l.Name}']"));
+        return $"const languages = [{names}];\nconst texts = {Encoding.UTF8.GetString(buffer.WrittenSpan)};\n";
+    }
+
     // Without a chosen theme the page is light or dark as the system is.
     private static string ThemeSheet()
     {
@@ -67,6 +86,7 @@ internal sealed class WebPages : IWebContentProvider
             files[name["web/".Length..]] = new(bytes.ToArray(), type);
         }
         files["about.json"] = About();
+        files["texts.js"] = new(Encoding.UTF8.GetBytes(Texts()), "text/javascript; charset=utf-8");
         files["themes.css"] = new(Encoding.UTF8.GetBytes(ThemeSheet()), "text/css; charset=utf-8");
         return files;
     }

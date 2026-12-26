@@ -5,6 +5,27 @@ const $ = id => document.getElementById(id);
 const items = $('items'), status = $('status'), more = $('more'), viewer = $('viewer'), stage = $('stage');
 const dock = $('dock'), audio = $('audio'), previews = $('previews');
 
+// The English text is the key, and what shows where a translation is missing (texts.js).
+let language = 'en';
+try { language = localStorage.getItem('language') || 'en'; } catch { /* storage may be blocked */ }
+if (!texts[language]) language = 'en';
+// In one pass and by a function: a title may hold "$" or "{1}".
+const tr = (english, ...values) => (texts[language][english] || english).replace(/\{(\d)\}/g, (all, i) => values[i] ?? all);
+
+// The texts that stand in the page itself, once, before anything of the library is in it.
+document.documentElement.lang = language;
+document.title = tr(document.title);
+const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+  const text = node.data.trim();
+  if (text) node.data = node.data.replace(text, () => tr(text));
+}
+for (const name of ['placeholder', 'aria-label']) {
+  for (const node of document.querySelectorAll('[' + name + ']')) node.setAttribute(name, tr(node.getAttribute(name)));
+}
+// The server's own containers have English titles.
+const titled = entry => ['folders', 'artists', 'albums'].includes(entry.id) ? tr(entry.title) : entry.title;
+
 // The page is at <device>/web/, the content at <device>/media/ and <device>/art/.
 // Stations and channels of a playlist have addresses of their own.
 const isStream = item => /^https?:/i.test(item.url || '');
@@ -28,11 +49,13 @@ function size(bytes) {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let unit = 0;
   while (bytes >= 1000 && unit < units.length - 1) { bytes /= 1000; unit++; }
-  return bytes.toFixed(unit > 1 ? 1 : 0) + ' ' + units[unit];
+  const digits = unit > 1 ? 1 : 0;
+  return bytes.toLocaleString(language, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false })
+    + ' ' + units[unit];
 }
 
 function details(item) {
-  if (item.folder) return item.count === undefined ? '' : item.count + (item.count === 1 ? ' entry' : ' entries');
+  if (item.folder) return item.count === undefined ? '' : tr(item.count === 1 ? '{0} entry' : '{0} entries', item.count);
   return [item.artist, item.seconds === undefined ? null : duration(item.seconds), item.resolution,
     item.size === undefined ? null : size(item.size)].filter(Boolean).join(', ');
 }
@@ -184,23 +207,24 @@ function preview(item) {
 }
 
 function card(item) {
-  const title = element('p', { className: 'title', textContent: item.title, title: item.title });
+  const title = element('p', { className: 'title', textContent: titled(item), title: titled(item) });
   const info = element('p', { className: 'info', textContent: details(item) });
   if (item.folder) {
     const open = element('a', { className: 'folder', href: '#' + encodeURIComponent(item.id) },
       preview(item), title, info);
-    if (item.up) open.ariaLabel = 'One folder up';
+    if (item.up) open.ariaLabel = tr('One folder up');
     return element('li', {}, open, ...(item.playlist ? [deleteButton(item)] : []));
   }
   const kind = kindOf(item);
   const play = element('button', { type: 'button', className: 'action primary',
-    textContent: kind === 'image' ? 'View' : 'Play', ariaLabel: (kind === 'image' ? 'View ' : 'Play ') + item.title });
+    textContent: tr(kind === 'image' ? 'View' : 'Play'),
+    ariaLabel: tr(kind === 'image' ? 'View {0}' : 'Play {0}', item.title) });
   play.onclick = () => { enqueue(item); open(item); };
   // There is nothing to download of a broadcast.
   if (isStream(item)) return element('li', {}, preview(item), title, info, element('div', { className: 'actions' }, play));
   const remove = deleteButton(item);
-  const download = element('a', { className: 'action', textContent: 'Download', href: link(item.url),
-    download: fileName(item), ariaLabel: 'Download ' + item.title });
+  const download = element('a', { className: 'action', textContent: tr('Download'), href: link(item.url),
+    download: fileName(item), ariaLabel: tr('Download {0}', item.title) });
   return element('li', {}, preview(item), title, info, element('div', { className: 'actions' }, play, download, remove));
 }
 
@@ -208,9 +232,9 @@ function failed(container, item, text) {
   const video = container.querySelector('video');
   if (video) { stopConverted(video); video.onerror = null; video.removeAttribute('src'); video.load(); }
   container.replaceChildren(element('p', { className: 'problem',
-    textContent: text || (isStream(item) ? item.title + ' cannot be played.'
-      : 'This browser cannot show this file. Download it and open it with another program.') }),
-    ...(isStream(item) ? [] : [element('a', { className: 'action primary', textContent: 'Download', href: link(item.url),
+    textContent: text || (isStream(item) ? tr('{0} cannot be played.', item.title)
+      : tr('This browser cannot show this file. Download it and open it with another program.')) }),
+    ...(isStream(item) ? [] : [element('a', { className: 'action primary', textContent: tr('Download'), href: link(item.url),
       download: fileName(item) })]));
 }
 
@@ -290,14 +314,14 @@ const trackName = (track, fallback) => (track.title || fallback) + (track.langua
 function converted(media, item, about, box, fail) {
   const seconds = about.seconds;
   let from = 0, track = 0;
-  const playing = element('button', { type: 'button', textContent: 'Pause' });
-  const bar = element('input', { type: 'range', min: 0, max: Math.floor(seconds), value: 0, ariaLabel: 'Position' });
+  const playing = element('button', { type: 'button', textContent: tr('Pause') });
+  const bar = element('input', { type: 'range', min: 0, max: Math.floor(seconds), value: 0, ariaLabel: tr('Position') });
   const time = element('span', { className: 'time' });
   const volume = element('input', { type: 'range', className: 'volume', min: 0, max: 1, step: .05,
-    value: media.volume, ariaLabel: 'Volume' });
+    value: media.volume, ariaLabel: tr('Volume') });
   const controls = element('div', { className: 'controls' }, playing, bar, time, volume);
-  const tracks = about.tracks?.length > 1 ? element('select', { ariaLabel: 'Audio track' },
-    ...about.tracks.map((t, i) => element('option', { value: i, textContent: trackName(t, 'Audio ' + (i + 1)) }))) : null;
+  const tracks = about.tracks?.length > 1 ? element('select', { ariaLabel: tr('Audio track') },
+    ...about.tracks.map((t, i) => element('option', { value: i, textContent: trackName(t, tr('Audio {0}', i + 1)) }))) : null;
   if (tracks) controls.append(tracks);
   // Only for a picture: the text of one subtitle track, fetched as a whole. Its times stay those of the film.
   let text = null, lines = [], drawn = [], timer = 0;
@@ -320,17 +344,17 @@ function converted(media, item, about, box, fail) {
     lines = [];
     draw();
   };
-  const subtitles = box && about.subtitles?.length ? element('select', { ariaLabel: 'Subtitles' },
-    element('option', { value: '', textContent: 'No subtitles' }),
+  const subtitles = box && about.subtitles?.length ? element('select', { ariaLabel: tr('Subtitles') },
+    element('option', { value: '', textContent: tr('No subtitles') }),
     ...about.subtitles.map((s, i) => element('option', { value: s.track,
-      textContent: trackName(s, 'Subtitles ' + (i + 1)) }))) : null;
+      textContent: trackName(s, tr('Subtitles {0}', i + 1)) }))) : null;
   if (subtitles) {
     controls.append(subtitles);
     box.append(caption);
   }
   // An iPhone can put no part of a page in full screen.
   if (box && document.fullscreenEnabled) {
-    const full = element('button', { type: 'button', className: 'full', textContent: 'Full screen',
+    const full = element('button', { type: 'button', className: 'full', textContent: tr('Full screen'),
       ariaPressed: String(!!document.fullscreenElement) });
     full.onclick = fullScreen;
     controls.append(full);
@@ -371,8 +395,8 @@ function converted(media, item, about, box, fail) {
     go(position());
   };
   playing.onclick = () => media.paused ? media.play().catch(() => go(position())) : media.pause();
-  media.onplay = () => { playing.textContent = 'Pause'; };
-  media.onpause = () => { playing.textContent = 'Play'; };
+  media.onplay = () => { playing.textContent = tr('Pause'); };
+  media.onpause = () => { playing.textContent = tr('Play'); };
   // Now the size at the new position counts.
   media.onloadedmetadata = () => { media.style.width = media.style.height = ''; };
   media.ontimeupdate = () => { if (!dragging) { bar.value = Math.floor(position()); tell(position()); } };
@@ -385,12 +409,12 @@ function converted(media, item, about, box, fail) {
     if (at > resumed + 5) { resumed = at; go(at); return; }
     const now = await info(item);
     if (endings.has(media)) fail(now?.busy
-      ? 'The server is already converting for others. Try again later, or download the file.'
-      : 'This file cannot be converted. Download it and open it with another program.');
+      ? tr('The server is already converting for others. Try again later, or download the file.')
+      : tr('This file cannot be converted. Download it and open it with another program.'));
   };
   media.onended = () => {
     if (seconds - position() > 5) return broken();
-    playing.textContent = 'Play';
+    playing.textContent = tr('Play');
     ended(item);
   };
   media.onerror = async () => {
@@ -413,6 +437,7 @@ let listed = [], queue = null;
 let repeat = 'off';
 try { repeat = localStorage.getItem('repeat') || 'off'; } catch { /* storage may be blocked */ }
 const repeats = { off: 'one', one: 'all', all: 'off' };
+const repeatLabels = { off: 'Repeat: off', one: 'Repeat: one', all: 'Repeat: all' };
 
 function enqueue(item) {
   const list = listed.filter(other => !other.folder && kindOf(other) === kindOf(item));
@@ -443,7 +468,7 @@ function ended(item) {
 
 function showQueue() {
   for (const button of document.querySelectorAll('[data-skip]')) button.disabled = target(Number(button.dataset.skip)) < 0;
-  for (const button of document.querySelectorAll('[data-repeat]')) button.textContent = 'Repeat: ' + repeat;
+  for (const button of document.querySelectorAll('[data-repeat]')) button.textContent = tr(repeatLabels[repeat] ?? repeatLabels.off);
 }
 
 for (const button of document.querySelectorAll('[data-skip]')) button.onclick = () => skip(Number(button.dataset.skip));
@@ -500,7 +525,7 @@ async function playChannel(video, item) {
   await loadHls().catch(() => {});
   if (!viewer.open || video.parentElement !== stage) return;
   if (!window.Hls?.isSupported()) {
-    return failed(stage, item, 'This browser cannot play TV streams. Open this page in one that can.');
+    return failed(stage, item, tr('This browser cannot play TV streams. Open this page in one that can.'));
   }
   const hls = new Hls();
   let recovered = false;
@@ -508,13 +533,13 @@ async function playChannel(video, item) {
     if (!data.fatal) return;
     // A broken piece of the picture can be got over once; hls.js has retried the network by itself before.
     if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !recovered) { recovered = true; return hls.recoverMediaError(); }
-    failed(stage, item, item.title + ' cannot be played.');
+    failed(stage, item, tr('{0} cannot be played.', item.title));
   });
   const tracks = $('viewer-tracks');
   // Only with a choice. The names are the station's own.
   hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => {
     tracks.replaceChildren(...hls.audioTracks.map((track, i) => element('option', { value: i,
-      textContent: track.name || track.lang || 'Audio ' + (i + 1) })));
+      textContent: track.name || track.lang || tr('Audio {0}', i + 1) })));
     tracks.value = hls.audioTrack;
     tracks.hidden = hls.audioTracks.length < 2;
   });
@@ -555,20 +580,20 @@ async function listen(item) {
   audio.pause();
   audio.controls = true;
   dock.hidden = false;
-  const title = item.artist ? item.title + ' by ' + item.artist : item.title;
+  const title = item.artist ? tr('{0} by {1}', item.title, item.artist) : item.title;
   $('dock-title').textContent = title;
   const about = await info(item);
   if (request !== listening) return;
   const fail = text => {
     stopConverted(audio);
-    $('dock-title').textContent = text || 'This browser cannot play ' + item.title + '. Download it instead.';
+    $('dock-title').textContent = text || tr('This browser cannot play {0}. Download it instead.', item.title);
   };
   const convert = () => {
     audio.controls = false;
     $('dock-close').before(converted(audio, item, about, null, fail));
   };
   if (about?.convert) return convert();
-  audio.onerror = () => about ? convert() : fail(isStream(item) ? item.title + ' cannot be played.' : '');
+  audio.onerror = () => about ? convert() : fail(isStream(item) ? tr('{0} cannot be played.', item.title) : '');
   audio.onended = () => ended(item);
   audio.src = link(item.url);
   audio.play().catch(() => {});
@@ -603,16 +628,16 @@ async function load() {
   const request = ++wanted;
   more.hidden = true;
   if (shown === 0) { trail = []; offer(); }
-  status.textContent = 'Loading…';
+  status.textContent = tr('Loading…');
   const searched = folder.startsWith('search=') ? folder.slice(7) : null;
   try {
     const response = await fetch(address(shown));
     if (request !== wanted) return;
     if (!response.ok) {
       status.textContent = response.status === 404
-        ? 'This folder is not there any more.' : 'The server could not list this folder.';
+        ? tr('This folder is not there any more.') : tr('The server could not list this folder.');
       if (response.status === 404) $('path').replaceChildren(element('li', {},
-        element('a', { href: '#0', textContent: 'Back to the start' })));
+        element('a', { href: '#0', textContent: tr('Back to the start') })));
       return;
     }
     const page = await response.json();
@@ -621,10 +646,10 @@ async function load() {
       listing = JSON.stringify(page);
       trail = searched === null ? page.path : [];
       offer();
-      const crumbs = searched === null ? page.path : [{ id: '0' }, { title: 'Search results' }];
+      const crumbs = searched === null ? page.path : [{ id: '0' }, { title: tr('Search results') }];
       $('path').replaceChildren(...crumbs.map((part, i) => element('li', {}, i === crumbs.length - 1
-        ? element('h1', { textContent: i === 0 ? 'Media library' : part.title })
-        : element('a', { href: '#' + encodeURIComponent(part.id), textContent: i === 0 ? 'Media library' : part.title }))));
+        ? element('h1', { textContent: i === 0 ? tr('Media library') : titled(part) })
+        : element('a', { href: '#' + encodeURIComponent(part.id), textContent: i === 0 ? tr('Media library') : titled(part) }))));
       items.replaceChildren();
       listed = [];
       // One folder up, but never out of a shared folder: the path of one is root, "folders", itself.
@@ -637,9 +662,9 @@ async function load() {
     shown += page.items.length;
     more.hidden = page.items.length === 0 || shown >= page.total;
     status.textContent = page.total > 0 ? ''
-      : searched === null ? 'Nothing here yet. The server may still be reading its folders.' : 'No title contains this.';
+      : searched === null ? tr('Nothing here yet. The server may still be reading its folders.') : tr('No title contains this.');
   } catch {
-    if (request === wanted) status.textContent = 'The server does not answer. Reload the page to try again.';
+    if (request === wanted) status.textContent = tr('The server does not answer. Reload the page to try again.');
   }
 }
 
@@ -699,14 +724,15 @@ function scanning(state) {
   const bar = $('scan-bar');
   if (state.listing) {
     bar.removeAttribute('value');
-    $('scan-text').textContent = 'Looking through the folders: ' + state.files.toLocaleString('en') + ' files found';
+    $('scan-text').textContent = tr('Looking through the folders: {0} files found', state.files.toLocaleString(language));
     return;
   }
   const known = state.total > 0;
   if (known) { bar.max = state.total; bar.value = state.files; } else bar.removeAttribute('value');
-  $('scan-text').textContent = 'Reading the files: ' + state.files.toLocaleString('en')
-    + (known ? ' of ' + state.total.toLocaleString('en') + ' files ('
-      + Math.floor(100 * state.files / state.total) + ' %)' : ' files');
+  const files = state.files.toLocaleString(language);
+  $('scan-text').textContent = known ? tr('Reading the files: {0} of {1} files ({2} %)', files,
+    state.total.toLocaleString(language), Math.floor(100 * state.files / state.total))
+    : tr('Reading the files: {0} files', files);
 }
 
 async function watchScan() {
@@ -751,7 +777,7 @@ const uploadFolder = () => writing && trail.length >= 3 && trail[1].id === 'fold
 
 function offer() {
   $('login').hidden = !writing;
-  $('login').textContent = token ? 'Log out' : 'Log in';
+  $('login').textContent = tr(token ? 'Log out' : 'Log in');
   $('manage').hidden = !uploadFolder();
   for (const button of document.querySelectorAll('.delete')) button.hidden = !deletable();
 }
@@ -760,10 +786,10 @@ const deletable = () => token && uploadFolder();
 
 // Offered for a file or a playlist of a folder.
 function deleteButton(item) {
-  const button = element('button', { type: 'button', className: 'delete', textContent: 'Delete',
-    ariaLabel: 'Delete ' + item.title, hidden: !deletable() });
+  const button = element('button', { type: 'button', className: 'delete', textContent: tr('Delete'),
+    ariaLabel: tr('Delete {0}', item.title), hidden: !deletable() });
   button.onclick = async () => {
-    if (!confirm('Delete "' + item.title + '" for good? There is no recycle bin.')) return;
+    if (!confirm(tr('Delete "{0}" for good? There is no recycle bin.', item.title))) return;
     const response = await fetch('api/file?id=' + encodeURIComponent(item.id),
       { method: 'DELETE', headers: { 'X-Token': token } }).catch(() => null);
     if (response?.ok) return show();
@@ -777,7 +803,7 @@ function refused(code, name) {
   const why = { 400: 'the name is not allowed or the file is not complete', 401: 'please log in again',
     403: 'the server may not write there', 404: 'it is not there any more', 409: 'there is a file of that name',
     415: 'only media files and playlists are taken', 503: 'too many uploads at once', 507: 'not enough space' };
-  return name + ': ' + (why[code] || 'the server does not answer');
+  return name + ': ' + tr(why[code] || 'the server does not answer');
 }
 
 // XMLHttpRequest: fetch tells nothing about how much has been sent.
@@ -805,7 +831,7 @@ async function upload(files) {
   // Shown at the end: the line of the next file would cover them.
   const problems = [];
   for (const [index, file] of [...files].entries()) {
-    $('manage-status').textContent = 'Uploading ' + (index + 1) + ' of ' + files.length + ': ' + file.name;
+    $('manage-status').textContent = tr('Uploading {0} of {1}: {2}', index + 1, files.length, file.name);
     const code = await send(into, file);
     if (code === 201) { added++; continue; }
     problems.push(refused(code, file.name));
@@ -813,7 +839,7 @@ async function upload(files) {
   }
   uploading = false;
   $('upload-bar').hidden = true;
-  const done = added === 1 ? 'Uploaded.' : added > 1 ? added + ' files uploaded.' : '';
+  const done = added === 1 ? tr('Uploaded.') : added > 1 ? tr('{0} files uploaded.', added) : '';
   $('manage-status').textContent = [done, ...problems].filter(Boolean).join(' · ');
   if (added && uploadFolder() === into) show();
 }
@@ -839,7 +865,7 @@ $('login').onclick = () => token ? keep(null) : signIn();
 $('signin-close').onclick = () => $('signin').close();
 $('signin-form').onsubmit = async e => {
   e.preventDefault();
-  $('signin-status').textContent = 'Checking…';
+  $('signin-status').textContent = tr('Checking…');
   const response = await fetch('api/login', { method: 'PUT',
     body: JSON.stringify({ user: $('user').value, password: $('password').value }) }).catch(() => null);
   if (response?.ok) {
@@ -848,8 +874,8 @@ $('signin-form').onsubmit = async e => {
     $('signin').close();
     return;
   }
-  $('signin-status').textContent = response?.status === 429 ? 'Too many attempts. Try again in a few minutes.'
-    : response?.status === 401 ? 'Wrong user or password.' : 'The server does not answer.';
+  $('signin-status').textContent = response?.status === 429 ? tr('Too many attempts. Try again in a few minutes.')
+    : response?.status === 401 ? tr('Wrong user or password.') : tr('The server does not answer.');
 };
 
 fetch('api/write').then(response => { writing = response.ok; offer(); }).catch(() => { /* reading works */ });
@@ -867,7 +893,7 @@ $('about-open').onclick = async () => {
   try {
     const about = await (await fetch('about.json')).json();
     $('about-title').textContent = about.name;
-    $('about-version').textContent = 'Version ' + about.version;
+    $('about-version').textContent = tr('Version {0}', about.version);
     $('about-copyright').textContent = about.copyright;
   } catch { /* the name in the page stays */ }
   $('about').showModal();
@@ -879,8 +905,8 @@ $('settings-open').onclick = async () => {
   if (!select.options.length) {
     let themes = [];
     try { themes = (await (await fetch('about.json')).json()).themes; } catch { /* the system's choice is left */ }
-    select.replaceChildren(element('option', { value: 'system', textContent: 'As the system' }),
-      ...themes.map(t => element('option', { value: t.id, textContent: t.name })));
+    select.replaceChildren(element('option', { value: 'system', textContent: tr('As the system') }),
+      ...themes.map(t => element('option', { value: t.id, textContent: tr(t.name) })));
   }
   select.value = savedTheme();
   $('settings').showModal();
@@ -889,6 +915,13 @@ $('settings-open').onclick = async () => {
 $('theme').onchange = () => {
   showTheme($('theme').value);
   try { localStorage.setItem('theme', $('theme').value); } catch { /* storage may be blocked */ }
+};
+$('language').replaceChildren(...languages.map(([id, name]) => element('option', { value: id, textContent: name })));
+$('language').value = language;
+// Everything is drawn anew.
+$('language').onchange = () => {
+  try { localStorage.setItem('language', $('language').value); } catch { return; }
+  location.reload();
 };
 $('settings-close').onclick = () => $('settings').close();
 addEventListener('hashchange', show);

@@ -26,6 +26,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="web\*" LogicalName="web/%(Filename)%(Extension)" />
+    <Compile Include="..\Shared\Languages.cs" Link="Languages.cs" />
+    <EmbeddedResource Include="..\Shared\lang\*.json" LogicalName="lang/%(Filename).json" />
     <EmbeddedResource Include="..\..\assets\icons\svg\server.svg" LogicalName="web/favicon.svg" />
     <EmbeddedResource Include="..\..\assets\icons\Upnp.App.MediaServer-48.png" LogicalName="icon/48.png" />
     <EmbeddedResource Include="..\..\assets\icons\Upnp.App.MediaServer-120.png" LogicalName="icon/120.png" />
