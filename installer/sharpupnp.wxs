@@ -164,7 +164,7 @@
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServerFirewall" Type="integer" Value="1"
                        KeyPath="yes" />
         <fw:FirewallException Id="ServerRule" Name="SharpUPnP Media Server" Program="[ServerDir]Upnp.App.MediaServer.exe"
-                              Profile="private" Scope="localSubnet" />
+                              Profile="all" Scope="localSubnet" />
       </Component>
     </ComponentGroup>
     <!-- Marks the service feature; the program itself installs and removes the service. -->
@@ -205,7 +205,7 @@
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="PlayerFirewall" Type="integer" Value="1"
                        KeyPath="yes" />
         <fw:FirewallException Id="PlayerRule" Name="SharpUPnP Media Player" Program="[PlayerDir]Upnp.App.MediaPlayer.exe"
-                              Profile="private" Scope="localSubnet" />
+                              Profile="all" Scope="localSubnet" />
       </Component>
     </ComponentGroup>
 
@@ -245,7 +245,7 @@
         <ComponentGroupRef Id="Service" />
       </Feature>
       <Feature Id="ServerFirewall" Title="Windows Firewall rule" AllowAdvertise="no"
-               Description="Lets other devices of a private network reach the server.">
+               Description="Lets other devices of the local network reach the server.">
         <ComponentGroupRef Id="ServerFirewall" />
       </Feature>
     </Feature>
@@ -254,7 +254,7 @@
       <ComponentGroupRef Id="Player" />
       <ComponentGroupRef Id="Notices" />
       <Feature Id="PlayerFirewall" Title="Windows Firewall rule" AllowAdvertise="no"
-               Description="Lets controllers of a private network reach the player.">
+               Description="Lets controllers of the local network reach the player.">
         <ComponentGroupRef Id="PlayerFirewall" />
       </Feature>
     </Feature>

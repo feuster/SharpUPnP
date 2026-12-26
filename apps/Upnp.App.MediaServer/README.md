@@ -250,14 +250,14 @@ the ports FTP picks for transfers, which a rule for the program covers. On Windo
 in a terminal started as administrator:
 
 ```
-netsh advfirewall firewall add rule name="SharpUPnP Media Server" dir=in action=allow program="<install-dir>\Upnp.App.MediaServer.exe" profile=private
+netsh advfirewall firewall add rule name="SharpUPnP Media Server" dir=in action=allow program="<install-dir>\Upnp.App.MediaServer.exe" profile=any remoteip=localsubnet
 ```
 
 and remove the rule with `netsh advfirewall firewall delete rule name="SharpUPnP Media Server"`.
 
-**Other computers do not find the server, the web page or FTP?** The rule, the setup's too, holds for private networks
-only, and Windows takes a new network for a public one. At home, set the network to *Private network* (Settings →
-Network & internet → the adapter); `Get-NetConnectionProfile` in PowerShell shows what it is now.
+The rule, the setup's too, holds on every network, a public one included (Windows takes a new network for a public
+one), but only for devices of the local subnet. On a network you do not trust, stop the server or remove the rule: the
+web page and UPnP ask for no password.
 
 The server has no authentication, as UPnP has none: run it only in a network you trust.
 

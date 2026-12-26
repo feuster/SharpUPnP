@@ -203,7 +203,7 @@ internal static class ServiceCommand
                     + "Start it with: service start\n"
                     + "Other devices reach it once the firewall lets it in:\n"
                     + $"  netsh advfirewall firewall add rule name=\"{DisplayName}\" dir=in action=allow "
-                    + $"program=\"{program}\" profile=private");
+                    + $"program=\"{program}\" profile=any remoteip=localsubnet");
                 break;
         }
     }

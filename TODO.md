@@ -310,7 +310,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       languages (Windows)
 - [x] The heading of the log-in dialog was cut off in French and Spanish on a narrow screen
 - [ ] The controller, the launcher, the tray and the setup are English only
-- [ ] The setup does not say that its firewall rule does not reach a public network (met by the user 2026-12-26)
+- [x] The firewall rules of the setup hold on public networks too, for the local subnet only
 
 ## Untested
 
