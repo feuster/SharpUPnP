@@ -1,0 +1,70 @@
+name: release
+
+# A tag v<VERSION> builds everything and collects it in a draft release; publishing it stays a manual step.
+# Run by hand it only builds, and keeps the files as artifacts of the run.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      # One target that fails must not take the others with it.
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, os: windows-latest }
+          - { rid: linux-x64, os: ubuntu-latest }
+          - { rid: win-arm64, os: windows-latest }
+          - { rid: linux-arm64, os: ubuntu-latest }
+          - { rid: osx-x64, os: ubuntu-latest }
+          - { rid: osx-arm64, os: ubuntu-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: The tag is the version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v$(tr -d '[:space:]' < VERSION)"
+      - name: Build
+        shell: pwsh
+        run: ./publish-release.ps1 -Rid ${{ matrix.rid }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.rid }}
+          path: artifacts/release/*/SharpUPnP-*
+          if-no-files-found: error
+
+  draft:
+    needs: build
+    # What was built is offered even if one of the other targets failed.
+    if: ${{ !cancelled() && github.ref_type == 'tag' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      # The upload keeps the version folder; the files are wanted side by side.
+      - name: Flatten
+        run: find release -mindepth 2 -type f -exec mv -t release {} +
+      - name: Windows x64 and Linux x64 are there
+        working-directory: release
+        run: ls SharpUPnP-*-win-x64.msi SharpUPnP-*-linux-x64.tar.gz
+      - name: Checksums
+        working-directory: release
+        run: sha256sum SharpUPnP-* > SHA256SUMS.txt
+      - name: Draft release
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "SharpUPnP ${GITHUB_REF_NAME#v}" --generate-notes SharpUPnP-* SHA256SUMS.txt
