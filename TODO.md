@@ -98,7 +98,7 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       ([plan](docs/superpowers/plans/2026-12-25-server-settings.md)); start and stop of the server tried on Windows 11
 - [ ] Launcher not tried: its service buttons (administrator prompt), file and folder pickers, Linux, macOS; on Windows
       "Stop" ends the server without its goodbye on the network
-- [ ] Release archives: only win-x64 was built with the launcher (2026-12-25), the other five not yet
+- [x] Release: all six targets build, with both setups for Windows and both AppImages (2026-12-26)
 - [ ] Setups are not signed
 - [ ] The Windows setup runs the server program as SYSTEM to install the service: it unpacks its
   libraries with GetTempPath2. Observed on Windows 11: `C:\Windows\SystemTemp\.net`, writable by SYSTEM and
@@ -191,7 +191,8 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Command line, `service install` and launcher store a password hash only
 - [x] Checked by the user with the installed service: upload on the web page, FTP, new files appearing in the page
 - [x] Upload, delete and login in Chromium, Firefox and WebKit; FTP with TLS listing on Linux (WSL)
-- [ ] Untested: another device, Explorer, WinSCP, the launcher's new fields by hand, upload on Linux
+- [x] FTP upload and delete on Linux (WSL)
+- [ ] Untested: another device, Explorer, WinSCP, the launcher's new fields by hand, web upload on Linux
 - [x] A setup page for these settings; an upgrade keeps them
 - [x] FTP on port 21 by default on Windows
 - [ ] Untested: an upgrade with the password left empty, and that the password stays out of the installer's log
@@ -203,8 +204,8 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Open files, open folder and drop; local files over 127.0.0.1
 - [x] Full screen with controls that hide, on video, music and pictures (Windows)
 - [ ] Untested: drag and drop, Open folder by hand, a real mouse and double click, screen reader
-- [ ] Untested on Linux: the overlay lies over the video also outside full screen; without a compositor it could
-  cover the picture
+- [x] Linux (release archive under WSLg): the overlay over the video does not cover the picture
+- [ ] Untested: the overlay on a Linux desktop without a compositor
 - [ ] The volume slider has no visible label (tooltip and accessible name only)
 
 ## Controller window, subtitles, style guide
@@ -321,7 +322,8 @@ Needs hardware or a system that was not available.
 - [ ] macOS: the release archives and MediaInfo
 - [ ] iPhone and Safari: the web page, above all playing a converted file (Playwright WebKit is not Safari; Safari may
       refuse a stream without ranges)
-- [ ] Linux desktop: player window, playback with an installed LibVLC, audio, `VideoView.Content` overlay, screen reader
+- [ ] Linux desktop: audio, full screen, screen reader (window and video playback seen under WSLg, where audio
+      output fails)
 - [ ] Linux with Wi-Fi: naming of the adapter (the wired one is LAN 1 in Debian; WSL has no Wi-Fi)
 - [ ] Hosting: listener after sleep/resume with an unchanged address, link-local callbacks, the same link-local address
       on two interfaces, a control point on a second machine
