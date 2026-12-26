@@ -74,7 +74,8 @@ Only one server runs on a computer: a second one, also beside the installed serv
 
 ## Settings
 
-**Settings** on the web page chooses the theme (as the system, light or dark); the browser remembers it.
+**Settings** on the web page chooses the theme (as the system, light or dark) and the language (English, the default,
+German, French, Spanish or Italian); the browser remembers both.
 
 Settings (`appsettings.json`, section `MediaServer`, or the command line):
 
@@ -253,6 +254,10 @@ netsh advfirewall firewall add rule name="SharpUPnP Media Server" dir=in action=
 ```
 
 and remove the rule with `netsh advfirewall firewall delete rule name="SharpUPnP Media Server"`.
+
+**Other computers do not find the server, the web page or FTP?** The rule, the setup's too, holds for private networks
+only, and Windows takes a new network for a public one. At home, set the network to *Private network* (Settings →
+Network & internet → the adapter); `Get-NetConnectionProfile` in PowerShell shows what it is now.
 
 The server has no authentication, as UPnP has none: run it only in a network you trust.
 

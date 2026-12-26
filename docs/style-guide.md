@@ -5,6 +5,8 @@ The web page of the media server and the windows of the player, the controller a
 - colour themes: `apps/Shared/Themes.cs`, for the web page and the windows
 - shapes, web page: `apps/Upnp.App.MediaServer/web/app.css`
 - shapes, windows: `apps/Shared/Theme.axaml` and `ThemeWindows.cs`
+- texts: French and Spanish run about a third longer than English; let a text wrap or a row break, do not cut it
+  (translations in `apps/Shared/lang`)
 
 ## Colours
 

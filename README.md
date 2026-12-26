@@ -15,8 +15,8 @@ The project is before release 1.0: the libraries and apps work, hardening is sti
 | [Controller](apps/Upnp.App.Controller/README.md) | Control point, as a window or on the command line: find devices, browse, play. |
 
 The look of the web page and the windows is described in the [style guide](docs/style-guide.md); both can be switched
-between light and dark under **Settings**. One media server runs per computer, and the player plays the files given on
-its command line.
+between light and dark under **Settings**. The web page and the player also offer English, German, French, Spanish and
+Italian there. One media server runs per computer, and the player plays the files given on its command line.
 
 ## Libraries
 

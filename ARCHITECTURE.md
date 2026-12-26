@@ -496,6 +496,8 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
   there too, and a double click is read from `ClickCount`, since `DoubleTapped` comes twice there.
 - **Look:** that of the server's web page, in `apps/Shared/Theme.axaml`; the colour themes of both are data in
   `apps/Shared/Themes.cs` ([style guide](docs/style-guide.md)).
+- **Languages:** `apps/Shared/lang/<id>.json`, keyed by the English text, so that English is the default and what
+  shows where a translation is missing. The player embeds them; the server gives the page all of them as `texts.js`.
 - **Sound and subtitle tracks** are chosen through `ITracks` of the backend; subtitles are off until chosen. This is a
   matter of the window: UPnP has no action for it, so it does not go through `IMediaRendererControl`.
 - Data flow: `UI command → IMediaRendererControl → backend → state change → { GENA LastChange, UI }`.

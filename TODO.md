@@ -190,7 +190,8 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Upload and delete on the web page, FTP server, both off by default with one login
 - [x] Command line, `service install` and launcher store a password hash only
 - [x] Checked by the user with the installed service: upload on the web page, FTP, new files appearing in the page
-- [ ] Untested: another device, Explorer, WinSCP, Firefox, the launcher's new fields by hand, Linux
+- [x] Upload, delete and login in Chromium, Firefox and WebKit; FTP with TLS listing on Linux (WSL)
+- [ ] Untested: another device, Explorer, WinSCP, the launcher's new fields by hand, upload on Linux
 - [x] A setup page for these settings; an upgrade keeps them
 - [x] FTP on port 21 by default on Windows
 - [ ] Untested: an upgrade with the password left empty, and that the password stays out of the installer's log
@@ -214,11 +215,11 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Player: subtitles off until chosen, selectable
 - [x] Firefox: the old subtitle line stayed after a jump, and in full screen every line stayed
 - [x] Player: choice of the sound track
-- [ ] Untested: full screen of the web page with subtitles in Firefox (not reachable by automation)
+- [x] Full screen of the web page with subtitles in Firefox (checked by the user and with Playwright)
 - [x] Titles of the sound tracks; version in the window titles
 - [ ] Untested: controller window with a third-party renderer, Linux, screen reader
 - [ ] Controller window: no next file by itself, no search
-- [ ] The launcher does not follow the style guide yet
+- [x] The launcher follows the style guide, with the themes
 
 ## Test devices
 
@@ -291,14 +292,24 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 ## Themes
 
 - [x] Light and dark selectable in all windows and on the web page; a new theme is one line in `Themes.cs`
-- [ ] Untested: the theme settings in Firefox, the player's mini player and full-screen bar in a chosen theme, Linux
+- [x] Theme settings in Firefox; the player's mini player and full-screen bar in a light and a dark theme (Windows)
+- [ ] Untested: the themes on a Linux desktop
 
 ## Single server, open from the command line, About
 
 - [x] Only one media server runs on a computer
 - [x] The player plays files and folders given as arguments
 - [x] About in the player; the project page in both About boxes
-- [ ] Untested: the single-instance check against the installed service and on Linux
+- [x] The single-instance check against the installed service and on Linux (WSL)
+
+## Languages
+
+- [x] Player and web page in English, German, French, Spanish and Italian, chosen under Settings
+- [x] Web page in all languages in Chromium, Firefox and WebKit, also at 360 px; the player's windows in all
+      languages (Windows)
+- [x] The heading of the log-in dialog was cut off in French and Spanish on a narrow screen
+- [ ] The controller, the launcher, the tray and the setup are English only
+- [ ] The setup does not say that its firewall rule does not reach a public network (met by the user 2026-12-26)
 
 ## Untested
 

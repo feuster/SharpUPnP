@@ -25,6 +25,9 @@ It looks like the media server's web page and follows the light or dark setting 
 **Files of this computer** play without a server: **Open files…** (Ctrl+O), **Open folder…** (with its subfolders), or
 drop files and folders on the window. They become the queue; pictures are left out where there is also music or video.
 
+**Language:** English (the default), German, French, Spanish or Italian, chosen under **Settings**; it applies after a
+restart. The log, and messages that come from a device or from VLC, stay in English.
+
 **About** shows the version and the project page, <https://github.com/feuster/SharpUPnP>.
 
 **Full screen:** the button, F11 or a double click on the picture; the same or Esc leads back. A click or a key brings

@@ -95,6 +95,8 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - A scan must stay cheap per file: the user's drive holds over 80,000 files on a slow disk. Do not let a reader seek
   through whole files (ARCHITECTURE.md), and do not hold anything back until the scan ends.
 - The web page (`apps/Upnp.App.MediaServer/web`) is embedded in the program: rebuild and restart to see a change.
+- A new text the user reads in the player or on the web page is written in English (`{l:Tr '…'}`, `L.T`, `tr('…')`)
+  and gets a line in every file of `apps/Shared/lang`; the English text is the key.
 - One media server per computer (`SingleInstance`): a second test server does not start while one runs, the installed
   service included. Stop only your own; for the user's service ask.
 - The web page is served below `<device>/web/`; `/` only redirects there, and `api/...` is below it too.
@@ -104,6 +106,8 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   change the version in `THIRD-PARTY-NOTICES.md` and `licenses/components/hls.js.txt` too.
 - Try the page in Firefox as well as in a Chromium browser: Firefox does not pass clicks on a video's controls to the
   page, and Chrome plays HLS itself, so hls.js does not run there.
+- Playwright's Chromium, Firefox and WebKit are installed (`playwright-core` of the global `@playwright/cli`): try a
+  change to the page in all three, also at 360 px and in the longer languages.
 - The look of the web page (`web/app.css`) and of the windows (`apps/Shared/Theme.axaml`) is one: change both
   together, and `docs/style-guide.md` with them.
 - Theme colours are only in `apps/Shared/Themes.cs` (the page's `themes.css` is made from it). A brush that Fluent

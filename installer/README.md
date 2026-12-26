@@ -15,7 +15,8 @@ Installs into `C:\Program Files\SharpUPnP`, one folder per program. Choose the p
   media folders asked for, running as `LocalService`. It replaces a service of that name installed by hand. It also
   starts the launcher's [tray icon](../apps/Upnp.App.MediaServer.Launcher/README.md#tray-icon) at the end of the setup
   and at every logon. An upgrade or removal ends a running launcher.
-- **Windows Firewall rule**: private networks, local subnet.
+- **Windows Firewall rule**: private networks, local subnet. On a network that Windows calls public no other computer
+  reaches the server ([Firewall](../apps/Upnp.App.MediaServer/README.md#firewall)).
 
 The media server brings its [launcher](../apps/Upnp.App.MediaServer.Launcher/README.md), with a start menu entry of its
 own. A service installed from the launcher while the *Windows service* feature is off is not known to the setup: remove it
