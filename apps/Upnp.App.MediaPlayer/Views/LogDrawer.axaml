@@ -1,9 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:Upnp.App.MediaPlayer"
              xmlns:vm="using:Upnp.App.MediaPlayer"
              x:Class="Upnp.App.MediaPlayer.Views.LogDrawer"
              x:DataType="vm:Screen">
-  <ListBox ItemsSource="{Binding Log.Lines}" AutomationProperties.Name="Log" FontSize="12" Background="{DynamicResource SurfaceBrush}" Padding="4"
+  <ListBox ItemsSource="{Binding Log.Lines}" AutomationProperties.Name="{l:Tr 'Log'}" FontSize="12" Background="{DynamicResource SurfaceBrush}" Padding="4"
            ScrollViewer.HorizontalScrollBarVisibility="Disabled">
     <ListBox.ItemTemplate>
       <DataTemplate x:DataType="x:String">

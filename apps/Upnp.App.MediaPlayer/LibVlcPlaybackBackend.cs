@@ -159,7 +159,7 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks
             if (_audio >= 0 && Player.AudioTrack != _audio) Player.SetAudioTrack(_audio);
             var tracks = Player.SpuDescription.Where(t => t.Id >= 0)
                 .Select(t => new TrackChoice(t.Id, t.Name)).ToList();
-            List<TrackChoice> subtitles = tracks.Count == 0 ? [] : [new(-1, "No subtitles"), .. tracks];
+            List<TrackChoice> subtitles = tracks.Count == 0 ? [] : [new(-1, L.T("No subtitles")), .. tracks];
             List<TrackChoice> sounds = [.. Player.AudioTrackDescription.Where(t => t.Id >= 0)
                 .Select(t => new TrackChoice(t.Id, t.Name))];
             if (sounds.Count < 2) sounds = [];

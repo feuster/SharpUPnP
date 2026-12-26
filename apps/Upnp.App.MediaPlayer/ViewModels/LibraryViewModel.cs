@@ -14,7 +14,7 @@ public sealed record LibraryServer(string Name,
 /// <summary>A line of the library: a server, a folder or a file.</summary>
 public sealed record LibraryEntry(string Title, bool IsFolder, LibraryServer Server, DidlObject? Object)
 {
-    public string Label => string.IsNullOrWhiteSpace(Title) ? "(no title)" : Title;
+    public string Label => string.IsNullOrWhiteSpace(Title) ? L.T("(no title)") : Title;
 
     /// <summary>What it is, as the web page tells it apart: folder, audio, video, image or file.</summary>
     public string Kind => IsFolder ? "folder" : Object?.UpnpClass switch
@@ -24,6 +24,9 @@ public sealed record LibraryEntry(string Title, bool IsFolder, LibraryServer Ser
         { } c when c.StartsWith("object.item.imageItem", StringComparison.Ordinal) => "image",
         _ => "file",
     };
+
+    /// <summary><see cref="Kind"/> as it is said to the user.</summary>
+    public string KindName => L.T(Kind);
 
     public bool IsAudio => Kind == "audio";
     public bool IsVideo => Kind == "video";
@@ -66,7 +69,7 @@ public sealed class LibraryViewModel : ObservableObject
 
     public IReadOnlyList<LibraryEntry> Entries { get => _entries; private set => SetProperty(ref _entries, value); }
     public bool IsBusy { get => _isBusy; private set => SetProperty(ref _isBusy, value); }
-    public string Message { get => _message; private set => SetProperty(ref _message, value); }
+    public string Message { get => _message; private set => SetProperty(ref _message, L.T(value)); }
     public bool CanGoBack => _path.Count > 0;
 
     /// <summary>How long a list may take, all its pages together.</summary>

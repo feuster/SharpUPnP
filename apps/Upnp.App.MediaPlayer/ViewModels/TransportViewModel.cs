@@ -89,12 +89,12 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
     /// <summary>Goes through off, one and all.</summary>
     public IAsyncRelayCommand RepeatCommand { get; }
 
-    public string RepeatLabel => _control.State.Repeat switch
+    public string RepeatLabel => L.T(_control.State.Repeat switch
     {
         RepeatMode.One => "Repeat: one",
         RepeatMode.All => "Repeat: all",
         _ => "Repeat: off",
-    };
+    });
 
     public bool HasMedia
     {
@@ -113,14 +113,14 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string PlayLabel => IsPlaying ? "Pause" : "Play";
+    public string PlayLabel => L.T(IsPlaying ? "Pause" : "Play");
 
     /// <summary>Without a length there is nowhere to jump to.</summary>
     public bool CanSeek => HasMedia && Duration > 0;
     public bool IsMuted { get => _isMuted; private set => SetProperty(ref _isMuted, value); }
 
     /// <summary>Why the last command did not work; empty when it did.</summary>
-    public string Message { get => _message; private set => SetProperty(ref _message, value); }
+    public string Message { get => _message; private set => SetProperty(ref _message, L.T(value)); }
 
     /// <summary>Shows why something the view did has not worked; empty takes it away.</summary>
     public void Report(string message) => Message = message;
@@ -205,7 +205,7 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
         PreviousCommand.NotifyCanExecuteChanged();
         NextCommand.NotifyCanExecuteChanged();
         if (state.Failed && state.Transport == TransportState.Stopped) Message = Failed;
-        else if (Message == Failed) Message = "";
+        else if (Message == L.T(Failed)) Message = "";
         Tick();
     }
 

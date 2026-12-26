@@ -31,6 +31,8 @@ internal static class Program
         if (OperatingSystem.IsWindows()) FreeConsole();
         // What is not an option is a file or folder to play, as "Open with" passes it.
         var open = args.Where(a => !a.StartsWith('-')).ToList();
+        // Before any text of a window is made.
+        L.Use(L.Saved());
         var log = new LogBuffer();
         log.Add("Player", banner);
         var builder = Host.CreateApplicationBuilder(args);
@@ -73,7 +75,7 @@ internal static class Program
             catch (LibVlcMissingException e)
             {
                 Console.Error.WriteLine(e.Message);
-                var message = e.Message;
+                var message = L.T(e.Message);
                 app = () => new App(message);
             }
             code = AppBuilder.Configure(app).UsePlatformDetect().StartWithClassicDesktopLifetime(args);

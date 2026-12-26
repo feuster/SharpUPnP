@@ -208,15 +208,15 @@ public sealed partial class MainWindow : Window
     {
         var files = await StorageProvider.OpenFilePickerAsync(new()
         {
-            Title = "Open files",
+            Title = L.T("Open files"),
             AllowMultiple = true,
-            FileTypeFilter = [new("Music, video and pictures") { Patterns = LocalMedia.Patterns }],
+            FileTypeFilter = [new(L.T("Music, video and pictures")) { Patterns = LocalMedia.Patterns }],
         });
         await PlayLocalAsync(files);
     }
 
     private async void OnOpenFolder(object? sender, RoutedEventArgs e) => await PlayLocalAsync(
-        await StorageProvider.OpenFolderPickerAsync(new() { Title = "Open folder", AllowMultiple = false }));
+        await StorageProvider.OpenFolderPickerAsync(new() { Title = L.T("Open folder"), AllowMultiple = false }));
 
     private async void OnDrop(object? sender, DragEventArgs e)
     {
@@ -234,7 +234,7 @@ public sealed partial class MainWindow : Window
     {
         if (Screen is not { } screen) return;
         var there = paths.Where(path => File.Exists(path) || Directory.Exists(path)).ToList();
-        screen.Transport.Report(there.Count > 0 ? await _local.PlayAsync(there, _control) : "Not found: " + paths[0]);
+        screen.Transport.Report(there.Count > 0 ? await _local.PlayAsync(there, _control) : L.F("Not found: {0}", paths[0]));
     }
 
     private void MakeRoom(ToggleButton keep, ToggleButton other)

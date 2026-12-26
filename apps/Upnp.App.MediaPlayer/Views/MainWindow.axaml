@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:Upnp.App.MediaPlayer"
         xmlns:vm="using:Upnp.App.MediaPlayer"
         xmlns:views="using:Upnp.App.MediaPlayer.Views"
         xmlns:vlc="using:LibVLCSharp.Avalonia"
@@ -11,15 +12,15 @@
     <Border Name="Header" DockPanel.Dock="Top" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1"
             Padding="16,10">
       <WrapPanel ItemSpacing="12" LineSpacing="12">
-        <Button Content="Open files…" Click="OnOpenFiles" ToolTip.Tip="Ctrl+O" />
-        <Button Content="Open folder…" Click="OnOpenFolder" />
-        <ToggleButton Name="LibraryButton" Content="Library" Click="OnLibrary" />
-        <ToggleButton Name="LogButton" Content="Log" />
-        <Button Content="Full screen" Click="OnFullScreen" IsEnabled="{Binding !NowPlaying.IsIdle}"
-                ToolTip.Tip="F11 or double click on the picture" />
-        <Button Content="Mini player" Click="OnMiniPlayer" />
-        <Button Content="Settings" Click="OnSettings" />
-        <Button Content="About" Click="OnAbout" />
+        <Button Content="{l:Tr 'Open files…'}" Click="OnOpenFiles" ToolTip.Tip="{l:Tr 'Ctrl+O'}" />
+        <Button Content="{l:Tr 'Open folder…'}" Click="OnOpenFolder" />
+        <ToggleButton Name="LibraryButton" Content="{l:Tr 'Library'}" Click="OnLibrary" />
+        <ToggleButton Name="LogButton" Content="{l:Tr 'Log'}" />
+        <Button Content="{l:Tr 'Full screen'}" Click="OnFullScreen" IsEnabled="{Binding !NowPlaying.IsIdle}"
+                ToolTip.Tip="{l:Tr 'F11 or double click on the picture'}" />
+        <Button Content="{l:Tr 'Mini player'}" Click="OnMiniPlayer" />
+        <Button Content="{l:Tr 'Settings'}" Click="OnSettings" />
+        <Button Content="{l:Tr 'About'}" Click="OnAbout" />
       </WrapPanel>
     </Border>
     <Border Name="Dock" DockPanel.Dock="Bottom" Classes="bar">
@@ -66,7 +67,7 @@
                DragDrop.AllowDrop="True">
           <Border Name="VideoControls" Classes="bar" VerticalAlignment="Bottom" IsVisible="False">
             <DockPanel>
-              <Button DockPanel.Dock="Right" Content="Exit full screen" Classes="accent" Click="OnFullScreen"
+              <Button DockPanel.Dock="Right" Content="{l:Tr 'Exit full screen'}" Classes="accent" Click="OnFullScreen"
                             VerticalAlignment="Bottom" Margin="4,0,12,36" />
               <views:TransportBar />
             </DockPanel>
@@ -84,27 +85,27 @@
         </Viewbox>
       </Border>
       <Image Name="Cover" Margin="16" IsVisible="{Binding NowPlaying.ShowsCover}"
-             AutomationProperties.Name="Album art" />
+             AutomationProperties.Name="{l:Tr 'Album art'}" />
       <!-- The stage is black in both themes. -->
       <ThemeVariantScope RequestedThemeVariant="Dark" IsVisible="{Binding NowPlaying.IsIdle}">
         <ScrollViewer>
           <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24,8" Spacing="8">
-            <TextBlock Text="Ready to play" Classes="title" FontSize="28" Foreground="White"
+            <TextBlock Text="{l:Tr 'Ready to play'}" Classes="title" FontSize="28" Foreground="White"
                        TextAlignment="Center" TextWrapping="Wrap" />
             <TextBlock Text="{Binding Network.Name}" FontSize="18" Foreground="White" TextAlignment="Center"
                        TextWrapping="Wrap" />
-            <TextBlock Text="Choose this name in a UPnP app to play on this computer, or open or drop files here."
+            <TextBlock Text="{l:Tr 'Choose this name in a UPnP app to play on this computer, or open or drop files here.'}"
                        Foreground="#9FB0BF" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
             <WrapPanel ItemSpacing="12" LineSpacing="12" HorizontalAlignment="Center" Margin="0,12,0,0">
-              <Button Content="Open files…" Classes="accent" Click="OnOpenFiles" />
-              <Button Content="Open library" Click="OnOpenLibrary" />
+              <Button Content="{l:Tr 'Open files…'}" Classes="accent" Click="OnOpenFiles" />
+              <Button Content="{l:Tr 'Open library'}" Click="OnOpenLibrary" />
             </WrapPanel>
           </StackPanel>
         </ScrollViewer>
       </ThemeVariantScope>
       <Border Name="CoverControls" Classes="bar" VerticalAlignment="Bottom" IsVisible="False">
         <DockPanel>
-          <Button DockPanel.Dock="Right" Content="Exit full screen" Classes="accent" Click="OnFullScreen"
+          <Button DockPanel.Dock="Right" Content="{l:Tr 'Exit full screen'}" Classes="accent" Click="OnFullScreen"
                         VerticalAlignment="Bottom" Margin="4,0,12,36" />
           <views:TransportBar />
         </DockPanel>

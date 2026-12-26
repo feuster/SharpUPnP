@@ -46,7 +46,7 @@ public static class Servers
         {
             UpnpDiagnostics.Report(e);
             // Listed all the same, so that the window says why it is missing.
-            servers.Writer.TryWrite(new($"{location.Host} (does not answer)",
+            servers.Writer.TryWrite(new(L.F("{0} (does not answer)", location.Host),
                 (_, _) => throw new HttpRequestException(e.Message), Answers: false));
         }
     }

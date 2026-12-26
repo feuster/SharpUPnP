@@ -12,7 +12,7 @@ public sealed partial class AboutWindow : Window
         AvaloniaXamlLoader.Load(this);
         using var picture = typeof(AboutWindow).Assembly.GetManifestResourceStream("icon/120.png")!;
         this.FindControl<Image>("Picture")!.Source = new Bitmap(picture);
-        this.FindControl<TextBlock>("Version")!.Text = "Version " + Banner.Version;
+        this.FindControl<TextBlock>("Version")!.Text = L.F("Version {0}", Banner.Version);
         this.FindControl<TextBlock>("Copyright")!.Text = Banner.Copyright;
         this.FindControl<Button>("Website")!.Content = Banner.Website;
     }

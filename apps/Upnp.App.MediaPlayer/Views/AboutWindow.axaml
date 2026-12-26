@@ -1,7 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:Upnp.App.MediaPlayer"
         x:Class="Upnp.App.MediaPlayer.Views.AboutWindow"
-        Title="About" Icon="/Assets/icon.ico" Width="420" SizeToContent="Height" CanResize="False"
+        Title="{l:Tr 'About'}" Icon="/Assets/icon.ico" Width="420" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner">
   <StackPanel Margin="24" Spacing="12">
     <Image Name="Picture" Width="96" Height="96" />
@@ -9,6 +10,6 @@
     <TextBlock Name="Version" HorizontalAlignment="Center" />
     <TextBlock Name="Copyright" Classes="muted" HorizontalAlignment="Center" TextWrapping="Wrap" />
     <Button Name="Website" HorizontalAlignment="Center" Click="OnWebsite" />
-    <Button Content="Close" IsCancel="True" IsDefault="True" HorizontalAlignment="Center" Click="OnClose" />
+    <Button Content="{l:Tr 'Close'}" IsCancel="True" IsDefault="True" HorizontalAlignment="Center" Click="OnClose" />
   </StackPanel>
 </Window>

@@ -7,19 +7,24 @@ namespace Upnp.App.MediaPlayer.Views;
 
 public sealed partial class SettingsWindow : Window
 {
-    private readonly ComboBox _theme = ThemeWindows.Picker();
+    private readonly ComboBox _theme = ThemeWindows.Picker(L.T);
 
     public SettingsWindow()
     {
         AvaloniaXamlLoader.Load(this);
         this.FindControl<Panel>("ThemeChoice")!.Children.Add(_theme);
+        var language = this.FindControl<ComboBox>("LanguageChoice")!;
+        language.ItemsSource = L.All.Select(l => l.Name).ToList();
+        language.SelectedIndex = L.All.Select(l => l.Id).ToList().IndexOf(L.Saved());
     }
 
     public SettingsWindow(string name) : this() => this.FindControl<TextBox>("DeviceName")!.Text = name;
 
     private void OnSave(object? sender, RoutedEventArgs e)
     {
-        if ((Settings.SaveName(this.FindControl<TextBox>("DeviceName")!.Text) ?? ThemeWindows.Keep(_theme)) is { } error)
+        var language = L.All[Math.Max(0, this.FindControl<ComboBox>("LanguageChoice")!.SelectedIndex)].Id;
+        if ((Settings.SaveName(this.FindControl<TextBox>("DeviceName")!.Text) ?? L.Save(language)
+            ?? ThemeWindows.Keep(_theme)) is { } error)
             this.FindControl<TextBlock>("Error")!.Text = error;
         else Close();
     }

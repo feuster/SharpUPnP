@@ -10,7 +10,7 @@ public sealed class NetworkStatusViewModel : ObservableObject, IDisposable
     private readonly IUpnpMediaRenderer _renderer;
     private readonly Action<Action> _post;
     private IHostedUpnpDevice? _device;
-    private string _address = "Not on the network", _controllers = "";
+    private string _address = L.T("Not on the network"), _controllers = "";
 
     public NetworkStatusViewModel(IUpnpMediaRenderer renderer, Action<Action> post)
     {
@@ -48,11 +48,11 @@ public sealed class NetworkStatusViewModel : ObservableObject, IDisposable
         var usual = locations.Where(l => l.HostNameType == UriHostNameType.IPv4).ToList();
         if (usual.Count > 0) locations = usual;
         Address = locations.Count == 0
-            ? "Not on the network"
+            ? L.T("Not on the network")
             : string.Join(", ", locations.Select(l => l.Authority));
         var controllers = _device.Subscribers.Distinct().ToList();
         Controllers = controllers.Count == 0
-            ? "No controller connected"
-            : "Controllers: " + string.Join(", ", controllers);
+            ? L.T("No controller connected")
+            : L.F("Controllers: {0}", string.Join(", ", controllers));
     }
 }

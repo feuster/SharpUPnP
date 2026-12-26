@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="using:Upnp.App.MediaPlayer"
              xmlns:vm="using:Upnp.App.MediaPlayer"
              x:Class="Upnp.App.MediaPlayer.Views.TransportBar"
              x:DataType="vm:Screen"
@@ -9,33 +10,33 @@
       <TextBlock DockPanel.Dock="Right" Text="{Binding Transport.Time}" VerticalAlignment="Center" Margin="12,0,0,0"
                  Classes="muted" />
       <views:SeekSlider x:Name="Seek" Minimum="0" Maximum="{Binding Transport.SeekMaximum}" Value="{Binding Transport.Position}"
-            IsEnabled="{Binding Transport.CanSeek}" AutomationProperties.Name="Position" />
+            IsEnabled="{Binding Transport.CanSeek}" AutomationProperties.Name="{l:Tr 'Position'}" />
     </DockPanel>
     <!-- Wraps in a narrow window. -->
     <WrapPanel ItemSpacing="12" LineSpacing="12">
       <Button Name="PlayPause" Classes="accent" Content="{Binding Transport.PlayLabel}"
-              Command="{Binding Transport.PlayPauseCommand}" MinWidth="86" AutomationProperties.Name="Play or pause"
-              ToolTip.Tip="Space" />
-      <Button Content="Stop" Command="{Binding Transport.StopCommand}" />
-      <Button Command="{Binding Transport.PreviousCommand}" AutomationProperties.Name="Previous track"
-              ToolTip.Tip="Previous track (Ctrl+Left)">
+              Command="{Binding Transport.PlayPauseCommand}" MinWidth="86" AutomationProperties.Name="{l:Tr 'Play or pause'}"
+              ToolTip.Tip="{l:Tr 'Space'}" />
+      <Button Content="{l:Tr 'Stop'}" Command="{Binding Transport.StopCommand}" />
+      <Button Command="{Binding Transport.PreviousCommand}" AutomationProperties.Name="{l:Tr 'Previous track'}"
+              ToolTip.Tip="{l:Tr 'Previous track (Ctrl+Left)'}">
         <PathIcon Data="{StaticResource previousIcon}" Width="14" Height="14" />
       </Button>
-      <Button Command="{Binding Transport.NextCommand}" AutomationProperties.Name="Next track"
-              ToolTip.Tip="Next track (Ctrl+Right)">
+      <Button Command="{Binding Transport.NextCommand}" AutomationProperties.Name="{l:Tr 'Next track'}"
+              ToolTip.Tip="{l:Tr 'Next track (Ctrl+Right)'}">
         <PathIcon Data="{StaticResource nextIcon}" Width="14" Height="14" />
       </Button>
       <Button Content="{Binding Transport.RepeatLabel}" Command="{Binding Transport.RepeatCommand}"
-              ToolTip.Tip="Repeat off, one track, all" />
-      <ToggleButton Content="Mute" ToolTip.Tip="Ctrl+M" IsChecked="{Binding Transport.IsMuted, Mode=OneWay}"
+              ToolTip.Tip="{l:Tr 'Repeat off, one track, all'}" />
+      <ToggleButton Content="{l:Tr 'Mute'}" ToolTip.Tip="{l:Tr 'Ctrl+M'}" IsChecked="{Binding Transport.IsMuted, Mode=OneWay}"
                     Command="{Binding Transport.MuteCommand}" />
       <!-- Its own height keeps the focus ring around the track; the margin gives it the height of the buttons. -->
       <Slider Width="120" Margin="0,-6" Minimum="0" Maximum="100" Value="{Binding Transport.Volume}"
-              VerticalAlignment="Center" AutomationProperties.Name="Volume" ToolTip.Tip="Ctrl+Up / Ctrl+Down" />
+              VerticalAlignment="Center" AutomationProperties.Name="{l:Tr 'Volume'}" ToolTip.Tip="{l:Tr 'Ctrl+Up / Ctrl+Down'}" />
       <ComboBox ItemsSource="{Binding Transport.AudioTracks}" SelectedItem="{Binding Transport.AudioTrack}"
-                IsVisible="{Binding Transport.HasAudioTracks}" MaxWidth="260" AutomationProperties.Name="Audio track" />
+                IsVisible="{Binding Transport.HasAudioTracks}" MaxWidth="260" AutomationProperties.Name="{l:Tr 'Audio track'}" />
       <ComboBox ItemsSource="{Binding Transport.Subtitles}" SelectedItem="{Binding Transport.Subtitle}"
-                IsVisible="{Binding Transport.HasSubtitles}" MaxWidth="260" AutomationProperties.Name="Subtitles" />
+                IsVisible="{Binding Transport.HasSubtitles}" MaxWidth="260" AutomationProperties.Name="{l:Tr 'Subtitles'}" />
     </WrapPanel>
     <!-- Never hidden: a screen reader announces it. -->
     <TextBlock Text="{Binding Transport.Message}" ToolTip.Tip="{Binding Transport.Message}" TextWrapping="Wrap"

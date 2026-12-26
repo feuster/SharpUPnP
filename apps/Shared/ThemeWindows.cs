@@ -76,17 +76,18 @@ internal static class ThemeWindows
     }
 
     /// <summary>A list of the themes, standing on the saved one.</summary>
-    public static ComboBox Picker()
+    public static ComboBox Picker(Func<string, string>? translate = null)
     {
+        translate ??= text => text;
         string[] ids = [Themes.System, .. Themes.All.Select(t => t.Id)];
         var picker = new ComboBox
         {
-            ItemsSource = (string[])["As the system", .. Themes.All.Select(t => t.Name)],
+            ItemsSource = (string[])[translate("As the system"), .. Themes.All.Select(t => translate(t.Name))],
             SelectedIndex = Math.Max(0, Array.IndexOf(ids, Themes.Load())),
             MinWidth = 200,
             Tag = ids,
         };
-        AutomationProperties.SetName(picker, "Theme");
+        AutomationProperties.SetName(picker, translate("Theme"));
         return picker;
     }
 
