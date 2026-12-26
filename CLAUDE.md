@@ -133,6 +133,9 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - A server setting for changing files is spread over `Program.cs`, `appsettings.json`, the launcher
   (`ServerSettings`, `InstalledService.Window`, `MainWindow`) and the setup (`sharpupnp.wxs`): change them together.
   A password is stored and shown as a hash only, and never reaches a shortcut or the installer's log.
+- A release: set `VERSION`, run all tests, commit; the tag `v<VERSION>` makes `release.yml` build and attach the files
+  (pushing the tag is the user's step).
+- `installer/InstallInstructions.txt` goes onto every release: change it when an installation changes.
 - Commits are `type(scope): subject`, one per area.
 
 ## Agents

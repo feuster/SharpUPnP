@@ -1,12 +1,10 @@
 # TODO
 
-Open items first, then what is done; both by topic. Phases and their checks are in [ROADMAP.md](ROADMAP.md).
+Release 1.0.0 (2026-12-26). Open items first, then what is done; both by topic. Phases and their checks are in [ROADMAP.md](ROADMAP.md).
 
 ## Open
 
-### Project and phases
-
-- [ ] Phase 9: hardening and release 1.0
+None of these holds back release 1.0.0 (2026-12-26): known limits, and what has not been tried.
 
 ### Libraries and network
 
@@ -61,7 +59,6 @@ Open items first, then what is done; both by topic. Phases and their checks are 
 - [ ] Windows setup with the new settings: install, *Change*, upgrade, silent install and uninstall not run; the start
       menu entry with several long folder paths not checked (it may be cut off)
 - [ ] Setup: an upgrade with the upload password left empty, and that the password stays out of the installer's log
-- [ ] The release workflow has not run on GitHub yet
 - [ ] Setups are not signed
 - [ ] The Windows setup runs the server program as SYSTEM to install the service: it unpacks its
   libraries with GetTempPath2. Observed on Windows 11: `C:\Windows\SystemTemp\.net`, writable by SYSTEM and
@@ -90,6 +87,9 @@ Open items first, then what is done; both by topic. Phases and their checks are 
 - [x] Spike A: video on Windows x64 and Ubuntu (WSLg)
 - [x] Spike B: multicast on Windows and Ubuntu
 - [x] CI workflow runs on GitHub (Ubuntu and Windows)
+- [x] Phase 9, hardening: security review of the code (no defect found, 2026-12-26), IPv6, builds for all six targets,
+      license notices, user documentation
+- [x] Phase 9, release 1.0.0 (2026-12-26): nothing open holds it back
 - [x] Phase 1: Upnp.Core ([plan](docs/superpowers/plans/2026-12-23-phase-1-upnp-core.md); 88 tests on Windows and Ubuntu)
 - [x] Phase 2: Upnp.Ssdp ([plan](docs/superpowers/plans/2026-12-23-phase-2-upnp-ssdp.md), 159 tests)
 - [x] Phase 3: Upnp.WebServer ([plan](docs/superpowers/plans/2026-12-23-phase-3-upnp-webserver.md), 238 tests)
@@ -296,6 +296,10 @@ Open items first, then what is done; both by topic. Phases and their checks are 
 - [x] Windows setup: pages for up to 8 media folders (with folder picker), ffmpeg and the port of the web page;
       dialogs, picker, empty first folder, wrong port and missing drive tried, nothing installed (2026-12-25)
 - [x] The player AppImages were taken out of the release again: the Linux archives hold the player
+- [x] The release workflow runs on GitHub: a tag builds all targets, adds the files to its release and removes those of
+      an earlier run (2026-12-26)
+- [x] `installer/InstallInstructions.txt` beside the packages and on every release
+- [x] README: badges, features, screenshots; playlist formats in `docs/playlists.md`
 - [x] Release: all six targets build, with both setups for Windows and both AppImages (2026-12-26)
 - [x] GitHub workflow for releases (`release.yml`); its Linux build and the tests run through in WSL
 - [x] Licence texts of the bundled components are in the archives (`licenses/components`, copied when a version changes)
