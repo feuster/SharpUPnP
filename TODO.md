@@ -1,8 +1,80 @@
 # TODO
 
-Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
+Open items first, then what is done; both by topic. Phases and their checks are in [ROADMAP.md](ROADMAP.md).
+
+## Open
+
+### Project and phases
+
+- [ ] Phase 9: hardening and release 1.0
+
+### Libraries and network
+
+- [ ] Web server: an IPv6 host with many addresses evades the limit per source; left open on purpose, grouping by /64
+      would count a whole home network as one
+- [ ] ARM64 and Raspberry Pi: playback, the release archives, the player AppImage (aarch64), MediaInfo, the speed of
+      the web page conversion
+- [ ] Linux with Wi-Fi: naming of the adapter (the wired one is LAN 1 in Debian; WSL has no Wi-Fi)
+- [ ] Hosting: listener after sleep/resume with an unchanged address, link-local callbacks, the same link-local address
+      on two interfaces, a control point on a second machine
+
+### Media server
+
+- [ ] Launcher not tried: its service buttons (administrator prompt), file and folder pickers, Linux, macOS
+- [ ] Untested: FTP with Explorer and WinSCP, the launcher's upload and FTP fields by hand, web upload on Linux
+- [ ] Link swapped in between the check and the open of a file (needs write access to a media folder); left open:
+      there is no portable way to close the race
+
+### Web page
+
+- [ ] Web page: no picture subtitles (PGS, DVD); reading subtitles from a very large file was not timed
+- [ ] app.js has no automated tests; the windows of launcher, controller and player and the media server's `Program.cs`
+      are hardly covered (coverage 2026-12-26: libraries 87 to 98 %, MediaInfo 28 %; apps 15 to 53 %)
+- [ ] Web page: TV not tried in Safari or on a phone; no choice of the sound track where the browser plays HLS itself
+      (Chrome, Edge), which would need hls.js there too
+- [ ] iPhone and Safari: the web page, above all playing a converted file (Playwright WebKit is not Safari; Safari may
+      refuse a stream without ranges)
+
+### Player
+
+- [ ] Player for macOS (LibVLC is set up for Windows and Linux only)
+- [ ] Playlists: other UPnP devices not tried with them
+- [ ] Player: drag and drop, Open folder by hand, a real mouse and double click, screen reader not tried
+- [ ] Player: the video overlay not tried on a Linux desktop without a compositor
+- [ ] Linux desktop: audio, full screen, screen reader (window and video playback seen under WSLg, where audio
+      output fails)
+
+### Controller
+
+- [ ] Untested: controller window with a third-party renderer, Linux, screen reader
+- [ ] Controller window: the next file and the title search not tried with a real renderer and server
+- [ ] Controller: LOCATION may point at another host of the subnet (every device that answered an M-SEARCH here names its own
+      address, so a stricter rule would not lock them out); volume assumes 0 to 100 (the three renderers here announce that)
+
+### Setup and release
+
+- [ ] Windows setup: licence to *Install* not run through by hand; browsing the media folder of the service not checked
+- [ ] Windows setup: settings only the launcher knows (name, interfaces, UPnP port, rescan interval, web page off, state
+      folder) are lost when the setup installs the service again: it does not read the service that is there
+- [ ] Windows setup with the new settings: install, *Change*, upgrade, silent install and uninstall not run; the start
+      menu entry with several long folder paths not checked (it may be cut off)
+- [ ] Setup: an upgrade with the upload password left empty, and that the password stays out of the installer's log
+- [ ] The release workflow has not run on GitHub yet
+- [ ] Setups are not signed
+- [ ] The Windows setup runs the server program as SYSTEM to install the service: it unpacks its
+  libraries with GetTempPath2. Observed on Windows 11: `C:\Windows\SystemTemp\.net`, writable by SYSTEM and
+  administrators only; the folder stays after uninstalling. Older Windows 10 not checked
+- [ ] Setup: an upgrade over an installation made in another language
+- [ ] Windows on ARM64: the zip and the MSI
+- [ ] macOS: the release archives and MediaInfo
+
+### Languages and themes
+
+- [ ] Untested: the themes on a Linux desktop
 
 ## Done
+
+### Project and phases
 
 - [x] Architecture specification (ARCHITECTURE.md)
 - [x] Roadmap (ROADMAP.md)
@@ -10,34 +82,20 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] `git init`
 - [x] Central `VERSION` file, read by Directory.Build.props
 - [x] Root README
-
-## Phase 0 (results in [docs/spikes.md](docs/spikes.md))
-
 - [x] SDK pin, NuGet config, central versions, build scripts, LICENSE, git files
 - [x] Seven library skeletons, `Upnp.Core.Tests`, dummy controller app, both solutions
 - [x] Clean-copy build on Windows and Ubuntu
 - [x] Spike A: video on Windows x64 and Ubuntu (WSLg)
 - [x] Spike B: multicast on Windows and Ubuntu
 - [x] CI workflow runs on GitHub (Ubuntu and Windows)
-
-## Next
-
-- [x] Commit the current state
 - [x] Phase 1: Upnp.Core ([plan](docs/superpowers/plans/2026-12-23-phase-1-upnp-core.md); 88 tests on Windows and Ubuntu)
-
-## Later
-
 - [x] Phase 2: Upnp.Ssdp ([plan](docs/superpowers/plans/2026-12-23-phase-2-upnp-ssdp.md), 159 tests)
 - [x] Phase 3: Upnp.WebServer ([plan](docs/superpowers/plans/2026-12-23-phase-3-upnp-webserver.md), 238 tests)
 - [x] Phase 4: Upnp.Hosting ([plan](docs/superpowers/plans/2026-12-23-phase-4-upnp-hosting.md), 286 tests; Windows control point found and switched the test lamp)
 - [x] Phase 5: Upnp.Server and MediaServer app ([plan](docs/superpowers/plans/2026-12-23-phase-5-upnp-server.md); VLC on Android checked; Kodi finds it)
-- [x] Phase 6: Upnp.Controller and Controller app ([plan](docs/superpowers/plans/2026-12-23-phase-6-upnp-controller.md); browsed our server and MiniDLNA, drove a DIGITRADIO, 379 tests)
-- [x] Phase 7: Upnp.Client ([plan](docs/superpowers/plans/2026-12-23-phase-7-upnp-client.md); our controller drives the headless renderer; final review done; checked with BubbleUPnP, 411 tests)
 - [x] Phase 8: MediaPlayer app ([plan](docs/superpowers/plans/2026-12-23-phase-8-mediaplayer.md), checked by the user)
-- [x] Player: browse media servers and play without a controller ([plan](docs/superpowers/plans/2026-12-24-player-library.md), 35 app tests)
-- [ ] Phase 9: hardening and release 1.0
 
-## Open points
+### Libraries and network
 
 - [x] DLNA header values checked on the network (2026-12-24): where the other servers (two FRITZ!Box, two MiniDLNA)
       send `contentFeatures.dlna.org`, OP, CI and FLAGS have our values; they add `DLNA.ORG_PN`, which we leave out.
@@ -52,17 +110,13 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       errors of a single datagram; socket errors are logged (the /128 case was fixed before)
 - [x] Web server, minor: four callback URLs per subscription at most; a content stream is always disposed; a non-ASCII
       `Server` option no longer gives 500; a failed bind can be tried again; `DisposeAsync` waits for running handlers
-- [ ] Web server: an IPv6 host with many addresses evades the limit per source; left open on purpose, grouping by /64
-      would count a whole home network as one
 - [x] Searches and actions that name a lower device or service version than announced are answered
-- [x] Phase 6: page `Browse` by `NumberReturned`, not by parsed object count (broken objects are skipped)
-- [x] Phase 7: the renderer fetches only `http`/`https`; media URLs on other hosts stay allowed (internet radio)
 - [x] Core, minor: duration precision, negative `res` size, unreadable numbers, foreign `title` elements, broken SCPD
       entries, `channel` spelled either way
 - [x] Hosting, minor: hanging callbacks, teardown, missing out arguments, early actions, failing `GetEventedState`,
       404 for an unknown service, publisher not told again, expiry by elapsed time, `DeviceIdentity` errors
 
-## Media format detection
+### Media server
 
 - [x] Server: the announced type follows the file signature (`MediaSignature` in `Upnp.Core`, shared with the player);
       the extension still decides what is published and is the hint where the signature is ambiguous
@@ -70,50 +124,59 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       layer, no native code shipped: the library is installed from mediaarea.net or the distribution). Codecs are left
       out, DIDL-Lite has no field for them. `MediaInfo.Core.Native` rejected: third-party publisher, unsigned binaries
 - [x] MediaInfo library bundled with the media server (`-p:BundleMediaInfo=false` leaves it out)
-
-## Release
-
-- [x] `publish-release.ps1`: self-contained archives for six RIDs, notices and checksums
-- [ ] Player for macOS (LibVLC is set up for Windows and Linux only)
-- [x] LGPL and GPL texts are in the archives with a player; bundled LibVLC plugins that name the GPL are listed in
-      THIRD-PARTY-NOTICES.md
-- [x] The Windows player leaves out the four LibVLC plugins that name the GPL
-- [x] Programs are single files; LibVLC for one architecture only
-- [x] `service install|start|stop|uninstall` in the media server; tried in Debian (WSL)
-- [x] `service install|start|stop|uninstall` on Windows 11 (2026-12-25): runs as LocalService, listens, `uninstall`
-      removes the service and its `extract` folder
-- [x] Windows setup (MSI) with optional service and firewall rules; Linux `install.sh`, tried in Debian (WSL)
-- [x] Windows setup (x64, silent, Windows 11, 2026-12-25): install, add and remove the service, uninstall with the
-      service running; no service, firewall rule, menu entry or registry key left, `appsettings.json` stays
-- [ ] Windows setup: licence to *Install* not run through by hand; browsing the media folder of the service not checked
-- [x] Windows setup: web page, UPnP and FTP reached from another PC (checked by the user, 2026-12-26)
-- [ ] Windows setup: settings only the launcher knows (name, interfaces, UPnP port, rescan interval, web page off, state
-      folder) are lost when the setup installs the service again: it does not read the service that is there
-- [x] Icons and setup pictures ("Triad"): programs, player windows, web page and Windows setup
-- [x] UPnP device icons of server and player (`IUpnpDevice.Icons`)
-- [x] Linux AppImage of the player (`installer/build-appimage.ps1`; x86_64 starts in WSL)
-- [x] Windows setup: pages for up to 8 media folders (with folder picker), ffmpeg and the port of the web page;
-      dialogs, picker, empty first folder, wrong port and missing drive tried, nothing installed (2026-12-25)
-- [ ] Windows setup with the new settings: install, *Change*, upgrade, silent install and uninstall not run; the start
-      menu entry with several long folder paths not checked (it may be cut off)
 - [x] Media server launcher: a window for all settings and the service
       ([plan](docs/superpowers/plans/2026-12-25-server-settings.md)); start and stop of the server tried on Windows 11
-- [ ] Launcher not tried: its service buttons (administrator prompt), file and folder pickers, Linux, macOS
 - [x] Launcher: *Stop* asks the server to end, so that it says goodbye on the network
-- [x] Release: all six targets build, with both setups for Windows and both AppImages (2026-12-26)
-- [x] GitHub workflow for releases (`release.yml`); its Linux build and the tests run through in WSL
-- [ ] The release workflow has not run on GitHub yet
-- [ ] Setups are not signed
-- [ ] The Windows setup runs the server program as SYSTEM to install the service: it unpacks its
-  libraries with GetTempPath2. Observed on Windows 11: `C:\Windows\SystemTemp\.net`, writable by SYSTEM and
-  administrators only; the folder stays after uninstalling. Older Windows 10 not checked
-- [x] Licence texts of the bundled components are in the archives (`licenses/components`, copied when a version changes)
-- [x] libgcrypt 1.12.2 and libgpg-error 1.61 inside LibVLC plugins: LGPL; the libgcrypt notices are in the archives
-- [x] Single-file player on Linux opens its window (AppImage in WSL; it said that LibVLC is missing)
-- [x] Trimming: rejected, the trimmer warns in hundreds of places; may be tried again with a later .NET version
-- [x] Archives run here: win-x64 (server, controller, player), linux-x64 in Debian (server as service, controller)
+- [x] Media server: AVI files of an hour or more showed too long a duration (MetadataExtractor counts full hours
+      twice; corrected, and the tag cache is read again)
+- [x] Media server: systemd unit tried in Debian (WSL): start, web page, stop, restart after a kill; without
+      MediaInfo (`libpsl5` missing there) and without ffmpeg
+- [x] Media server: Windows service checked by the user
+- [x] Media server: linux-x64 release archive run as systemd service, with conversion, thumbnail and clean stop
+- [x] Design approved
+- [x] Interim results while the first scan runs
+- [x] Scan progress in the web page
+- [x] Tray icon (`Launcher --tray`), autostart in the setup
+- [x] Folders are listed first, then tags; the opened folder goes first
+- [x] Commit in the version of the programs; About dialog in the web page
+- [x] Commit in the version of the setups and in their file names
+- [x] Installed service checked (2026-12-25): setup, `LocalService` reads the drive, tray icon, service description
+- [x] The first scan of a large USB drive took days: MetadataExtractor seeked through every Matroska video (about 20 s
+      each) for nothing that was used; it is left out for them (0.1 s with MediaInfo)
+- [x] Playlists (radio, TV, music) are there during the first scan, not only at its end
+- [x] Version 0.9.0
+- [x] Large PNG files: only the size at their start is read
+- [x] Upload and delete on the web page, FTP server, both off by default with one login
+- [x] Command line, `service install` and launcher store a password hash only
+- [x] Checked by the user with the installed service: upload on the web page, FTP, new files appearing in the page
+- [x] Upload, delete and login in Chromium, Firefox and WebKit; FTP with TLS listing on Linux (WSL)
+- [x] FTP upload and delete on Linux (WSL)
+- [x] A setup page for these settings; an upgrade keeps them
+- [x] FTP on port 21 by default on Windows
+- [x] An empty shared folder is listed, so that files can be uploaded into it
+- [x] The launcher follows the style guide, with the themes
+- [x] Read SystemUpdateID before the query, so an old page never carries a new ID
+- [x] Albums with the same title are told apart by album artist; folders are ordered by album, track, title
+- [x] A folder that is deleted and recreated quickly is watched again
+- [x] A reply too big for a reader holds fewer objects
+- [x] Overlapping media folders list files twice: intended, each folder stands for itself
+- [x] Unreadable tags are logged; embedded art above 10 MiB is not served (it is still parsed per request)
+- [x] MediaServer app refuses an invalid Port setting
+- [x] Scanner frees the previous index; names differing in unpaired surrogates get IDs of their own
+- [x] Media server: network interfaces can be chosen, named by kind, number and MAC address
+- [x] Media server: tag cache and rescan interval ([plan](docs/superpowers/plans/2026-12-24-tag-cache.md))
+- [x] The tag cache is written every minute during a scan and when one is aborted
+- [x] A temporary file left by a kill while saving is removed
+- [x] A cancelled `ScanAsync` can publish without raising `Changed`
+- [x] A library `RescanInterval` above 49 days ends the watcher
+- [x] A locked file is tried again after 5 minutes, then at doubling intervals
+- [x] Watcher tried on Linux (Ubuntu on WSL, 2026-12-24): unreadable subfolder, watch limit, mount over a media folder
+- [x] Only one media server runs on a computer
+- [x] The player plays files and folders given as arguments
+- [x] About in the player; the project page in both About boxes
+- [x] The single-instance check against the installed service and on Linux (WSL)
 
-## Web access
+### Web page
 
 - [x] Web page for the shared files: browse, play or download them in a browser; open to the local network like UPnP
 - [x] Web page: search by title, small previews of photos, choice of the sound track, HD converted to 1080p at most
@@ -127,41 +190,33 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Web page conversion: a choice of the subtitle tracks of text inside a file (tried in Firefox and Edge with a generated film)
 - [x] Web page: subtitles for files the browser plays itself, and from subtitle files beside a film (Chromium,
       Firefox, WebKit)
-- [ ] Web page: no picture subtitles (PGS, DVD); reading subtitles from a very large file was not timed
-- [ ] app.js has no automated tests; the windows of launcher, controller and player and the media server's `Program.cs`
-      are hardly covered (coverage 2026-12-26: libraries 87 to 98 %, MediaInfo 28 %; apps 15 to 53 %)
-- [x] Media server: AVI files of an hour or more showed too long a duration (MetadataExtractor counts full hours
-      twice; corrected, and the tag cache is read again)
-- [x] Media server: systemd unit tried in Debian (WSL): start, web page, stop, restart after a kill; without
-      MediaInfo (`libpsl5` missing there) and without ffmpeg
-- [x] Media server: Windows service checked by the user
-- [x] Media server: linux-x64 release archive run as systemd service, with conversion, thumbnail and clean stop
-
-## Phase 8 notes
-
-- [x] Renderer control takes duration, volume and media details from the backend's events
-- [x] Player: every format the media server publishes is known by its first bytes (Musepack, DSDIFF and TIFF were
-      missing); what has no known signature stays refused on purpose, a playlist could lead LibVLC anywhere
-- [x] Playlists (M3U, PLS) from the media folders, radio and TV, queue with repeat and next/previous in player,
-      renderer and web page ([plan](docs/superpowers/plans/2026-12-25-playlists.md))
 - [x] Web page: TV with hls.js where the browser cannot play HLS itself
 - [x] Web page: in Firefox a double click on the video leaves full screen again (checked by the user, as is the sound
       of TV there)
 - [x] Web page: choice of the sound track of TV channels with hls.js (tried in Firefox)
 - [x] Web page: TV tried in Edge 159, which plays HLS itself
-- [ ] Web page: TV not tried in Safari or on a phone; no choice of the sound track where the browser plays HLS itself
-      (Chrome, Edge), which would need hls.js there too
+- [x] Web page: *..* with an arrow leads one folder up, never above a shared folder
+- [x] Web page: only the current subtitle line, track titles, the old place on the way back up
+- [x] Web page in all languages in Chromium, Firefox and WebKit, also at 360 px; the player's windows in all
+      languages (Windows)
+
+### Player
+
+- [x] Phase 7: Upnp.Client ([plan](docs/superpowers/plans/2026-12-23-phase-7-upnp-client.md); our controller drives the headless renderer; final review done; checked with BubbleUPnP, 411 tests)
+- [x] Player: browse media servers and play without a controller ([plan](docs/superpowers/plans/2026-12-24-player-library.md), 35 app tests)
+- [x] Phase 7: the renderer fetches only `http`/`https`; media URLs on other hosts stay allowed (internet radio)
+- [x] Renderer control takes duration, volume and media details from the backend's events
+- [x] Player: every format the media server publishes is known by its first bytes (Musepack, DSDIFF and TIFF were
+      missing); what has no known signature stays refused on purpose, a playlist could lead LibVLC anywhere
+- [x] Playlists (M3U, PLS) from the media folders, radio and TV, queue with repeat and next/previous in player,
+      renderer and web page ([plan](docs/superpowers/plans/2026-12-25-playlists.md))
 - [x] Playlists: sound of radio and TV in the player confirmed by the user
-- [ ] Playlists: other UPnP devices not tried with them
 - [x] Player: the log shows SOAP actions and GENA traffic
 - [x] Player: accessibility tools can seek with the position slider
 - [x] Player: seeking (through UI Automation) and the settings window checked
 - [x] Player: UI review fixes (idle seek slider, narrow window, keyboard shortcuts, announced errors, theme error colour)
 - [x] Player: idle screen that tells how to play something (phase 8)
-- [x] Player: Avalonia 12, which brings screen reader support on Linux (not tried, see Untested)
-
-## Phase 8 review, deferred
-
+- [x] Player: Avalonia 12, which brings screen reader support on Linux (not tried, see Open)
 - [x] Player: on closing, the device leaves the network before playback stops
 - [x] Player: a hanging LibVLC stop no longer keeps the process alive; a Windows sign-out is not held up
 - [x] Player: a lost pointer capture frees the seek slider; the slider is disabled without a duration
@@ -172,72 +227,13 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Player: MP3 radio that starts inside a frame plays; M4A sound sent as video/mp4 shows its time
 - [x] Renderer service: a throwing `Started` subscriber no longer ends it
 - [x] Docs: summary of `IHostedUpnpDevice`; `Volume` and `Mute` missing in ARCHITECTURE.md 3.6
-
-## Tray icon and scan progress ([design](docs/superpowers/specs/2026-12-25-tray-and-scan-progress-design.md))
-
-- [x] Design approved
-- [x] Interim results while the first scan runs
-- [x] Scan progress in the web page
-- [x] Tray icon (`Launcher --tray`), autostart in the setup
-- [x] Folders are listed first, then tags; the opened folder goes first
-- [x] Setup: icons for the start menu links
-- [x] Commit in the version of the programs; About dialog in the web page
-- [x] Commit in the version of the setups and in their file names
-- [x] Installed service checked (2026-12-25): setup, `LocalService` reads the drive, tray icon, service description
-- [x] The first scan of a large USB drive took days: MetadataExtractor seeked through every Matroska video (about 20 s
-      each) for nothing that was used; it is left out for them (0.1 s with MediaInfo)
-- [x] Playlists (radio, TV, music) are there during the first scan, not only at its end
-- [x] Web page: *..* with an arrow leads one folder up, never above a shared folder
-- [x] Setup: the license page holds all included licenses below the MIT license
-- [x] Version 0.9.0
-- [x] Large PNG files: only the size at their start is read
-
-## Adding and deleting files (web page and FTP)
-
-- [x] Upload and delete on the web page, FTP server, both off by default with one login
-- [x] Command line, `service install` and launcher store a password hash only
-- [x] Checked by the user with the installed service: upload on the web page, FTP, new files appearing in the page
-- [x] Upload, delete and login in Chromium, Firefox and WebKit; FTP with TLS listing on Linux (WSL)
-- [x] FTP upload and delete on Linux (WSL)
-- [ ] Untested: Explorer, WinSCP, the launcher's new fields by hand, web upload on Linux
-- [x] A setup page for these settings; an upgrade keeps them
-- [x] FTP on port 21 by default on Windows
-- [ ] Untested: an upgrade with the password left empty, and that the password stays out of the installer's log
-- [x] An empty shared folder is listed, so that files can be uploaded into it
-
-## Player: web page look, local files, full screen
-
 - [x] Look of the media server's web page, light and dark, focus rings with room around them
 - [x] Open files, open folder and drop; local files over 127.0.0.1
 - [x] Full screen with controls that hide, on video, music and pictures (Windows)
-- [ ] Untested: drag and drop, Open folder by hand, a real mouse and double click, screen reader
 - [x] Linux (release archive under WSLg): the overlay over the video does not cover the picture
-- [ ] Untested: the overlay on a Linux desktop without a compositor
 - [x] The volume slider has a visible label, in the player and the controller window
-
-## Controller window, subtitles, style guide
-
-- [x] [Style guide](docs/style-guide.md); one theme for player and controller (`apps/Shared/Theme.axaml`)
-- [x] Controller window (`Upnp.App.Controller.Gui`), in the setup and the archives
-- [x] Web page: only the current subtitle line, track titles, the old place on the way back up
 - [x] Player: subtitles off until chosen, selectable
-- [x] Firefox: the old subtitle line stayed after a jump, and in full screen every line stayed
 - [x] Player: choice of the sound track
-- [x] Full screen of the web page with subtitles in Firefox (checked by the user and with Playwright)
-- [x] Titles of the sound tracks; version in the window titles
-- [ ] Untested: controller window with a third-party renderer, Linux, screen reader
-- [x] Controller window: the next file of the list follows, and titles can be searched
-- [ ] Untested: both against a real renderer and server
-- [x] The launcher follows the style guide, with the themes
-
-## Test devices
-
-- BubbleUPnP on an Android phone is available for future tests (controller and renderer checks)
-- On the network: AudioMaster MR3, DIGITRADIO 143 and Wegavision UHD (renderers); two FRITZ!Box and two MiniDLNA
-  servers. An MR3 in standby stopped answering UPnP for some minutes when media was sent to it
-
-## Phase 7 review, deferred
-
 - [x] Renderer: Stop no longer waits behind a hanging volume or pause call; waiting commands are limited; shutdown
       does not wait a full timeout; oversized metadata is left out of LastChange
 - [x] Renderer: a late Ended does not clear Failed (could not be reproduced, now covered by a test)
@@ -245,49 +241,6 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
       (not for a volume change while stopped)
 - [x] NullPlaybackBackend: a timer callback racing a seek can no longer end the new playback
 - [x] FactoryDefaults sets the volume to 90
-
-## Phase 6 review, deferred
-
-- [x] Controller: absolute URLs of an IPv6 link-local device are accepted; control characters and direction marks are
-      removed from titles; events end with an error when the local address changes; fewer large events are queued
-- [x] Controller: one host can take at most 32 of the watcher's 256 places (forged source addresses still can fill it)
-- [ ] Controller: LOCATION may point at another host of the subnet (every device that answered an M-SEARCH here names its own
-      address, so a stricter rule would not lock them out); volume assumes 0 to 100 (the three renderers here announce that)
-- [x] Controller: Ctrl+C at a menu (checked by the user)
-- [x] Controller app: says that the search takes a few seconds
-- [x] Controller: media URLs may name any web host: intended (internet radio needs it)
-- [x] DIGITRADIO 143: our controller pauses an MP3 it sent (seek checked by SOAP). While DAB plays, the radio reports
-      `NO_MEDIA_PRESENT` and answers Pause with "Transport is locked": live radio cannot be paused
-- [x] DIGITRADIO 143: an MP3 played from a USB stick pauses over the radio's own interface (FSAPI), not over UPnP:
-      the radio reports `NO_MEDIA_PRESENT` and answers Pause with "Transport is locked" for what it plays itself
-
-## Phase 5 review, deferred
-
-- [x] Read SystemUpdateID before the query, so an old page never carries a new ID
-- [x] Albums with the same title are told apart by album artist; folders are ordered by album, track, title
-- [x] A folder that is deleted and recreated quickly is watched again
-- [x] A reply too big for a reader holds fewer objects
-- [ ] Link swapped in between the check and the open of a file (needs write access to a media folder); left open:
-      there is no portable way to close the race
-- [x] Overlapping media folders list files twice: intended, each folder stands for itself
-- [x] Unreadable tags are logged; embedded art above 10 MiB is not served (it is still parsed per request)
-- [x] MediaServer app refuses an invalid Port setting
-- [x] Scanner frees the previous index; names differing in unpaired surrogates get IDs of their own
-- [x] Media server: network interfaces can be chosen, named by kind, number and MAC address
-
-- [x] Media server: tag cache and rescan interval ([plan](docs/superpowers/plans/2026-12-24-tag-cache.md))
-
-## Tag cache review, deferred
-
-- [x] The tag cache is written every minute during a scan and when one is aborted
-- [x] A temporary file left by a kill while saving is removed
-- [x] A cancelled `ScanAsync` can publish without raising `Changed`
-- [x] A library `RescanInterval` above 49 days ends the watcher
-- [x] A locked file is tried again after 5 minutes, then at doubling intervals
-- [x] Watcher tried on Linux (Ubuntu on WSL, 2026-12-24): unreadable subfolder, watch limit, mount over a media folder
-
-## Player library review, deferred
-
 - [x] A list is given up after two minutes
 - [x] A folder is shown page by page; the list only grows, so that the chosen entry can stay selected
 - [x] A device that does not answer is listed as such in the window
@@ -297,44 +250,70 @@ Phases and their checks are defined in [ROADMAP.md](ROADMAP.md).
 - [x] Backspace at the server list, or an empty folder, no longer moves the focus at a later Refresh
 - [x] An entry without a title says so
 - [x] An error that several layers report is logged once
+- [x] Player and web page in English, German, French, Spanish and Italian, chosen under Settings
 
-## Themes
+### Controller
+
+- [x] Phase 6: Upnp.Controller and Controller app ([plan](docs/superpowers/plans/2026-12-23-phase-6-upnp-controller.md); browsed our server and MiniDLNA, drove a DIGITRADIO, 379 tests)
+- [x] Phase 6: page `Browse` by `NumberReturned`, not by parsed object count (broken objects are skipped)
+- [x] [Style guide](docs/style-guide.md); one theme for player and controller (`apps/Shared/Theme.axaml`)
+- [x] Controller window (`Upnp.App.Controller.Gui`), in the setup and the archives
+- [x] Firefox: the old subtitle line stayed after a jump, and in full screen every line stayed
+- [x] Full screen of the web page with subtitles in Firefox (checked by the user and with Playwright)
+- [x] Titles of the sound tracks; version in the window titles
+- [x] Controller window: the next file of the list follows, and titles can be searched
+- [x] Controller: absolute URLs of an IPv6 link-local device are accepted; control characters and direction marks are
+      removed from titles; events end with an error when the local address changes; fewer large events are queued
+- [x] Controller: one host can take at most 32 of the watcher's 256 places (forged source addresses still can fill it)
+- [x] Controller: Ctrl+C at a menu (checked by the user)
+- [x] Controller app: says that the search takes a few seconds
+- [x] Controller: media URLs may name any web host: intended (internet radio needs it)
+- [x] DIGITRADIO 143: our controller pauses an MP3 it sent (seek checked by SOAP). While DAB plays, the radio reports
+      `NO_MEDIA_PRESENT` and answers Pause with "Transport is locked": live radio cannot be paused
+- [x] DIGITRADIO 143: an MP3 played from a USB stick pauses over the radio's own interface (FSAPI), not over UPnP:
+      the radio reports `NO_MEDIA_PRESENT` and answers Pause with "Transport is locked" for what it plays itself
+- [x] Controller, launcher and tray in the five languages
+
+### Setup and release
+
+- [x] `publish-release.ps1`: self-contained archives for six RIDs, notices and checksums
+- [x] LGPL and GPL texts are in the archives with a player; bundled LibVLC plugins that name the GPL are listed in
+      THIRD-PARTY-NOTICES.md
+- [x] The Windows player leaves out the four LibVLC plugins that name the GPL
+- [x] Programs are single files; LibVLC for one architecture only
+- [x] `service install|start|stop|uninstall` in the media server; tried in Debian (WSL)
+- [x] `service install|start|stop|uninstall` on Windows 11 (2026-12-25): runs as LocalService, listens, `uninstall`
+      removes the service and its `extract` folder
+- [x] Windows setup (MSI) with optional service and firewall rules; Linux `install.sh`, tried in Debian (WSL)
+- [x] Windows setup (x64, silent, Windows 11, 2026-12-25): install, add and remove the service, uninstall with the
+      service running; no service, firewall rule, menu entry or registry key left, `appsettings.json` stays
+- [x] Windows setup: web page, UPnP and FTP reached from another PC (checked by the user, 2026-12-26)
+- [x] Icons and setup pictures ("Triad"): programs, player windows, web page and Windows setup
+- [x] UPnP device icons of server and player (`IUpnpDevice.Icons`)
+- [x] Linux AppImage of the player (`installer/build-appimage.ps1`; x86_64 starts in WSL)
+- [x] Windows setup: pages for up to 8 media folders (with folder picker), ffmpeg and the port of the web page;
+      dialogs, picker, empty first folder, wrong port and missing drive tried, nothing installed (2026-12-25)
+- [x] Release: all six targets build, with both setups for Windows and both AppImages (2026-12-26)
+- [x] GitHub workflow for releases (`release.yml`); its Linux build and the tests run through in WSL
+- [x] Licence texts of the bundled components are in the archives (`licenses/components`, copied when a version changes)
+- [x] libgcrypt 1.12.2 and libgpg-error 1.61 inside LibVLC plugins: LGPL; the libgcrypt notices are in the archives
+- [x] Single-file player on Linux opens its window (AppImage in WSL; it said that LibVLC is missing)
+- [x] Trimming: rejected, the trimmer warns in hundreds of places; may be tried again with a later .NET version
+- [x] Archives run here: win-x64 (server, controller, player), linux-x64 in Debian (server as service, controller)
+- [x] Setup: icons for the start menu links
+- [x] Setup: the license page holds all included licenses below the MIT license
+- [x] Windows setup in the five languages, chosen by the display language of Windows
+
+### Languages and themes
 
 - [x] Light and dark selectable in all windows and on the web page; a new theme is one line in `Themes.cs`
 - [x] Theme settings in Firefox; the player's mini player and full-screen bar in a light and a dark theme (Windows)
-- [ ] Untested: the themes on a Linux desktop
-
-## Single server, open from the command line, About
-
-- [x] Only one media server runs on a computer
-- [x] The player plays files and folders given as arguments
-- [x] About in the player; the project page in both About boxes
-- [x] The single-instance check against the installed service and on Linux (WSL)
-
-## Languages
-
-- [x] Player and web page in English, German, French, Spanish and Italian, chosen under Settings
-- [x] Web page in all languages in Chromium, Firefox and WebKit, also at 360 px; the player's windows in all
-      languages (Windows)
 - [x] The heading of the log-in dialog was cut off in French and Spanish on a narrow screen
-- [x] Controller, launcher and tray in the five languages
-- [x] Windows setup in the five languages, chosen by the display language of Windows
 - [x] The setup's own pages in German, French, Spanish and Italian on screen
-- [ ] Setup: an upgrade over an installation made in another language
 - [x] The firewall rules of the setup hold on public networks too, for the local subnet only
 
-## Untested
+## Test devices
 
-Needs hardware or a system that was not available.
-
-- [ ] ARM64 and Raspberry Pi: playback, the release archives, the player AppImage (aarch64), MediaInfo, the speed of
-      the web page conversion
-- [ ] Windows on ARM64: the zip and the MSI
-- [ ] macOS: the release archives and MediaInfo
-- [ ] iPhone and Safari: the web page, above all playing a converted file (Playwright WebKit is not Safari; Safari may
-      refuse a stream without ranges)
-- [ ] Linux desktop: audio, full screen, screen reader (window and video playback seen under WSLg, where audio
-      output fails)
-- [ ] Linux with Wi-Fi: naming of the adapter (the wired one is LAN 1 in Debian; WSL has no Wi-Fi)
-- [ ] Hosting: listener after sleep/resume with an unchanged address, link-local callbacks, the same link-local address
-      on two interfaces, a control point on a second machine
+- BubbleUPnP on an Android phone is available for future tests (controller and renderer checks)
+- On the network: AudioMaster MR3, DIGITRADIO 143 and Wegavision UHD (renderers); two FRITZ!Box and two MiniDLNA
+  servers. An MR3 in standby stopped answering UPnP for some minutes when media was sent to it
