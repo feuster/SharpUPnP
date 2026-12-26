@@ -1,6 +1,7 @@
 name: release
 
-# A tag v<VERSION> or V<VERSION> builds everything and collects it in a draft release; publishing it stays a manual step.
+# A tag v<VERSION> or V<VERSION> builds everything and collects it in a draft release, or adds it to the release that
+# is there for the tag; publishing a draft stays a manual step.
 # Run by hand it only builds, and keeps the files as artifacts of the run.
 on:
   push:
@@ -63,8 +64,14 @@ jobs:
       - name: Checksums
         working-directory: release
         run: sha256sum SharpUPnP-* > SHA256SUMS.txt
-      - name: Draft release
+      # A release made on GitHub brings its tag, and with it this run: the files are added to it.
+      - name: Attach to the release, or draft one
         working-directory: release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "SharpUPnP ${GITHUB_REF_NAME#[vV]}" --generate-notes SharpUPnP-* SHA256SUMS.txt
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber SharpUPnP-* SHA256SUMS.txt
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "SharpUPnP ${GITHUB_REF_NAME#[vV]}" --generate-notes SharpUPnP-* SHA256SUMS.txt
+          fi
