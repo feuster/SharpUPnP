@@ -72,6 +72,13 @@ jobs:
         run: |
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber SharpUPnP-* SHA256SUMS.txt
+            # The names carry the commit: the files of an earlier run of the tag would stay beside the new ones.
+            gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' |
+              while read -r name; do
+                if [[ $name == SharpUPnP-* && ! -f $name ]]; then
+                  gh release delete-asset "$GITHUB_REF_NAME" "$name" --repo "$GITHUB_REPOSITORY" --yes
+                fi
+              done
           else
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "SharpUPnP ${GITHUB_REF_NAME#[vV]}" --generate-notes SharpUPnP-* SHA256SUMS.txt
           fi

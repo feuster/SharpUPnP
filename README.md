@@ -39,7 +39,7 @@ The project is before release 1.0: the libraries and apps work, hardening is sti
 
 **Launcher and setup**
 - A window for all settings of the media server, to start it or install it as a service; a tray icon for the service
-- Windows setup with optional service and firewall rules; `install.sh` and an AppImage of the player for Linux
+- Windows setup with optional service and firewall rules; `install.sh` for Linux
 
 Windows, web page and setup speak English, German, French, Spanish and Italian, and have a light and a dark theme (web
 page and windows).
@@ -113,7 +113,7 @@ Get-Help ./publish-release.ps1 -Detailed       # help
 |---|---|---|---|
 | `-Rid` | `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64` | all six | Targets to build |
 | `-NoMediaInfo` | switch | off | Leaves MediaInfoLib out; file names end in `-nomediainfo` |
-| `-NoSetup` | switch | off | No Windows setup (.msi) and no AppImage |
+| `-NoSetup` | switch | off | No Windows setup (.msi) |
 
 The arguments can be combined. They need a `pwsh` prompt: "Run with PowerShell" in the Explorer starts the script
 without arguments, so it builds everything. The macOS archives have no player. Notices of the included components

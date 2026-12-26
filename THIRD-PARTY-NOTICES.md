@@ -21,7 +21,6 @@ below).
 | [LibVLCSharp](https://code.videolan.org/videolan/LibVLCSharp) | LGPL-2.1-or-later | player |
 | [LibVLC](https://code.videolan.org/videolan/vlc) 3.0.24, Copyright VideoLAN | LGPL-2.1-or-later | player (Windows) |
 | [libgcrypt](https://gnupg.org/software/libgcrypt/) 1.12.2 and [libgpg-error](https://gnupg.org/software/libgpg-error/) 1.61, inside LibVLC plugins | LGPL-2.1-or-later; notices in `licenses/libgcrypt.txt` | player (Windows) |
-| [AppImage runtime](https://github.com/AppImage/type2-runtime) 20251108, which holds libfuse (LGPL-2.1), musl, squashfuse, zstd and zlib | MIT; sources of all are linked in `licenses/AppImage-runtime.txt` | player AppImage |
 
 Each program is a single file that holds these components and unpacks them when it starts. LibVLC and LibVLCSharp
 are used unmodified and linked dynamically. To use a changed one, build the player from its source (MIT) with that

@@ -12,7 +12,7 @@ Open items first, then what is done; both by topic. Phases and their checks are 
 
 - [ ] Web server: an IPv6 host with many addresses evades the limit per source; left open on purpose, grouping by /64
       would count a whole home network as one
-- [ ] ARM64 and Raspberry Pi: playback, the release archives, the player AppImage (aarch64), MediaInfo, the speed of
+- [ ] ARM64 and Raspberry Pi: playback, the release archives, MediaInfo, the speed of
       the web page conversion
 - [ ] Linux with Wi-Fi: naming of the adapter (the wired one is LAN 1 in Debian; WSL has no Wi-Fi)
 - [ ] Hosting: listener after sleep/resume with an unchanged address, link-local callbacks, the same link-local address
@@ -295,6 +295,7 @@ Open items first, then what is done; both by topic. Phases and their checks are 
 - [x] Linux AppImage of the player (`installer/build-appimage.ps1`; x86_64 starts in WSL)
 - [x] Windows setup: pages for up to 8 media folders (with folder picker), ffmpeg and the port of the web page;
       dialogs, picker, empty first folder, wrong port and missing drive tried, nothing installed (2026-12-25)
+- [x] The player AppImages were taken out of the release again: the Linux archives hold the player
 - [x] Release: all six targets build, with both setups for Windows and both AppImages (2026-12-26)
 - [x] GitHub workflow for releases (`release.yml`); its Linux build and the tests run through in WSL
 - [x] Licence texts of the bundled components are in the archives (`licenses/components`, copied when a version changes)

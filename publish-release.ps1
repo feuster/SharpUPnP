@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
 Builds the self-contained release archives into artifacts/release/<version>, each program as a single file,
-for Windows a setup (.msi) beside each and for Linux an AppImage of the player. Nothing is uploaded or tagged.
+and for Windows a setup (.msi) beside each. Nothing is uploaded or tagged.
 Needs PowerShell 7.4 (pwsh); started from Windows PowerShell ("Run with PowerShell") it hands over to pwsh.
 .PARAMETER Rid
 The targets to build, one or several: win-x64, win-arm64, linux-x64, linux-arm64, osx-x64, osx-arm64.
@@ -9,7 +9,7 @@ Default: all of them. The macOS archives have no player.
 .PARAMETER NoMediaInfo
 Leaves MediaInfoLib out. The files get "-nomediainfo" in their names.
 .PARAMETER NoSetup
-Builds the archives only: no Windows setup (.msi) and no AppImage.
+Builds the archives only: no Windows setup (.msi).
 .EXAMPLE
 ./publish-release.ps1
 Builds everything for all targets.
@@ -115,17 +115,12 @@ foreach ($target in $Rid) {
             if (Test-Path $icon) { Copy-Item $icon (Join-Path $folder 'sharpupnp-player.png') }
         }
         New-TarGz $folder (Join-Path $release "$name.tar.gz")
-        if ($target.StartsWith('linux') -and -not $NoSetup) {
-            $arch = if ($target.EndsWith('arm64')) { 'aarch64' } else { 'x86_64' }
-            ./installer/build-appimage.ps1 -Staging $folder -Arch $arch -Version $build `
-                -Output (Join-Path $release "SharpUPnP-Player-$build-$arch$suffix.AppImage")
-        }
     }
 }
 
 # Only the files of this build: those of earlier commits stay in the folder.
 Get-ChildItem $release -File -Filter 'SharpUPnP-*' |
-    Where-Object Name -match "-$([regex]::Escape($build))-(win|linux|osx|x86_64|aarch64)" |
+    Where-Object Name -match "-$([regex]::Escape($build))-(win|linux|osx)" |
     ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLowerInvariant())  $($_.Name)" } |
     Set-Content (Join-Path $release 'SHA256SUMS.txt')
 Get-ChildItem $release -File | Format-Table Name, Length

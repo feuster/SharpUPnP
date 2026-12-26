@@ -39,9 +39,9 @@ function Add-Section([string] $title, [string] $text) {
 Add-Section 'SharpUPnP: MIT License' ((Get-Content (Join-Path $Staging 'LICENSE') -Raw) -replace '^\s*MIT License', '')
 Add-Section '' (Read-Markdown (Join-Path $Staging 'THIRD-PARTY-NOTICES.md'))
 
-# What the setup installs; the AppImage runtime is part of the Linux player only.
+# What the setup installs.
 $files = Get-ChildItem (Join-Path $Staging 'licenses'), (Join-Path $Staging '*/licenses') -Recurse -File |
-    Where-Object Name -ne 'AppImage-runtime.txt' | Sort-Object Name, FullName
+    Sort-Object Name, FullName
 $seen = [Collections.Generic.HashSet[string]]::new()
 foreach ($file in $files) {
     $text = Get-Content $file.FullName -Raw -Encoding utf8

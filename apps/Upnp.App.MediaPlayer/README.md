@@ -17,8 +17,7 @@ The .NET host settings work too, for example `--Logging:LogLevel:Default=Debug` 
 
 On Linux, install VLC's libraries first (Ubuntu: `libvlc5`, `vlc-plugin-base`, `vlc-plugin-video-output`). The video
 needs X11 or XWayland. A desktop system has the other libraries the window needs; a minimal one may lack them
-(Debian, Ubuntu: `libice6`, `libsm6`, `libfontconfig1`). The release also has the player as an
-[AppImage](../../installer/README.md), which needs the same libraries. macOS is not supported yet.
+(Debian, Ubuntu: `libice6`, `libsm6`, `libfontconfig1`). macOS is not supported yet.
 
 It looks like the media server's web page and follows the light or dark setting of the system.
 
