@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WixLocalization Culture="fr-FR" Codepage="1252" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <String Id="Language" Value="1036" />
+  <String Id="LanguageId" Value="fr" />
+  <String Id="Downgrade" Value="Une version plus récente de SharpUPnP est déjà installée." />
+  <String Id="ControllerCli" Value="SharpUPnP Controller (ligne de commande)" />
+  <String Id="ServerTitle" Value="Serveur multimédia" />
+  <String Id="ServerText" Value="Publie des dossiers de musique, de vidéos et d’images." />
+  <String Id="ServiceTitle" Value="Service Windows" />
+  <String Id="ServiceText" Value="Démarre avec Windows et partage les dossiers demandés ensuite." />
+  <String Id="FirewallTitle" Value="Règle du pare-feu Windows" />
+  <String Id="ServerFirewallText" Value="Permet aux autres appareils du réseau local d’accéder au serveur." />
+  <String Id="PlayerTitle" Value="Lecteur multimédia" />
+  <String Id="PlayerText" Value="Un appareil de lecture avec une fenêtre." />
+  <String Id="PlayerFirewallText" Value="Permet aux contrôleurs du réseau local d’accéder au lecteur." />
+  <String Id="ControllerTitle" Value="Contrôleur" />
+  <String Id="ControllerText" Value="Point de contrôle : une fenêtre et un programme en ligne de commande." />
+  <String Id="SetupTitle" Value="Installation de [ProductName]" />
+  <String Id="FoldersTitle" Value="Dossiers multimédias" />
+  <String Id="FoldersLabel" Value="Dossiers de vos médias ; laissez les autres vides :" />
+  <String Id="Browse" Value="Parcourir" />
+  <String Id="FFmpegLabel" Value="ffmpeg.exe, pour lire plus de formats dans le navigateur (facultatif) :" />
+  <String Id="PortLabel" Value="Port de la page web (vide : 8290, partagé avec l’appareil) :" />
+  <String Id="ServiceNote" Value="Le service s’exécute sous LocalService : il doit pouvoir lire les dossiers multimédias et ne voit pas les lecteurs réseau connectés. Placez ffmpeg dans un dossier que seuls les administrateurs peuvent modifier, par exemple sous Program Files." />
+  <String Id="AccessTitle" Value="Ajouter et supprimer des fichiers" />
+  <String Id="AccessLabel" Value="Désactivés sauf si cochés ; nom d’utilisateur et mot de passe requis." />
+  <String Id="Web" Value="Envoyer et supprimer des fichiers sur la page web" />
+  <String Id="Ftp" Value="FTP (avec TLS), port (vide : 21) :" />
+  <String Id="FtpPlain" Value="Aussi sans TLS, pour l’Explorateur Windows (lisible sur le réseau)" />
+  <String Id="UserName" Value="Utilisateur :" />
+  <String Id="Password" Value="Mot de passe :" />
+  <String Id="AccessNote" Value="Laissez le mot de passe vide pour garder celui d’une installation précédente. La page web utilise HTTP : le mot de passe circule en clair sur le réseau. La suppression est définitive." />
+  <String Id="BadAccess" Value="Une case cochée exige un nom et un mot de passe, sans guillemet ni \ final. Port FTP : vide ou de 1 à 65535." />
+  <String Id="NoFolder" Value="Le premier dossier doit être renseigné." />
+  <String Id="BadPort" Value="Le port doit être vide ou un nombre de 1 à 65535." />
+  <String Id="PickTitle" Value="Choisir un dossier" />
+  <String Id="Up" Value="Haut" />
+  <!-- WiX brings the texts of its firewall extension in English only. -->
+  <String Id="WixExecFirewallExceptionsInstall" Value="Installation des règles du pare-feu Windows" />
+  <String Id="WixExecFirewallExceptionsUninstall" Value="Suppression des règles du pare-feu Windows" />
+  <String Id="WixRollbackFirewallExceptionsInstall" Value="Annulation de l’installation des règles du pare-feu" />
+  <String Id="WixRollbackFirewallExceptionsUninstall" Value="Annulation de la suppression des règles du pare-feu" />
+  <String Id="WixSchedFirewallExceptionsInstall" Value="Préparation de l’installation des règles du pare-feu" />
+  <String Id="WixSchedFirewallExceptionsUninstall" Value="Préparation de la suppression des règles du pare-feu" />
+  <String Id="msierrFirewallCannotConnect" Value="Impossible de se connecter au pare-feu Windows. ([2] [3] [4] [5])" />
+</WixLocalization>

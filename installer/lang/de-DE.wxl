@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WixLocalization Culture="de-DE" Codepage="1252" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <String Id="Language" Value="1031" />
+  <String Id="LanguageId" Value="de" />
+  <String Id="Downgrade" Value="Eine neuere Version von SharpUPnP ist bereits installiert." />
+  <String Id="ControllerCli" Value="SharpUPnP Controller (Befehlszeile)" />
+  <String Id="ServerTitle" Value="Medienserver" />
+  <String Id="ServerText" Value="Gibt Ordner mit Musik, Videos und Bildern frei." />
+  <String Id="ServiceTitle" Value="Windows-Dienst" />
+  <String Id="ServiceText" Value="Startet mit Windows und gibt die danach abgefragten Medienordner frei." />
+  <String Id="FirewallTitle" Value="Regel für die Windows-Firewall" />
+  <String Id="ServerFirewallText" Value="Macht den Server für andere Geräte im lokalen Netz erreichbar." />
+  <String Id="PlayerTitle" Value="Mediaplayer" />
+  <String Id="PlayerText" Value="Ein Wiedergabegerät mit Fenster." />
+  <String Id="PlayerFirewallText" Value="Macht den Player für Controller im lokalen Netz erreichbar." />
+  <String Id="ControllerTitle" Value="Controller" />
+  <String Id="ControllerText" Value="Steuerung: ein Fenster und ein Befehlszeilenprogramm." />
+  <String Id="SetupTitle" Value="[ProductName]-Setup" />
+  <String Id="FoldersTitle" Value="Medienordner" />
+  <String Id="FoldersLabel" Value="Ordner mit Ihren Medien; den Rest leer lassen:" />
+  <String Id="Browse" Value="Wählen..." />
+  <String Id="FFmpegLabel" Value="ffmpeg.exe, um im Browser mehr abzuspielen (optional):" />
+  <String Id="PortLabel" Value="Port der Webseite (leer: 8290, gemeinsam mit dem Gerät):" />
+  <String Id="ServiceNote" Value="Der Dienst läuft als LocalService: Er muss die Medienordner lesen können und sieht keine verbundenen Netzlaufwerke. Legen Sie ffmpeg in einen Ordner, den nur Administratoren ändern können, etwa unter „Programme“." />
+  <String Id="AccessTitle" Value="Dateien hinzufügen und löschen" />
+  <String Id="AccessLabel" Value="Beides ist nur mit Häkchen aktiv und braucht Benutzername und Kennwort." />
+  <String Id="Web" Value="Dateien über die Webseite hochladen und löschen" />
+  <String Id="Ftp" Value="FTP (mit TLS), Port (leer: 21):" />
+  <String Id="FtpPlain" Value="Auch ohne TLS, für den Windows-Explorer (im Netz mitlesbar)" />
+  <String Id="UserName" Value="Benutzername:" />
+  <String Id="Password" Value="Kennwort:" />
+  <String Id="AccessNote" Value="Kennwort leer lassen, um das einer früheren Installation zu behalten. Die Webseite läuft über HTTP: Das Kennwort geht unverschlüsselt durchs Netz. Löschen ist endgültig." />
+  <String Id="BadAccess" Value="Ein Häkchen braucht Benutzername und Kennwort, ohne Anführungszeichen und ohne \ am Ende. FTP-Port: leer oder 1 bis 65535." />
+  <String Id="NoFolder" Value="Der erste Ordner muss ausgefüllt sein." />
+  <String Id="BadPort" Value="Der Port muss leer oder eine Zahl von 1 bis 65535 sein." />
+  <String Id="PickTitle" Value="Ordner wählen" />
+  <String Id="Up" Value="Hoch" />
+  <!-- WiX brings the texts of its firewall extension in English only. -->
+  <String Id="WixExecFirewallExceptionsInstall" Value="Windows-Firewall-Regeln werden eingerichtet" />
+  <String Id="WixExecFirewallExceptionsUninstall" Value="Windows-Firewall-Regeln werden entfernt" />
+  <String Id="WixRollbackFirewallExceptionsInstall" Value="Einrichtung der Windows-Firewall-Regeln wird zurückgenommen" />
+  <String Id="WixRollbackFirewallExceptionsUninstall" Value="Entfernung der Windows-Firewall-Regeln wird zurückgenommen" />
+  <String Id="WixSchedFirewallExceptionsInstall" Value="Windows-Firewall wird für die Einrichtung vorbereitet" />
+  <String Id="WixSchedFirewallExceptionsUninstall" Value="Windows-Firewall wird für die Entfernung vorbereitet" />
+  <String Id="msierrFirewallCannotConnect" Value="Keine Verbindung zur Windows-Firewall. ([2] [3] [4] [5])" />
+</WixLocalization>

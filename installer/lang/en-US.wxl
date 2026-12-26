@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WixLocalization Culture="en-US" Codepage="1252" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <String Id="Language" Value="1033" />
+  <String Id="LanguageId" Value="en" />
+  <String Id="Downgrade" Value="A newer version of SharpUPnP is installed already." />
+  <String Id="ControllerCli" Value="SharpUPnP Controller (command line)" />
+  <String Id="ServerTitle" Value="Media server" />
+  <String Id="ServerText" Value="Publishes folders of audio, video and images." />
+  <String Id="ServiceTitle" Value="Windows service" />
+  <String Id="ServiceText" Value="Starts with Windows and shares the media folders asked for next." />
+  <String Id="FirewallTitle" Value="Windows Firewall rule" />
+  <String Id="ServerFirewallText" Value="Lets other devices of the local network reach the server." />
+  <String Id="PlayerTitle" Value="Media player" />
+  <String Id="PlayerText" Value="A renderer with a window." />
+  <String Id="PlayerFirewallText" Value="Lets controllers of the local network reach the player." />
+  <String Id="ControllerTitle" Value="Controller" />
+  <String Id="ControllerText" Value="Control point: a window and a command line program." />
+  <String Id="SetupTitle" Value="[ProductName] Setup" />
+  <String Id="FoldersTitle" Value="Media folders" />
+  <String Id="FoldersLabel" Value="Folders with your media; leave the rest empty:" />
+  <String Id="Browse" Value="Browse..." />
+  <String Id="FFmpegLabel" Value="ffmpeg.exe, to play more in the browser (optional):" />
+  <String Id="PortLabel" Value="Port of the web page (empty: 8290, shared with the device):" />
+  <String Id="ServiceNote" Value="The service runs as LocalService: it must be able to read the media folders, and it cannot see mapped drives. Keep ffmpeg in a folder only administrators can change, such as one under Program Files." />
+  <String Id="AccessTitle" Value="Adding and deleting files" />
+  <String Id="AccessLabel" Value="Both are off unless ticked, and need a user name and a password." />
+  <String Id="Web" Value="Upload and delete files on the web page" />
+  <String Id="Ftp" Value="Serve FTP (with TLS), on port (empty: 21):" />
+  <String Id="FtpPlain" Value="Also without TLS, for the Windows Explorer (readable in the network)" />
+  <String Id="UserName" Value="User name:" />
+  <String Id="Password" Value="Password:" />
+  <String Id="AccessNote" Value="Leave the password empty to keep the one of an earlier installation. The web page is served by HTTP: the password crosses the network unencrypted. Deleting is final." />
+  <String Id="BadAccess" Value="A ticked box needs a user name and a password, neither holding a quotation mark or ending in a backslash. The FTP port is empty or 1 to 65535." />
+  <String Id="NoFolder" Value="The first folder must be filled in." />
+  <String Id="BadPort" Value="The port must be empty or a number from 1 to 65535." />
+  <String Id="PickTitle" Value="Choose a folder" />
+  <String Id="Up" Value="Up" />
+</WixLocalization>

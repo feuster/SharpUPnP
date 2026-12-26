@@ -52,7 +52,7 @@ internal sealed class WebPages : IWebContentProvider
             json.WriteEndObject();
         }
         var names = string.Join(", ", L.All.Select(l => $"['{l.Id}', '{l.Name}']"));
-        return $"const languages = [{names}];\nconst texts = {Encoding.UTF8.GetString(buffer.WrittenSpan)};\n";
+        return $"const languages = [{names}];\nconst setupLanguage = '{L.Choose(L.OfSetup())}';\nconst texts = {Encoding.UTF8.GetString(buffer.WrittenSpan)};\n";
     }
 
     // Without a chosen theme the page is light or dark as the system is.

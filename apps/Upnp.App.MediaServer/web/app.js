@@ -6,8 +6,8 @@ const items = $('items'), status = $('status'), more = $('more'), viewer = $('vi
 const dock = $('dock'), audio = $('audio'), previews = $('previews');
 
 // The English text is the key, and what shows where a translation is missing (texts.js).
-let language = 'en';
-try { language = localStorage.getItem('language') || 'en'; } catch { /* storage may be blocked */ }
+let language = setupLanguage;
+try { language = localStorage.getItem('language') || setupLanguage; } catch { /* storage may be blocked */ }
 if (!texts[language]) language = 'en';
 // In one pass and by a function: a title may hold "$" or "{1}".
 const tr = (english, ...values) => (texts[language][english] || english).replace(/\{(\d)\}/g, (all, i) => values[i] ?? all);

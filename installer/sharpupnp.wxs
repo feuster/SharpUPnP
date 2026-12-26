@@ -5,13 +5,14 @@
      xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall">
 
   <Package Name="SharpUPnP" Manufacturer="Alexander Feuster" Version="$(var.Version)"
-           UpgradeCode="273DF467-1D9F-4972-8082-90004F2B2750" Scope="perMachine">
+           UpgradeCode="273DF467-1D9F-4972-8082-90004F2B2750" Scope="perMachine"
+           ProductCode="$(var.ProductCode)" Language="!(loc.Language)">
 
     <!-- Same version too: a rebuilt setup replaces the installed one instead of going beside it. -->
     <SummaryInformation Description="SharpUPnP $(var.Build)" />
     <!-- Shown under "Installed apps" and in the setup's file properties. -->
     <Property Id="ARPCOMMENTS" Value="SharpUPnP $(var.Build)" />
-    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of SharpUPnP is installed already." />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" IgnoreLanguage="yes" DowngradeErrorMessage="!(loc.Downgrade)" />
     <MediaTemplate EmbedCab="yes" />
 
     <!-- The media folders, ffmpeg and web port of the server; an upgrade takes them from the registry. -->
@@ -214,7 +215,7 @@
       <Component Directory="ControllerDir">
         <RemoveFolder Id="RemoveMenuController" Directory="MenuFolder" On="uninstall" />
         <File Id="ControllerExe" Source="$(var.Staging)\controller\Upnp.App.Controller.exe" KeyPath="yes">
-          <Shortcut Id="ControllerShortcut" Icon="ControllerIcon.exe" Name="SharpUPnP Controller (command line)" Directory="MenuFolder" Advertise="yes"
+          <Shortcut Id="ControllerShortcut" Icon="ControllerIcon.exe" Name="!(loc.ControllerCli)" Directory="MenuFolder" Advertise="yes"
                     WorkingDirectory="ControllerDir" />
         </File>
       </Component>
@@ -227,6 +228,11 @@
     </ComponentGroup>
 
     <ComponentGroup Id="Notices">
+      <!-- What the programs and the web page speak until the user chooses. -->
+      <Component Directory="INSTALLFOLDER">
+        <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="Language" Type="string" Value="!(loc.LanguageId)"
+                       KeyPath="yes" />
+      </Component>
       <Component Directory="INSTALLFOLDER">
         <File Source="$(var.Staging)\LICENSE" Name="LICENSE.txt" KeyPath="yes" />
       </Component>
@@ -236,29 +242,29 @@
       <Files Include="$(var.Staging)\licenses\**" Directory="INSTALLFOLDER" Subdirectory="licenses" />
     </ComponentGroup>
 
-    <Feature Id="Server" Title="Media server" Description="Publishes folders of audio, video and images."
+    <Feature Id="Server" Title="!(loc.ServerTitle)" Description="!(loc.ServerText)"
              AllowAdvertise="no" Display="expand">
       <ComponentGroupRef Id="Server" />
       <ComponentGroupRef Id="Notices" />
-      <Feature Id="Service" Title="Windows service" Level="2" AllowAdvertise="no"
-               Description="Starts with Windows and shares the media folders asked for next.">
+      <Feature Id="Service" Title="!(loc.ServiceTitle)" Level="2" AllowAdvertise="no"
+               Description="!(loc.ServiceText)">
         <ComponentGroupRef Id="Service" />
       </Feature>
-      <Feature Id="ServerFirewall" Title="Windows Firewall rule" AllowAdvertise="no"
-               Description="Lets other devices of the local network reach the server.">
+      <Feature Id="ServerFirewall" Title="!(loc.FirewallTitle)" AllowAdvertise="no"
+               Description="!(loc.ServerFirewallText)">
         <ComponentGroupRef Id="ServerFirewall" />
       </Feature>
     </Feature>
-    <Feature Id="Player" Title="Media player" Description="A renderer with a window." AllowAdvertise="no"
+    <Feature Id="Player" Title="!(loc.PlayerTitle)" Description="!(loc.PlayerText)" AllowAdvertise="no"
              Display="expand">
       <ComponentGroupRef Id="Player" />
       <ComponentGroupRef Id="Notices" />
-      <Feature Id="PlayerFirewall" Title="Windows Firewall rule" AllowAdvertise="no"
-               Description="Lets controllers of the local network reach the player.">
+      <Feature Id="PlayerFirewall" Title="!(loc.FirewallTitle)" AllowAdvertise="no"
+               Description="!(loc.PlayerFirewallText)">
         <ComponentGroupRef Id="PlayerFirewall" />
       </Feature>
     </Feature>
-    <Feature Id="Controller" Title="Controller" Description="Control point: a window and a command line program." AllowAdvertise="no">
+    <Feature Id="Controller" Title="!(loc.ControllerTitle)" Description="!(loc.ControllerText)" AllowAdvertise="no">
       <ComponentGroupRef Id="Controller" />
       <ComponentGroupRef Id="Notices" />
     </Feature>
@@ -322,14 +328,15 @@
 
     <!-- Dialogs: the feature tree, then the server's folders and settings when it is being installed. -->
     <ui:WixUI Id="WixUI_FeatureTree" />
+    <UIRef Id="WixUI_ErrorProgressText" />
     <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
     <UI>
-      <Dialog Id="FoldersDlg" Width="370" Height="270" Title="[ProductName] Setup">
+      <Dialog Id="FoldersDlg" Width="370" Height="270" Title="!(loc.SetupTitle)">
         <Control Id="Title" Type="Text" X="15" Y="15" Width="340" Height="17" NoPrefix="yes"
-                 Text="{\WixUI_Font_Title}Media folders" />
-        <Control Id="Label" Type="Text" X="20" Y="35" Width="330" Height="12" Text="Folders with your media; leave the rest empty:" />
+                 Text="{\WixUI_Font_Title}!(loc.FoldersTitle)" />
+        <Control Id="Label" Type="Text" X="20" Y="35" Width="330" Height="12" Text="!(loc.FoldersLabel)" />
         <Control Id="Folder1" Type="Edit" X="20" Y="48" Width="268" Height="18" Property="MEDIAFOLDER" />
-        <Control Id="Browse1" Type="PushButton" X="294" Y="48" Width="56" Height="18" Text="Browse...">
+        <Control Id="Browse1" Type="PushButton" X="294" Y="48" Width="56" Height="18" Text="!(loc.Browse)">
           <Publish Property="PICKTARGET" Value="1" Order="1" />
           <Publish Property="PICKBACK" Value="FoldersDlg" Order="2" />
           <Publish Property="PICKFOLDER" Value="[%PUBLIC]\" Order="3" />
@@ -338,7 +345,7 @@
           <Publish Event="NewDialog" Value="PickFolderDlg" Order="6" />
         </Control>
         <Control Id="Folder2" Type="Edit" X="20" Y="71" Width="268" Height="18" Property="MEDIAFOLDER2" />
-        <Control Id="Browse2" Type="PushButton" X="294" Y="71" Width="56" Height="18" Text="Browse...">
+        <Control Id="Browse2" Type="PushButton" X="294" Y="71" Width="56" Height="18" Text="!(loc.Browse)">
           <Publish Property="PICKTARGET" Value="2" Order="1" />
           <Publish Property="PICKBACK" Value="FoldersDlg" Order="2" />
           <Publish Property="PICKFOLDER" Value="[%PUBLIC]\" Order="3" />
@@ -347,7 +354,7 @@
           <Publish Event="NewDialog" Value="PickFolderDlg" Order="6" />
         </Control>
         <Control Id="Folder3" Type="Edit" X="20" Y="94" Width="268" Height="18" Property="MEDIAFOLDER3" />
-        <Control Id="Browse3" Type="PushButton" X="294" Y="94" Width="56" Height="18" Text="Browse...">
+        <Control Id="Browse3" Type="PushButton" X="294" Y="94" Width="56" Height="18" Text="!(loc.Browse)">
           <Publish Property="PICKTARGET" Value="3" Order="1" />
           <Publish Property="PICKBACK" Value="FoldersDlg" Order="2" />
           <Publish Property="PICKFOLDER" Value="[%PUBLIC]\" Order="3" />
@@ -356,7 +363,7 @@
           <Publish Event="NewDialog" Value="PickFolderDlg" Order="6" />
         </Control>
         <Control Id="Folder4" Type="Edit" X="20" Y="117" Width="268" Height="18" Property="MEDIAFOLDER4" />
-        <Control Id="Browse4" Type="PushButton" X="294" Y="117" Width="56" Height="18" Text="Browse...">
+        <Control Id="Browse4" Type="PushButton" X="294" Y="117" Width="56" Height="18" Text="!(loc.Browse)">
           <Publish Property="PICKTARGET" Value="4" Order="1" />
           <Publish Property="PICKBACK" Value="FoldersDlg" Order="2" />
           <Publish Property="PICKFOLDER" Value="[%PUBLIC]\" Order="3" />
@@ -365,7 +372,7 @@
           <Publish Event="NewDialog" Value="PickFolderDlg" Order="6" />
         </Control>
         <Control Id="Folder5" Type="Edit" X="20" Y="140" Width="268" Height="18" Property="MEDIAFOLDER5" />
-        <Control Id="Browse5" Type="PushButton" X="294" Y="140" Width="56" Height="18" Text="Browse...">
+        <Control Id="Browse5" Type="PushButton" X="294" Y="140" Width="56" Height="18" Text="!(loc.Browse)">
           <Publish Property="PICKTARGET" Value="5" Order="1" />
           <Publish Property="PICKBACK" Value="FoldersDlg" Order="2" />
           <Publish Property="PICKFOLDER" Value="[%PUBLIC]\" Order="3" />
@@ -374,7 +381,7 @@
           <Publish Event="NewDialog" Value="PickFolderDlg" Order="6" />
         </Control>
         <Control Id="Folder6" Type="Edit" X="20" Y="163" Width="268" Height="18" Property="MEDIAFOLDER6" />
-        <Control Id="Browse6" Type="PushButton" X="294" Y="163" Width="56" Height="18" Text="Browse...">
+        <Control Id="Browse6" Type="PushButton" X="294" Y="163" Width="56" Height="18" Text="!(loc.Browse)">
           <Publish Property="PICKTARGET" Value="6" Order="1" />
           <Publish Property="PICKBACK" Value="FoldersDlg" Order="2" />
           <Publish Property="PICKFOLDER" Value="[%PUBLIC]\" Order="3" />
@@ -383,7 +390,7 @@
           <Publish Event="NewDialog" Value="PickFolderDlg" Order="6" />
         </Control>
         <Control Id="Folder7" Type="Edit" X="20" Y="186" Width="268" Height="18" Property="MEDIAFOLDER7" />
-        <Control Id="Browse7" Type="PushButton" X="294" Y="186" Width="56" Height="18" Text="Browse...">
+        <Control Id="Browse7" Type="PushButton" X="294" Y="186" Width="56" Height="18" Text="!(loc.Browse)">
           <Publish Property="PICKTARGET" Value="7" Order="1" />
           <Publish Property="PICKBACK" Value="FoldersDlg" Order="2" />
           <Publish Property="PICKFOLDER" Value="[%PUBLIC]\" Order="3" />
@@ -392,7 +399,7 @@
           <Publish Event="NewDialog" Value="PickFolderDlg" Order="6" />
         </Control>
         <Control Id="Folder8" Type="Edit" X="20" Y="209" Width="268" Height="18" Property="MEDIAFOLDER8" />
-        <Control Id="Browse8" Type="PushButton" X="294" Y="209" Width="56" Height="18" Text="Browse...">
+        <Control Id="Browse8" Type="PushButton" X="294" Y="209" Width="56" Height="18" Text="!(loc.Browse)">
           <Publish Property="PICKTARGET" Value="8" Order="1" />
           <Publish Property="PICKBACK" Value="FoldersDlg" Order="2" />
           <Publish Property="PICKFOLDER" Value="[%PUBLIC]\" Order="3" />
@@ -401,25 +408,25 @@
           <Publish Event="NewDialog" Value="PickFolderDlg" Order="6" />
         </Control>
         <Control Id="Line" Type="Line" X="0" Y="234" Width="370" Height="0" />
-        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="&amp;Back">
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
           <Publish Event="NewDialog" Value="CustomizeDlg" />
         </Control>
-        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="&amp;Next">
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
           <Publish Event="NewDialog" Value="ServerSettingsDlg" Condition="MEDIAFOLDER" />
           <Publish Event="SpawnDialog" Value="NoFolderDlg" Condition="NOT MEDIAFOLDER" />
         </Control>
-        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
           <Publish Event="SpawnDialog" Value="CancelDlg" />
         </Control>
       </Dialog>
 
-      <Dialog Id="ServerSettingsDlg" Width="370" Height="270" Title="[ProductName] Setup">
+      <Dialog Id="ServerSettingsDlg" Width="370" Height="270" Title="!(loc.SetupTitle)">
         <Control Id="Title" Type="Text" X="15" Y="15" Width="340" Height="17" NoPrefix="yes"
-                 Text="{\WixUI_Font_Title}Media server" />
+                 Text="{\WixUI_Font_Title}!(loc.ServerTitle)" />
         <Control Id="FFmpegLabel" Type="Text" X="20" Y="45" Width="330" Height="12"
-                 Text="ffmpeg.exe, to play more in the browser (optional):" />
+                 Text="!(loc.FFmpegLabel)" />
         <Control Id="FFmpeg" Type="Edit" X="20" Y="58" Width="268" Height="18" Property="FFMPEG" />
-        <Control Id="BrowseFFmpeg" Type="PushButton" X="294" Y="58" Width="56" Height="18" Text="Browse...">
+        <Control Id="BrowseFFmpeg" Type="PushButton" X="294" Y="58" Width="56" Height="18" Text="!(loc.Browse)">
           <Publish Property="PICKTARGET" Value="ffmpeg" Order="1" />
           <Publish Property="PICKBACK" Value="ServerSettingsDlg" Order="2" />
           <Publish Property="PICKFOLDER" Value="[%PUBLIC]\" Order="3" />
@@ -427,98 +434,98 @@
           <Publish Event="NewDialog" Value="PickFolderDlg" Order="6" />
         </Control>
         <Control Id="PortLabel" Type="Text" X="20" Y="90" Width="330" Height="12"
-                 Text="Port of the web page (empty: 8290, shared with the device):" />
+                 Text="!(loc.PortLabel)" />
         <Control Id="Port" Type="Edit" X="20" Y="103" Width="60" Height="18" Property="WEBPORT" />
         <Control Id="Note" Type="Text" X="20" Y="135" Width="330" Height="80" NoPrefix="yes"
-                 Text="The service runs as LocalService: it must be able to read the media folders, and it cannot see mapped drives. Keep ffmpeg in a folder only administrators can change, such as one under Program Files." />
+                 Text="!(loc.ServiceNote)" />
         <Control Id="Line" Type="Line" X="0" Y="234" Width="370" Height="0" />
-        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="&amp;Back">
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
           <Publish Event="NewDialog" Value="FoldersDlg" />
         </Control>
-        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="&amp;Next">
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
           <Publish Event="NewDialog" Value="AccessDlg" Order="1"
                    Condition="&amp;Service=3 AND (NOT WEBPORT OR (WEBPORT &gt;= 1 AND WEBPORT &lt;= 65535))" />
           <Publish Event="NewDialog" Value="VerifyReadyDlg" Order="2"
                    Condition="&amp;Service&lt;&gt;3 AND (NOT WEBPORT OR (WEBPORT &gt;= 1 AND WEBPORT &lt;= 65535))" />
           <Publish Event="SpawnDialog" Value="BadPortDlg" Condition="NOT (NOT WEBPORT OR (WEBPORT &gt;= 1 AND WEBPORT &lt;= 65535))" />
         </Control>
-        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
           <Publish Event="SpawnDialog" Value="CancelDlg" />
         </Control>
       </Dialog>
 
       <!-- Changing files, for the service only: the start menu entry must not hold a password. -->
-      <Dialog Id="AccessDlg" Width="370" Height="270" Title="[ProductName] Setup">
+      <Dialog Id="AccessDlg" Width="370" Height="270" Title="!(loc.SetupTitle)">
         <Control Id="Title" Type="Text" X="15" Y="15" Width="340" Height="17" NoPrefix="yes"
-                 Text="{\WixUI_Font_Title}Adding and deleting files" />
-        <Control Id="Label" Type="Text" X="20" Y="35" Width="330" Height="12" Text="Both are off unless ticked, and need a user name and a password." />
+                 Text="{\WixUI_Font_Title}!(loc.AccessTitle)" />
+        <Control Id="Label" Type="Text" X="20" Y="35" Width="330" Height="12" Text="!(loc.AccessLabel)" />
         <Control Id="Web" Type="CheckBox" X="20" Y="52" Width="330" Height="17" Property="WEBUPLOAD" CheckBoxValue="true"
-                 Text="Upload and delete files on the web page" />
+                 Text="!(loc.Web)" />
         <Control Id="Ftp" Type="CheckBox" X="20" Y="70" Width="200" Height="17" Property="FTP" CheckBoxValue="true"
-                 Text="Serve FTP (with TLS), on port (empty: 21):" />
+                 Text="!(loc.Ftp)" />
         <Control Id="FtpPort" Type="Edit" X="225" Y="70" Width="60" Height="18" Property="FTPPORT" />
         <Control Id="Plain" Type="CheckBox" X="34" Y="90" Width="320" Height="17" Property="FTPPLAIN" CheckBoxValue="true"
-                 Text="Also without TLS, for the Windows Explorer (readable in the network)" />
-        <Control Id="UserLabel" Type="Text" X="20" Y="120" Width="100" Height="12" Text="User name:" />
+                 Text="!(loc.FtpPlain)" />
+        <Control Id="UserLabel" Type="Text" X="20" Y="120" Width="100" Height="12" Text="!(loc.UserName)" />
         <Control Id="User" Type="Edit" X="120" Y="117" Width="160" Height="18" Property="UPLOADUSER" />
-        <Control Id="PasswordLabel" Type="Text" X="20" Y="143" Width="100" Height="12" Text="Password:" />
+        <Control Id="PasswordLabel" Type="Text" X="20" Y="143" Width="100" Height="12" Text="!(loc.Password)" />
         <Control Id="Password" Type="Edit" X="120" Y="140" Width="160" Height="18" Property="UPLOADPASSWORD" Password="yes" />
         <Control Id="Note" Type="Text" X="20" Y="170" Width="330" Height="55" NoPrefix="yes"
-                 Text="Leave the password empty to keep the one of an earlier installation. The web page is served by HTTP: the password crosses the network unencrypted. Deleting is final." />
+                 Text="!(loc.AccessNote)" />
         <Control Id="Line" Type="Line" X="0" Y="234" Width="370" Height="0" />
-        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="&amp;Back">
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
           <Publish Event="NewDialog" Value="ServerSettingsDlg" />
         </Control>
-        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="&amp;Next">
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
           <Publish Event="NewDialog" Value="VerifyReadyDlg" Condition="(NOT (WEBUPLOAD OR FTP) OR (UPLOADUSER AND (UPLOADPASSWORD OR HASHSTORED))) AND NOT (UPLOADUSER &gt;&lt; QUOTE OR UPLOADUSER &gt;&gt; &quot;\&quot; OR UPLOADPASSWORD &gt;&lt; QUOTE OR UPLOADPASSWORD &gt;&gt; &quot;\&quot;) AND (NOT FTPPORT OR (FTPPORT &gt;= 1 AND FTPPORT &lt;= 65535))" />
           <Publish Event="SpawnDialog" Value="BadAccessDlg" Condition="NOT ((NOT (WEBUPLOAD OR FTP) OR (UPLOADUSER AND (UPLOADPASSWORD OR HASHSTORED))) AND NOT (UPLOADUSER &gt;&lt; QUOTE OR UPLOADUSER &gt;&gt; &quot;\&quot; OR UPLOADPASSWORD &gt;&lt; QUOTE OR UPLOADPASSWORD &gt;&gt; &quot;\&quot;) AND (NOT FTPPORT OR (FTPPORT &gt;= 1 AND FTPPORT &lt;= 65535)))" />
         </Control>
-        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
           <Publish Event="SpawnDialog" Value="CancelDlg" />
         </Control>
       </Dialog>
 
-      <Dialog Id="BadAccessDlg" Width="260" Height="100" Title="[ProductName] Setup">
+      <Dialog Id="BadAccessDlg" Width="260" Height="100" Title="!(loc.SetupTitle)">
         <Control Id="Text" Type="Text" X="15" Y="12" Width="230" Height="54" NoPrefix="yes"
-                 Text="A ticked box needs a user name and a password, neither holding a quotation mark or ending in a backslash. The FTP port is empty or 1 to 65535." />
-        <Control Id="OK" Type="PushButton" X="102" Y="72" Width="56" Height="17" Default="yes" Cancel="yes" Text="OK">
+                 Text="!(loc.BadAccess)" />
+        <Control Id="OK" Type="PushButton" X="102" Y="72" Width="56" Height="17" Default="yes" Cancel="yes" Text="!(loc.WixUIOK)">
           <Publish Event="EndDialog" Value="Return" />
         </Control>
       </Dialog>
 
       <!-- An empty first folder would be filled again when installing, with the old one. -->
-      <Dialog Id="NoFolderDlg" Width="260" Height="80" Title="[ProductName] Setup">
-        <Control Id="Text" Type="Text" X="15" Y="15" Width="230" Height="24" Text="The first folder must be filled in." />
-        <Control Id="OK" Type="PushButton" X="102" Y="52" Width="56" Height="17" Default="yes" Cancel="yes" Text="OK">
+      <Dialog Id="NoFolderDlg" Width="260" Height="80" Title="!(loc.SetupTitle)">
+        <Control Id="Text" Type="Text" X="15" Y="15" Width="230" Height="24" Text="!(loc.NoFolder)" />
+        <Control Id="OK" Type="PushButton" X="102" Y="52" Width="56" Height="17" Default="yes" Cancel="yes" Text="!(loc.WixUIOK)">
           <Publish Event="EndDialog" Value="Return" />
         </Control>
       </Dialog>
 
-      <Dialog Id="BadPortDlg" Width="260" Height="80" Title="[ProductName] Setup">
+      <Dialog Id="BadPortDlg" Width="260" Height="80" Title="!(loc.SetupTitle)">
         <Control Id="Text" Type="Text" X="15" Y="15" Width="230" Height="24"
-                 Text="The port must be empty or a number from 1 to 65535." />
-        <Control Id="OK" Type="PushButton" X="102" Y="52" Width="56" Height="17" Default="yes" Cancel="yes" Text="OK">
+                 Text="!(loc.BadPort)" />
+        <Control Id="OK" Type="PushButton" X="102" Y="52" Width="56" Height="17" Default="yes" Cancel="yes" Text="!(loc.WixUIOK)">
           <Publish Event="EndDialog" Value="Return" />
         </Control>
       </Dialog>
 
       <!-- A folder picker of our own: the one of WixUI changes install directories only. NewDialog, not a dialog on
            top, so that the page behind shows the new path. -->
-      <Dialog Id="PickFolderDlg" Width="370" Height="270" Title="[ProductName] Setup">
+      <Dialog Id="PickFolderDlg" Width="370" Height="270" Title="!(loc.SetupTitle)">
         <Control Id="Title" Type="Text" X="15" Y="15" Width="340" Height="17" NoPrefix="yes"
-                 Text="{\WixUI_Font_Title}Choose a folder" />
+                 Text="{\WixUI_Font_Title}!(loc.PickTitle)" />
         <Control Id="Combo" Type="DirectoryCombo" X="20" Y="45" Width="290" Height="60" Property="PICKFOLDER"
                  Fixed="yes" Remote="yes">
           <Subscribe Event="IgnoreChange" Attribute="IgnoreChange" />
         </Control>
-        <Control Id="Up" Type="PushButton" X="318" Y="44" Width="32" Height="18" Text="Up">
+        <Control Id="Up" Type="PushButton" X="318" Y="44" Width="32" Height="18" Text="!(loc.Up)">
           <Publish Event="DirectoryListUp" Value="0" />
         </Control>
         <Control Id="List" Type="DirectoryList" X="20" Y="68" Width="330" Height="125" Property="PICKFOLDER"
                  Sunken="yes" />
         <Control Id="Path" Type="PathEdit" X="20" Y="200" Width="330" Height="18" Property="PICKFOLDER" />
         <Control Id="Line" Type="Line" X="0" Y="234" Width="370" Height="0" />
-        <Control Id="OK" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="OK">
+        <Control Id="OK" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUIOK)">
           <Publish Event="SetTargetPath" Value="PICKFOLDER" Order="1" />
           <Publish Property="MEDIAFOLDER" Value="[PICKFOLDER]" Order="2" Condition="PICKTARGET = &quot;1&quot;" />
           <Publish Property="MEDIAFOLDER2" Value="[PICKFOLDER]" Order="2" Condition="PICKTARGET = &quot;2&quot;" />
@@ -532,7 +539,7 @@
           <Publish Event="NewDialog" Value="FoldersDlg" Order="3" Condition="PICKBACK = &quot;FoldersDlg&quot;" />
           <Publish Event="NewDialog" Value="ServerSettingsDlg" Order="4" Condition="PICKBACK = &quot;ServerSettingsDlg&quot;" />
         </Control>
-        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
           <Publish Event="NewDialog" Value="FoldersDlg" Order="1" Condition="PICKBACK = &quot;FoldersDlg&quot;" />
           <Publish Event="NewDialog" Value="ServerSettingsDlg" Order="2" Condition="PICKBACK = &quot;ServerSettingsDlg&quot;" />
         </Control>

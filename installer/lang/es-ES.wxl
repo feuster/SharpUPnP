@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WixLocalization Culture="es-ES" Codepage="1252" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <String Id="Language" Value="3082" />
+  <String Id="LanguageId" Value="es" />
+  <String Id="Downgrade" Value="Ya hay instalada una versión más reciente de SharpUPnP." />
+  <String Id="ControllerCli" Value="SharpUPnP Controller (línea de comandos)" />
+  <String Id="ServerTitle" Value="Servidor multimedia" />
+  <String Id="ServerText" Value="Publica carpetas de audio, vídeo e imágenes." />
+  <String Id="ServiceTitle" Value="Servicio de Windows" />
+  <String Id="ServiceText" Value="Se inicia con Windows y comparte las carpetas que se piden a continuación." />
+  <String Id="FirewallTitle" Value="Regla del Firewall de Windows" />
+  <String Id="ServerFirewallText" Value="Permite que otros dispositivos de la red local accedan al servidor." />
+  <String Id="PlayerTitle" Value="Reproductor multimedia" />
+  <String Id="PlayerText" Value="Un reproductor UPnP con ventana." />
+  <String Id="PlayerFirewallText" Value="Permite que los controladores de la red local accedan al reproductor." />
+  <String Id="ControllerTitle" Value="Controlador" />
+  <String Id="ControllerText" Value="Punto de control: una ventana y un programa de línea de comandos." />
+  <String Id="SetupTitle" Value="Instalación de [ProductName]" />
+  <String Id="FoldersTitle" Value="Carpetas multimedia" />
+  <String Id="FoldersLabel" Value="Carpetas con sus medios; deje el resto vacío:" />
+  <String Id="Browse" Value="Examinar" />
+  <String Id="FFmpegLabel" Value="ffmpeg.exe, para reproducir más en el navegador (opcional):" />
+  <String Id="PortLabel" Value="Puerto de la página web (vacío: 8290, compartido con el dispositivo):" />
+  <String Id="ServiceNote" Value="El servicio se ejecuta como LocalService: debe poder leer las carpetas multimedia y no ve las unidades de red asignadas. Guarde ffmpeg en una carpeta que solo los administradores puedan modificar, por ejemplo en Archivos de programa." />
+  <String Id="AccessTitle" Value="Añadir y eliminar archivos" />
+  <String Id="AccessLabel" Value="Desactivados si no se marcan; requieren usuario y contraseña." />
+  <String Id="Web" Value="Subir y eliminar archivos en la página web" />
+  <String Id="Ftp" Value="FTP (con TLS), puerto (vacío: 21):" />
+  <String Id="FtpPlain" Value="También sin TLS, para el Explorador de Windows (legible en la red)" />
+  <String Id="UserName" Value="Usuario:" />
+  <String Id="Password" Value="Contraseña:" />
+  <String Id="AccessNote" Value="Deje la contraseña vacía para conservar la de una instalación anterior. La página web usa HTTP: la contraseña viaja sin cifrar por la red. Eliminar es definitivo." />
+  <String Id="BadAccess" Value="Una casilla marcada exige usuario y contraseña, sin comillas ni \ final. Puerto FTP: vacío o de 1 a 65535." />
+  <String Id="NoFolder" Value="Debe indicar la primera carpeta." />
+  <String Id="BadPort" Value="El puerto debe estar vacío o ser un número de 1 a 65535." />
+  <String Id="PickTitle" Value="Elegir una carpeta" />
+  <String Id="Up" Value="Subir" />
+  <!-- WiX brings the texts of its firewall extension in English only. -->
+  <String Id="WixExecFirewallExceptionsInstall" Value="Instalando reglas del Firewall de Windows" />
+  <String Id="WixExecFirewallExceptionsUninstall" Value="Quitando reglas del Firewall de Windows" />
+  <String Id="WixRollbackFirewallExceptionsInstall" Value="Deshaciendo la instalación de reglas del firewall" />
+  <String Id="WixRollbackFirewallExceptionsUninstall" Value="Deshaciendo la eliminación de reglas del firewall" />
+  <String Id="WixSchedFirewallExceptionsInstall" Value="Preparando la instalación de reglas del firewall" />
+  <String Id="WixSchedFirewallExceptionsUninstall" Value="Preparando la eliminación de reglas del firewall" />
+  <String Id="msierrFirewallCannotConnect" Value="No se puede conectar con el Firewall de Windows. ([2] [3] [4] [5])" />
+</WixLocalization>

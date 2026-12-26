@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Xunit;
 
 namespace Upnp.App.MediaPlayer.Tests;
@@ -25,6 +26,29 @@ public sealed partial class LanguageTests
         }
 
         static IEnumerable<string> Places(string text) => Place().Matches(text).Select(m => m.Value).Order();
+    }
+
+    [Theory]
+    [InlineData("fr", "de", "fr")]
+    [InlineData(null, "de", "de")]
+    [InlineData("xx", null, "en")]
+    public void The_users_language_comes_before_that_of_the_setup(string? chosen, string? setup, string expected) =>
+        Assert.Equal(expected, L.Choose(chosen, setup));
+
+    [Fact]
+    public void The_setup_speaks_every_language_of_the_windows()
+    {
+        var folder = Path.GetFullPath(Path.Combine(Here(), "..", "..", "installer", "lang"));
+        var texts = L.All.ToDictionary(l => l.Id, l => XDocument.Load(Assert.Single(Directory.GetFiles(folder, $"{l.Id}-*.wxl")))
+            .Root!.Elements().Select(e => (string)e.Attribute("Id")!).ToHashSet());
+        Assert.Equal(L.All.Count, Directory.GetFiles(folder, "*.wxl").Length);
+        // The setup writes down its language under the name the programs know.
+        Assert.All(L.All, l => Assert.Contains($"Id=\"LanguageId\" Value=\"{l.Id}\"",
+            File.ReadAllText(Directory.GetFiles(folder, $"{l.Id}-*.wxl")[0])));
+
+        // English alone has the texts of WiX's firewall extension from WiX itself.
+        Assert.Subset(texts[Translated[0]], texts["en"]);
+        Assert.All(Translated, id => Assert.Equal(texts[Translated[0]].Order(), texts[id].Order()));
     }
 
     [Fact]

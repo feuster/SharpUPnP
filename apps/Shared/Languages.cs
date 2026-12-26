@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Win32;
 using Upnp.Core;
 
 /// <summary>
@@ -33,17 +34,36 @@ internal static class L
     private static string File => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ProductInfo.Name, "language.txt");
 
+    /// <summary>What the user chose, else the language of the Windows setup.</summary>
     public static string Saved()
     {
         try
         {
-            var id = System.IO.File.Exists(File) ? System.IO.File.ReadAllText(File).Trim() : "";
-            return All.Any(l => l.Id == id) ? id : "en";
+            return Choose(System.IO.File.Exists(File) ? System.IO.File.ReadAllText(File).Trim() : null, OfSetup());
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             UpnpDiagnostics.Report(e);
-            return "en";
+            return Choose(OfSetup());
+        }
+    }
+
+    /// <summary>The first of them that is a language here, else English.</summary>
+    public static string Choose(params string?[] ids) => ids.FirstOrDefault(id => All.Any(l => l.Id == id)) ?? "en";
+
+    /// <summary>Null without a Windows setup.</summary>
+    public static string? OfSetup()
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        try
+        {
+            using var key = Registry.LocalMachine.OpenSubKey($@"Software\{ProductInfo.Name}");
+            return key?.GetValue("Language") as string;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            UpnpDiagnostics.Report(e);
+            return null;
         }
     }
 
