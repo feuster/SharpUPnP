@@ -5,6 +5,11 @@ using Xunit;
 
 namespace Upnp.WebServer.Tests;
 
+// The reported errors are process-wide, so nothing else may run beside these tests.
+[CollectionDefinition("diagnostics", DisableParallelization = true)]
+public sealed class DiagnosticsCollection;
+
+[Collection("diagnostics")]
 public class SoapTests
 {
     private const string Type = "urn:schemas-upnp-org:service:ContentDirectory:1";
