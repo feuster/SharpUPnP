@@ -118,6 +118,7 @@ and disc images are not published. Links and hidden or system files are not publ
 Playlists (`.m3u`, `.m3u8`, `.pls`) appear as folders, in their own order. A file they name is listed only if it lies
 in a media folder; `http` and `https` addresses (internet radio, TV channels) are passed on as they are, and the server
 does not fetch them. An address ending in `.m3u8` counts as a TV stream, one without a known extension as MP3 radio.
+Formats, entries and limits: [playlists](../../docs/playlists.md).
 
 Every setting can be given on the command line as `--MediaServer:<name>=<value>`, which wins over `appsettings.json`.
 Quote an argument that holds spaces.
