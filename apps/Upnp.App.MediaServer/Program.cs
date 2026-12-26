@@ -202,6 +202,18 @@ log.LogInformation("Network interfaces: {Interfaces}", string.Join(", ", adapter
 foreach (var missing in interfaces.Where(i => adapters.All(a => a.Mac != NetworkInterfaceProvider.MacOf(i))))
     log.LogWarning("Network interface {Interface} is not there", missing);
 var services = app.Services.GetServices<IHostedService>().OfType<BackgroundService>().ToList();
+// The launcher stops its server by closing the input: on Windows it has no signal to send. Then the goodbye on the
+// network is said, which a server that is ended cannot.
+if (bool.TryParse(settings["StopWithInput"], out var listens) && listens)
+{
+    var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
+    new Thread(() =>
+    {
+        while (Console.In.ReadLine() is not null) { }
+        lifetime.StopApplication();
+    })
+    { IsBackground = true }.Start();
+}
 await app.RunAsync();
 // The host only logs a failed service; a non-zero code lets systemd restart it.
 return services.Any(s => s.ExecuteTask?.IsFaulted == true) ? 1 : 0;
