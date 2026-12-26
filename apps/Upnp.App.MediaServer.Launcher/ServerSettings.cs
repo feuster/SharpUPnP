@@ -34,19 +34,19 @@ internal sealed record ServerSettings
     /// <summary>Why the server would refuse these settings, else null. The same rules as in the server.</summary>
     public string? Problem()
     {
-        if (!Folders.Any(f => !string.IsNullOrWhiteSpace(f))) return "Name at least one media folder.";
-        if (!IsPort(Port)) return "The port must be a number from 0 to 65535.";
-        if (!IsPort(WebPort)) return "The web port must be a number from 0 to 65535.";
-        if (!IsPort(FtpPort)) return "The FTP port must be a number from 1 to 65535.";
+        if (!Folders.Any(f => !string.IsNullOrWhiteSpace(f))) return L.T("Name at least one media folder.");
+        if (!IsPort(Port)) return L.T("The port must be a number from 0 to 65535.");
+        if (!IsPort(WebPort)) return L.T("The web port must be a number from 0 to 65535.");
+        if (!IsPort(FtpPort)) return L.T("The FTP port must be a number from 1 to 65535.");
         if ((WebUpload || Ftp) && (User.Length == 0 || PasswordHash.Length == 0))
-            return "Upload and FTP need a user name and a password.";
-        if (WebUpload && !WebPage) return "Upload on the web page needs the web page.";
+            return L.T("Upload and FTP need a user name and a password.");
+        if (WebUpload && !WebPage) return L.T("Upload on the web page needs the web page.");
         if (RescanInterval.Length > 0
             && (!TimeSpan.TryParseExact(RescanInterval, @"hh\:mm\:ss", CultureInfo.InvariantCulture, out var every)
                 || (every > TimeSpan.Zero && every < TimeSpan.FromMinutes(1))))
-            return "The rescan interval must be hh:mm:ss, at least 00:01:00, or 00:00:00 for never.";
+            return L.T("The rescan interval must be hh:mm:ss, at least 00:01:00, or 00:00:00 for never.");
         // Only the web page converts, so only then does the server look at ffmpeg.
-        if (WebPage && FFmpegPath.Length > 0 && !File.Exists(FFmpegPath)) return $"There is no file '{FFmpegPath}'.";
+        if (WebPage && FFmpegPath.Length > 0 && !File.Exists(FFmpegPath)) return L.F("There is no file '{0}'.", FFmpegPath);
         return null;
 
         static bool IsPort(string text) =>

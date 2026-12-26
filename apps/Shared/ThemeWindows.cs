@@ -103,16 +103,23 @@ internal static class ThemeWindows
     /// <summary>The settings of a window that has no others.</summary>
     public static Task ShowSettings(Window owner)
     {
-        var picker = Picker();
+        var picker = Picker(L.T);
+        var languages = new ComboBox
+        {
+            ItemsSource = L.All.Select(l => l.Name).ToList(),
+            SelectedIndex = Math.Max(0, L.All.ToList().FindIndex(l => l.Id == L.Saved())),
+            MinWidth = 200,
+        };
+        AutomationProperties.SetName(languages, L.T("Language"));
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap };
         error.Bind(TextBlock.ForegroundProperty, error.GetResourceObservable("ErrorBrush"));
         AutomationProperties.SetLiveSetting(error, AutomationLiveSetting.Polite);
-        var save = new Button { Content = "Save", IsDefault = true };
+        var save = new Button { Content = L.T("Save"), IsDefault = true };
         save.Classes.Add("accent");
-        var cancel = new Button { Content = "Cancel", IsCancel = true };
+        var cancel = new Button { Content = L.T("Cancel"), IsCancel = true };
         var window = new Window
         {
-            Title = "Settings",
+            Title = L.T("Settings"),
             Icon = owner.Icon,
             Width = 360,
             SizeToContent = SizeToContent.Height,
@@ -124,8 +131,10 @@ internal static class ThemeWindows
                 Spacing = 12,
                 Children =
                 {
-                    new TextBlock { Text = "Theme" },
+                    new TextBlock { Text = L.T("Theme") },
                     picker,
+                    new TextBlock { Text = L.T("Language (applies after a restart)"), TextWrapping = TextWrapping.Wrap },
+                    languages,
                     error,
                     new StackPanel
                     {
@@ -139,7 +148,8 @@ internal static class ThemeWindows
         };
         save.Click += (_, _) =>
         {
-            if (Keep(picker) is { } problem) error.Text = problem;
+            var chosen = L.All[Math.Max(0, languages.SelectedIndex)].Id;
+            if ((Keep(picker) ?? (chosen == L.Saved() ? null : L.Save(chosen))) is { } problem) error.Text = problem;
             else window.Close();
         };
         cancel.Click += (_, _) => window.Close();

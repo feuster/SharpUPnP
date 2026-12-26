@@ -20,27 +20,28 @@ namespace Upnp.App.MediaServer.Launcher;
 internal sealed class MainWindow : Window
 {
     private const int LogLines = 500;
+    private static readonly TimeSpan StopLimit = TimeSpan.FromSeconds(5);
 
-    private readonly TextBox _program = Box("Server program");
-    private readonly TextBox _folders = Box("Media folders, one per line", lines: 5);
+    private readonly TextBox _program = Box(L.T("Server program"));
+    private readonly TextBox _folders = Box(L.T("Media folders, one per line"), lines: 5);
     private readonly StackPanel _interfaces = new();
-    private readonly TextBox _name = Box("Name", "SharpUPnP's default");
-    private readonly TextBox _port = Box("Port", "8290");
-    private readonly CheckBox _webPage = new() { Content = "Serve the web page" };
-    private readonly TextBox _webPort = Box("Web page port", "same as Port");
-    private readonly TextBox _ffmpeg = Box("ffmpeg program", "searched for");
-    private readonly TextBox _state = Box("State folder", "default");
-    private readonly TextBox _rescan = Box("Rescan interval", "01:00:00");
-    private readonly CheckBox _webUpload = new() { Content = "Upload and delete files on the web page" };
-    private readonly CheckBox _ftp = new() { Content = "Serve FTP (with TLS)" };
-    private readonly CheckBox _ftpPlain = new() { Content = "FTP also without TLS (needed by the Windows Explorer; readable in the network)" };
-    private readonly TextBox _ftpPort = Box("FTP port", OperatingSystem.IsWindows() ? "21" : "2121");
-    private readonly TextBox _user = Box("User name for upload and FTP");
-    private readonly TextBox _password = Box("Password for upload and FTP");
+    private readonly TextBox _name = Box(L.T("Name"), L.T("SharpUPnP's default"));
+    private readonly TextBox _port = Box(L.T("Port"), "8290");
+    private readonly CheckBox _webPage = new() { Content = L.T("Serve the web page") };
+    private readonly TextBox _webPort = Box(L.T("Web page port"), L.T("same as Port"));
+    private readonly TextBox _ffmpeg = Box(L.T("ffmpeg program"), L.T("searched for"));
+    private readonly TextBox _state = Box(L.T("State folder"), L.T("default"));
+    private readonly TextBox _rescan = Box(L.T("Rescan interval"), "01:00:00");
+    private readonly CheckBox _webUpload = new() { Content = L.T("Upload and delete files on the web page") };
+    private readonly CheckBox _ftp = new() { Content = L.T("Serve FTP (with TLS)") };
+    private readonly CheckBox _ftpPlain = new() { Content = L.T("FTP also without TLS (needed by the Windows Explorer; readable in the network)") };
+    private readonly TextBox _ftpPort = Box(L.T("FTP port"), OperatingSystem.IsWindows() ? "21" : "2121");
+    private readonly TextBox _user = Box(L.T("User name for upload and FTP"));
+    private readonly TextBox _password = Box(L.T("Password for upload and FTP"));
     // Only the hash is kept: the password typed is turned into it when it is used.
     private string _hash = "";
-    private readonly TextBox _command = Box("Command line");
-    private readonly TextBox _log = Box("Server log", lines: 8);
+    private readonly TextBox _command = Box(L.T("Command line"));
+    private readonly TextBox _log = Box(L.T("Server log"), lines: 8);
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Button _start;
     private readonly Button _stop;
@@ -59,12 +60,12 @@ internal sealed class MainWindow : Window
         AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
         _command.IsReadOnly = _log.IsReadOnly = true;
         _command.TextWrapping = TextWrapping.Wrap;
-        _start = Button("Start", Start);
-        _stop = Button("Stop", Stop);
+        _start = Button(L.T("Start"), Start);
+        _stop = Button(L.T("Stop"), Stop);
         _stop.IsEnabled = false;
 
         var rows = new StackPanel { Margin = new Thickness(16), Spacing = 10 };
-        var settings = Button("Settings", () => ThemeWindows.ShowSettings(this));
+        var settings = Button(L.T("Settings"), () => ThemeWindows.ShowSettings(this));
         settings.HorizontalAlignment = HorizontalAlignment.Right;
         rows.Children.Add(settings);
         void Row(string label, Control input, params Control[] beside)
@@ -82,24 +83,24 @@ internal sealed class MainWindow : Window
             rows.Children.Add(line);
         }
 
-        Row("Server program", _program, Button("Browse for the server program", () => PickFile(_program)));
-        Row("Media folders, one per line", _folders, Button("Add folder", AddFolder));
-        Row("Network interfaces (none ticked: all)", _interfaces);
-        Row("Name", _name);
-        Row("Port", _port);
+        Row(L.T("Server program"), _program, Button(L.T("Browse for the server program"), () => PickFile(_program)));
+        Row(L.T("Media folders, one per line"), _folders, Button(L.T("Add folder"), AddFolder));
+        Row(L.T("Network interfaces (none ticked: all)"), _interfaces);
+        Row(L.T("Name"), _name);
+        Row(L.T("Port"), _port);
         rows.Children.Add(_webPage);
-        Row("Web page port", _webPort);
-        Row("ffmpeg program", _ffmpeg, Button("Browse for ffmpeg", () => PickFile(_ffmpeg)));
-        Row("State folder", _state, Button("Browse for the state folder", PickState));
-        Row("Rescan interval (hh:mm:ss)", _rescan);
+        Row(L.T("Web page port"), _webPort);
+        Row(L.T("ffmpeg program"), _ffmpeg, Button(L.T("Browse for ffmpeg"), () => PickFile(_ffmpeg)));
+        Row(L.T("State folder"), _state, Button(L.T("Browse for the state folder"), PickState));
+        Row(L.T("Rescan interval (hh:mm:ss)"), _rescan);
         rows.Children.Add(_webUpload);
         rows.Children.Add(_ftp);
         rows.Children.Add(_ftpPlain);
-        Row("FTP port", _ftpPort);
-        Row("User name for upload and FTP", _user);
+        Row(L.T("FTP port"), _ftpPort);
+        Row(L.T("User name for upload and FTP"), _user);
         _password.PasswordChar = '•';
-        Row("Password for upload and FTP", _password);
-        Row("Command line (in PowerShell, put & before it)", _command, Button("Copy", Copy));
+        Row(L.T("Password for upload and FTP"), _password);
+        Row(L.T("Command line (in PowerShell, put & before it)"), _command, Button(L.T("Copy"), Copy));
         rows.Children.Add(new WrapPanel
         {
             ItemSpacing = 10,
@@ -108,14 +109,14 @@ internal sealed class MainWindow : Window
             Children =
             {
                 _start, _stop,
-                Button("Install service", () => Service("install")),
-                Button("Start service", () => Service("start")),
-                Button("Stop service", () => Service("stop")),
-                Button("Remove service", () => Service("uninstall")),
+                Button(L.T("Install service"), () => Service("install")),
+                Button(L.T("Start service"), () => Service("start")),
+                Button(L.T("Stop service"), () => Service("stop")),
+                Button(L.T("Remove service"), () => Service("uninstall")),
             },
         });
         rows.Children.Add(_status);
-        Row("Server log", _log);
+        Row(L.T("Server log"), _log);
         Content = new ScrollViewer { Content = rows };
 
         Show(LoadSettings());
@@ -126,7 +127,7 @@ internal sealed class MainWindow : Window
             check.IsCheckedChanged += (_, _) => Preview();
         Preview();
         if (_fromService && _status.Text is not { Length: > 0 })
-            _status.Text = "These are the values of the installed service.";
+            _status.Text = L.T("These are the values of the installed service.");
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
@@ -170,7 +171,7 @@ internal sealed class MainWindow : Window
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
-            _status.Text = $"The saved values cannot be read: {e.Message}";
+            _status.Text = L.F("The saved values cannot be read: {0}", e.Message);
         }
         if (settings.Program.Length > 0) return settings;
         // The setup and the release archives put the server beside the launcher.
@@ -196,7 +197,7 @@ internal sealed class MainWindow : Window
         _ftpPort.Text = settings.FtpPort;
         _user.Text = settings.User;
         _hash = settings.PasswordHash;
-        _password.PlaceholderText = _hash.Length > 0 ? "set; type to change" : "none set";
+        _password.PlaceholderText = _hash.Length > 0 ? L.T("set; type to change") : L.T("none set");
         var adapters = NetworkInterfaceProvider.GetAdapters().Select(a => a.Name).ToList();
         // A chosen adapter that is not there now stays in the list, or saving would lose it.
         foreach (var name in adapters.Union(settings.Interfaces))
@@ -255,7 +256,7 @@ internal sealed class MainWindow : Window
             or ArgumentException or NotSupportedException)
         {
             _command.Text = "";
-            _status.Text = $"appsettings.json beside the server cannot be read: {e.Message}";
+            _status.Text = L.F("appsettings.json beside the server cannot be read: {0}", e.Message);
         }
     }
 
@@ -266,7 +267,7 @@ internal sealed class MainWindow : Window
         var settings = Read();
         Preview();
         if (_command.Text is not { Length: > 0 }) return null;
-        if (!File.Exists(settings.Program)) _status.Text = "Choose the server program.";
+        if (!File.Exists(settings.Program)) _status.Text = L.T("Choose the server program.");
         // The message is far below: the field it is about comes into view with the focus.
         if ((settings.WebUpload || settings.Ftp) && settings.User.Length == 0) _user.Focus();
         else if ((settings.WebUpload || settings.Ftp) && settings.PasswordHash.Length == 0) _password.Focus();
@@ -281,7 +282,7 @@ internal sealed class MainWindow : Window
         if (_password.Text is not { Length: > 0 } password) return;
         _hash = PasswordHash.Create(password);
         _password.Text = "";
-        _password.PlaceholderText = "set; type to change";
+        _password.PlaceholderText = L.T("set; type to change");
     }
 
     private void Save()
@@ -293,7 +294,7 @@ internal sealed class MainWindow : Window
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _status.Text = $"The values cannot be saved: {e.Message}";
+            _status.Text = L.F("The values cannot be saved: {0}", e.Message);
         }
     }
 
@@ -306,8 +307,11 @@ internal sealed class MainWindow : Window
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            RedirectStandardInput = true,
         };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        // Only for this server, not for a service or the command line shown.
+        start.ArgumentList.Add("--MediaServer:StopWithInput=true");
         // Redirected, a .NET program writes in the code page of its console, which on Windows is the OEM one.
         if (OperatingSystem.IsWindows())
             start.StandardOutputEncoding = start.StandardErrorEncoding = CodePagesEncodingProvider.Instance
@@ -322,7 +326,7 @@ internal sealed class MainWindow : Window
         }
         catch (Win32Exception e)
         {
-            _status.Text = $"The server cannot be started: {e.Message}";
+            _status.Text = L.F("The server cannot be started: {0}", e.Message);
             server.Dispose();
             return;
         }
@@ -332,7 +336,7 @@ internal sealed class MainWindow : Window
         _log.Text = "";
         _start.IsEnabled = false;
         _stop.IsEnabled = true;
-        _status.Text = "The server is running.";
+        _status.Text = L.T("The server is running.");
         server.BeginOutputReadLine();
         server.BeginErrorReadLine();
     }
@@ -343,14 +347,13 @@ internal sealed class MainWindow : Window
         _stopping = true;
         try
         {
-            // shortcut: on Windows the server is ended without its goodbye on the network, so control points list it
-            // until the announcement runs out; give the server a way to be asked to stop if that matters.
-            if (OperatingSystem.IsWindows()) server.Kill(entireProcessTree: true);
-            else Process.Start("kill", [server.Id.ToString()]).Dispose();
+            // Asked to stop, so that it says goodbye on the network; one that does not listen is ended.
+            server.StandardInput.Close();
+            if (!server.WaitForExit(StopLimit)) server.Kill(entireProcessTree: true);
         }
-        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or IOException)
         {
-            _status.Text = $"The server cannot be stopped: {e.Message}";
+            _status.Text = L.F("The server cannot be stopped: {0}", e.Message);
         }
     }
 
@@ -361,7 +364,8 @@ internal sealed class MainWindow : Window
         _server = null;
         _start.IsEnabled = true;
         _stop.IsEnabled = false;
-        _status.Text = _stopping || code == 0 ? "The server has stopped." : $"The server has ended with code {code}, see the log.";
+        _status.Text = _stopping || code == 0 ? L.T("The server has stopped.")
+            : L.F("The server has ended with code {0}, see the log.", code);
     }
 
     private void Log(string? line)
@@ -389,7 +393,7 @@ internal sealed class MainWindow : Window
         }
         else if (!File.Exists(settings.Program))
         {
-            _status.Text = "Choose the server program.";
+            _status.Text = L.T("Choose the server program.");
             return;
         }
         string[] words = ["service", verb, .. arguments];
@@ -397,19 +401,19 @@ internal sealed class MainWindow : Window
         if (!OperatingSystem.IsWindows())
         {
             _command.Text = "sudo " + line;
-            _status.Text = "Run the command line above in a terminal.";
+            _status.Text = L.T("Run the command line above in a terminal.");
             return;
         }
         try
         {
             var code = await InstalledService.RunElevatedAsync(settings.Program, words);
             _status.Text = code == 0
-                ? $"service {verb}: done."
-                : $"service {verb} failed (code {code}). To see why, run in an administrator terminal: {line}";
+                ? L.F("service {0}: done.", verb)
+                : L.F("service {0} failed (code {1}). To see why, run in an administrator terminal: {2}", verb, code, line);
         }
         catch (Win32Exception e)
         {
-            _status.Text = $"service {verb} was not run: {e.Message}";
+            _status.Text = L.F("service {0} was not run: {1}", verb, e.Message);
         }
     }
 

@@ -63,6 +63,72 @@ public sealed class ControllerViewModelTests
         Assert.Null(model.Renderer);
     }
 
+    [Fact]
+    public async Task At_the_end_of_a_title_the_next_follows_but_not_after_stopping()
+    {
+        var transport = new FakeTransport();
+        var model = Listing(transport, _ => [Item("1", "One"), Item("2", "Two"), Item("3", "Three")]);
+        await model.RefreshCommand.ExecuteAsync(null);
+
+        await model.OpenCommand.ExecuteAsync(model.Entries[0]);
+        await Finish();
+        Assert.Equal(("Two", "http://server/2.mp3"), (model.Title, transport.Uri));
+
+        // Stopped in the middle, by someone else.
+        transport.At = TimeSpan.FromSeconds(20);
+        await model.PollAsync();
+        transport.State = "STOPPED";
+        await model.PollAsync();
+        Assert.Equal("http://server/2.mp3", transport.Uri);
+
+        // Stopped here, close to the end.
+        transport.State = "PLAYING";
+        transport.At = TimeSpan.FromSeconds(59);
+        await model.PollAsync();
+        await model.StopCommand.ExecuteAsync(null);
+        Assert.Equal("http://server/2.mp3", transport.Uri);
+
+        async Task Finish()
+        {
+            transport.At = TimeSpan.FromSeconds(59);
+            await model.PollAsync();
+            transport.State = "STOPPED";
+            transport.At = TimeSpan.Zero;
+            await model.PollAsync();
+        }
+    }
+
+    [Fact]
+    public async Task A_search_shows_its_matches_and_Back_leaves_them()
+    {
+        var asked = new List<string>();
+        var model = Listing(new FakeTransport(), id =>
+        {
+            asked.Add(id);
+            return [Item("1", "One")];
+        });
+        await model.RefreshCommand.ExecuteAsync(null);
+
+        model.SearchText = " one ";
+        await model.SearchCommand.ExecuteAsync(null);
+        await model.SearchCommand.ExecuteAsync(null);
+        Assert.Equal("Search results: one", model.Path);
+        Assert.Equal(Network.SearchPrefix + "one", asked[^1]);
+        await model.BackCommand.ExecuteAsync(null);
+        Assert.False(model.CanGoBack);
+
+        Assert.Equal("dc:title contains \"a \\\"b\\\" \\\\\"", Network.Criteria("a \"b\" \\"));
+    }
+
+    private static DidlItem Item(string id, string title) => new(id, "0", title, "object.item.audioItem",
+        [new(new($"http://server/{id}.mp3"), new("http-get", "*", "audio/mpeg", "*"))]);
+
+    private static ControllerViewModel Listing(FakeTransport transport, Func<string, DidlObject[]> list)
+    {
+        var server = new Server("Server", (_, _) => Task.FromResult<Browse>((id, _) => Pages(list(id))));
+        return new(_ => Task.FromResult(new Devices([server], [new("Renderer", transport, null)])));
+    }
+
     private static ControllerViewModel Model(FakeTransport transport)
     {
         var film = new DidlItem("2", "1", "Film", "object.item.videoItem",
@@ -73,30 +139,31 @@ public sealed class ControllerViewModelTests
         return new(_ => Task.FromResult(new Devices([server], [renderer])));
     }
 
-    private static async IAsyncEnumerable<IReadOnlyList<DidlObject>> Pages(DidlObject only)
+    private static async IAsyncEnumerable<IReadOnlyList<DidlObject>> Pages(params DidlObject[] all)
     {
         await Task.CompletedTask;
-        yield return [only];
+        yield return all;
     }
 
     private sealed class FakeTransport : IAVTransportClient
     {
-        private string _state = "STOPPED";
+        public string State { get; set; } = "STOPPED";
+        public TimeSpan At { get; set; } = TimeSpan.FromSeconds(10);
         public string? Uri { get; set; }
         public bool Fails { get; init; }
 
         public Task SetUriAsync(Uri uri, DidlItem? metadata, CancellationToken ct) => Do(() => Uri = uri.AbsoluteUri);
-        public Task PlayAsync(CancellationToken ct) => Do(() => _state = "PLAYING");
-        public Task PauseAsync(CancellationToken ct) => Do(() => _state = "PAUSED_PLAYBACK");
-        public Task StopAsync(CancellationToken ct) => Do(() => _state = "STOPPED");
+        public Task PlayAsync(CancellationToken ct) => Do(() => State = "PLAYING");
+        public Task PauseAsync(CancellationToken ct) => Do(() => State = "PAUSED_PLAYBACK");
+        public Task StopAsync(CancellationToken ct) => Do(() => State = "STOPPED");
         public Task SeekAsync(TimeSpan position, CancellationToken ct) => Do(() => Seeks++);
         public int Seeks { get; private set; }
         public Task NextAsync(CancellationToken ct) => Task.CompletedTask;
         public Task PreviousAsync(CancellationToken ct) => Task.CompletedTask;
-        public Task<string> GetStateAsync(CancellationToken ct) => Task.FromResult(_state);
+        public Task<string> GetStateAsync(CancellationToken ct) => Task.FromResult(State);
 
         public Task<PlaybackPosition> GetPositionAsync(CancellationToken ct) =>
-            Task.FromResult(new PlaybackPosition(TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1), Uri));
+            Task.FromResult(new PlaybackPosition(At, TimeSpan.FromMinutes(1), Uri));
 
         private Task Do(Action action)
         {

@@ -28,16 +28,16 @@ public sealed partial class LanguageTests
     }
 
     [Fact]
-    public void Every_text_of_the_player_and_the_web_page_is_translated()
+    public void Every_text_of_the_windows_and_the_web_page_is_translated()
     {
         var apps = Path.GetFullPath(Path.Combine(Here(), "..", "..", "apps"));
-        var player = Path.Combine(apps, "Upnp.App.MediaPlayer");
         var known = L.Texts(Translated[0]);
-        var used = Directory.EnumerateFiles(player, "*.*", SearchOption.AllDirectories)
+        var used = new[] { "Upnp.App.MediaPlayer", "Upnp.App.Controller.Gui", "Upnp.App.MediaServer.Launcher", "Shared" }
+            .SelectMany(app => Directory.EnumerateFiles(Path.Combine(apps, app), "*.*", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
                 && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")
                 && (f.EndsWith(".cs", StringComparison.Ordinal) || f.EndsWith(".axaml", StringComparison.Ordinal)))
-            .SelectMany(f => InPlayer().Matches(File.ReadAllText(f)))
+            .SelectMany(f => InWindows().Matches(File.ReadAllText(f)))
             .Concat(InScript().Matches(File.ReadAllText(Path.Combine(apps, "Upnp.App.MediaServer", "web", "app.js"))))
             .Select(m => m.Groups["text"].Value).Distinct().ToList();
         Assert.True(used.Count > 80, "the texts were not found");
@@ -58,7 +58,7 @@ public sealed partial class LanguageTests
     private static partial Regex Place();
 
     [GeneratedRegex(@"(\{l:Tr '(?<text>[^']*)'\}|\bL\.[TF]\(""(?<text>[^""]*)"")")]
-    private static partial Regex InPlayer();
+    private static partial Regex InWindows();
 
     [GeneratedRegex(@"\btr\('(?<text>[^']*)'")]
     private static partial Regex InScript();

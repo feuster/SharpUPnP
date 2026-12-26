@@ -104,8 +104,8 @@ public sealed partial class MainWindow : Window
         if (Model is not { CanControl: true } model) return;
         switch (e.Key, e.KeyModifiers)
         {
-            // The lists use Space themselves.
-            case (Key.Space, KeyModifiers.None) when e.Source is not (ListBoxItem or ComboBox or ComboBoxItem):
+            // The lists and the search box use Space themselves.
+            case (Key.Space, KeyModifiers.None) when e.Source is not (ListBoxItem or ComboBox or ComboBoxItem or TextBox):
                 if (model.PlayPauseCommand.CanExecute(null)) model.PlayPauseCommand.Execute(null);
                 break;
             case (Key.M, KeyModifiers.Control) when model.HasVolume:

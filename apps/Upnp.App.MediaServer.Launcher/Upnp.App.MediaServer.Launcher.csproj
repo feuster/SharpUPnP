@@ -14,6 +14,8 @@
     <AvaloniaResource Include="..\..\assets\icons\Upnp.App.MediaServer.ico" Link="Assets\icon.ico" />
     <AvaloniaXaml Include="..\Shared\Theme.axaml" Link="Theme.axaml" />
     <Compile Include="..\Shared\ThemeWindows.cs" Link="ThemeWindows.cs" />
+    <Compile Include="..\Shared\Languages.cs" Link="Languages.cs" />
+    <EmbeddedResource Include="..\Shared\lang\*.json" LogicalName="lang/%(Filename).json" />
   </ItemGroup>
 
   <ItemGroup>

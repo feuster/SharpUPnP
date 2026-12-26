@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="using:Upnp.App.Controller.Gui"
+        xmlns:l="using:Upnp.App.MediaPlayer"
         xmlns:v="using:Upnp.App.MediaPlayer.Views"
         x:Class="Upnp.App.Controller.Gui.MainWindow"
         x:DataType="c:ControllerViewModel"
@@ -18,17 +19,17 @@
     <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1" Padding="12">
       <WrapPanel ItemSpacing="12" LineSpacing="12">
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <TextBlock Name="ServerLabel" Text="Server" VerticalAlignment="Center" Classes="muted" />
+          <TextBlock Name="ServerLabel" Text="{l:Tr 'Server'}" VerticalAlignment="Center" Classes="muted" />
           <ComboBox ItemsSource="{Binding Servers}" SelectedItem="{Binding Server}" Width="260"
-                    AutomationProperties.LabeledBy="{Binding #ServerLabel}" PlaceholderText="No server" />
+                    AutomationProperties.LabeledBy="{Binding #ServerLabel}" PlaceholderText="{l:Tr 'No server'}" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="8">
-          <TextBlock Name="RendererLabel" Text="Renderer" VerticalAlignment="Center" Classes="muted" />
+          <TextBlock Name="RendererLabel" Text="{l:Tr 'Renderer'}" VerticalAlignment="Center" Classes="muted" />
           <ComboBox ItemsSource="{Binding Renderers}" SelectedItem="{Binding Renderer}" Width="260"
-                    AutomationProperties.LabeledBy="{Binding #RendererLabel}" PlaceholderText="Choose a renderer" />
+                    AutomationProperties.LabeledBy="{Binding #RendererLabel}" PlaceholderText="{l:Tr 'Choose a renderer'}" />
         </StackPanel>
-        <Button Content="Search again" Command="{Binding RefreshCommand}" />
-        <Button Name="Settings" Content="Settings" />
+        <Button Content="{l:Tr 'Search again'}" Command="{Binding RefreshCommand}" />
+        <Button Name="Settings" Content="{l:Tr 'Settings'}" />
       </WrapPanel>
     </Border>
     <Border DockPanel.Dock="Bottom" Classes="bar">
@@ -39,17 +40,19 @@
           <TextBlock DockPanel.Dock="Right" Text="{Binding Time}" VerticalAlignment="Center" Margin="12,0,0,0"
                      Classes="muted" />
           <v:SeekSlider x:Name="Seek" Minimum="0" Maximum="{Binding SeekMaximum}" Value="{Binding Position}"
-                      IsEnabled="{Binding CanSeek}" AutomationProperties.Name="Position" />
+                      IsEnabled="{Binding CanSeek}" AutomationProperties.Name="{l:Tr 'Position'}" />
         </DockPanel>
         <WrapPanel ItemSpacing="12" LineSpacing="12" IsEnabled="{Binding CanControl}">
           <Button Classes="accent" Content="{Binding PlayLabel}" Command="{Binding PlayPauseCommand}" MinWidth="86"
-                  ToolTip.Tip="Space" />
-          <Button Content="Stop" Command="{Binding StopCommand}" />
-          <ToggleButton Content="Mute" ToolTip.Tip="Ctrl+M" IsChecked="{Binding IsMuted, Mode=OneWay}"
+                  ToolTip.Tip="{l:Tr 'Space'}" />
+          <Button Content="{l:Tr 'Stop'}" Command="{Binding StopCommand}" />
+          <ToggleButton Content="{l:Tr 'Mute'}" ToolTip.Tip="{l:Tr 'Ctrl+M'}" IsChecked="{Binding IsMuted, Mode=OneWay}"
                         Command="{Binding MuteCommand}" IsVisible="{Binding HasVolume}" />
-          <Slider Width="120" Margin="0,-6" Minimum="0" Maximum="100" Value="{Binding Volume}"
-                  IsVisible="{Binding HasVolume}" VerticalAlignment="Center" AutomationProperties.Name="Volume"
-                  ToolTip.Tip="Ctrl+Up / Ctrl+Down" />
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasVolume}">
+            <TextBlock Text="{l:Tr 'Volume'}" VerticalAlignment="Center" Classes="muted" />
+            <Slider Width="120" Margin="0,-6" Minimum="0" Maximum="100" Value="{Binding Volume}"
+                    VerticalAlignment="Center" AutomationProperties.Name="{l:Tr 'Volume'}" ToolTip.Tip="{l:Tr 'Ctrl+Up / Ctrl+Down'}" />
+          </StackPanel>
           <TextBlock Text="{Binding State}" VerticalAlignment="Center" Classes="muted" />
         </WrapPanel>
         <!-- Never hidden: a screen reader announces it. -->
@@ -59,17 +62,26 @@
     </Border>
     <StackPanel DockPanel.Dock="Top" Margin="12,12,12,8" Spacing="8">
       <StackPanel Orientation="Horizontal" Spacing="12">
-        <Button Name="Back" Content="Back" Command="{Binding BackCommand}" IsEnabled="{Binding CanGoBack}" />
+        <Button Name="Back" Content="{l:Tr 'Back'}" Command="{Binding BackCommand}" IsEnabled="{Binding CanGoBack}" />
         <TextBlock Text="{Binding Path}" VerticalAlignment="Center" Classes="muted" />
       </StackPanel>
-      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" AutomationProperties.Name="Loading" />
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="{l:Tr 'Search'}" Command="{Binding SearchCommand}" Margin="12,0,0,0" />
+        <TextBox Name="SearchBox" Text="{Binding SearchText}" PlaceholderText="{l:Tr 'Search titles'}"
+                 AutomationProperties.Name="{l:Tr 'Search titles'}">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
+          </TextBox.KeyBindings>
+        </TextBox>
+      </DockPanel>
+      <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" AutomationProperties.Name="{l:Tr 'Loading'}" />
     </StackPanel>
     <ListBox Name="Entries" Background="Transparent" Padding="6,0" ItemsSource="{Binding Entries}"
-             AutomationProperties.Name="Library">
+             AutomationProperties.Name="{l:Tr 'Library'}">
       <ListBox.Styles>
         <Style Selector="ListBoxItem" x:DataType="c:Entry">
           <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
-          <Setter Property="AutomationProperties.HelpText" Value="{Binding Kind}" />
+          <Setter Property="AutomationProperties.HelpText" Value="{Binding KindName}" />
         </Style>
       </ListBox.Styles>
       <ListBox.ItemTemplate>

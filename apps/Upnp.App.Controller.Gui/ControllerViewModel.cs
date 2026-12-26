@@ -11,7 +11,7 @@ namespace Upnp.App.Controller.Gui;
 public sealed record Entry(DidlObject Object)
 {
     public string Title => Text.Clean(Object.Title) is var title && !string.IsNullOrWhiteSpace(title)
-        ? title : "(no title)";
+        ? title : L.T("(no title)");
 
     public string Kind => Object is DidlContainer ? "folder" : Object.UpnpClass switch
     {
@@ -19,6 +19,16 @@ public sealed record Entry(DidlObject Object)
         { } c when c.StartsWith("object.item.videoItem", StringComparison.Ordinal) => "video",
         { } c when c.StartsWith("object.item.imageItem", StringComparison.Ordinal) => "image",
         _ => "file",
+    };
+
+    /// <summary>The kind as a screen reader says it.</summary>
+    public string KindName => Kind switch
+    {
+        "folder" => L.T("folder"),
+        "audio" => L.T("audio"),
+        "video" => L.T("video"),
+        "image" => L.T("image"),
+        _ => L.T("file"),
     };
 
     public bool IsFolder => Kind == "folder";
@@ -32,6 +42,8 @@ public sealed record Entry(DidlObject Object)
 /// <remarks>The renderer is asked about once a second; no events are subscribed to.</remarks>
 public sealed class ControllerViewModel : ObservableObject
 {
+    // How near the end a title was last seen playing, for the renderer's stop to count as its end.
+    private static readonly TimeSpan EndMargin = TimeSpan.FromSeconds(3);
     private readonly Func<CancellationToken, Task<Devices>> _find;
     private readonly Stack<(string Id, string Title)> _path = new();
     private IReadOnlyList<Server> _servers = [];
@@ -48,6 +60,11 @@ public sealed class ControllerViewModel : ObservableObject
     private int _volume;
     private string _message = "", _state = "", _title = "";
     private string? _uri;
+    // What was played, and the list it came from: the next of it follows.
+    private IReadOnlyList<Entry> _queue = [];
+    private Entry? _current;
+    private bool _ending;
+    private string _searchText = "";
 
     public ControllerViewModel(Func<CancellationToken, Task<Devices>> find)
     {
@@ -58,7 +75,13 @@ public sealed class ControllerViewModel : ObservableObject
         BackCommand = new AsyncRelayCommand(BackAsync, AsyncRelayCommandOptions.AllowConcurrentExecutions);
         PlayPauseCommand = new AsyncRelayCommand(() => SendAsync((r, ct) =>
             IsPlaying ? r.Transport.PauseAsync(ct) : r.Transport.PlayAsync(ct)));
-        StopCommand = new AsyncRelayCommand(() => SendAsync((r, ct) => r.Transport.StopAsync(ct)));
+        StopCommand = new AsyncRelayCommand(() =>
+        {
+            // Stopped here: nothing follows.
+            _current = null;
+            return SendAsync((r, ct) => r.Transport.StopAsync(ct));
+        });
+        SearchCommand = new AsyncRelayCommand(SearchAsync, AsyncRelayCommandOptions.AllowConcurrentExecutions);
         MuteCommand = new AsyncRelayCommand(() => SendAsync((r, ct) =>
             r.Rendering?.SetMuteAsync(!IsMuted, ct) ?? Task.CompletedTask));
     }
@@ -69,6 +92,8 @@ public sealed class ControllerViewModel : ObservableObject
     public IAsyncRelayCommand PlayPauseCommand { get; }
     public IAsyncRelayCommand StopCommand { get; }
     public IAsyncRelayCommand MuteCommand { get; }
+    public IAsyncRelayCommand SearchCommand { get; }
+    public string SearchText { get => _searchText; set => SetProperty(ref _searchText, value); }
 
     /// <summary>How long a device may take to answer.</summary>
     public TimeSpan Limit { get; init; } = TimeSpan.FromSeconds(30);
@@ -94,6 +119,7 @@ public sealed class ControllerViewModel : ObservableObject
             if (!SetProperty(ref _server, value)) return;
             _path.Clear();
             CameFrom = null;
+            SearchText = "";
             Moved();
             _ = ConnectAsync();
         }
@@ -126,7 +152,7 @@ public sealed class ControllerViewModel : ObservableObject
         }
     }
 
-    public string PlayLabel => IsPlaying ? "Pause" : "Play";
+    public string PlayLabel => IsPlaying ? L.T("Pause") : L.T("Play");
     public bool IsMuted { get => _isMuted; private set => SetProperty(ref _isMuted, value); }
     public double Position { get => _position; set => SetPosition(value); }
     public double Duration => _duration;
@@ -170,6 +196,7 @@ public sealed class ControllerViewModel : ObservableObject
         if (_renderer is not { } renderer || _poll is not null) return;
         using var limit = new CancellationTokenSource(Limit);
         _poll = limit;
+        Entry? next = null;
         try
         {
             var state = await renderer.Transport.GetStateAsync(limit.Token);
@@ -180,12 +207,26 @@ public sealed class ControllerViewModel : ObservableObject
             IsPlaying = state is "PLAYING" or "TRANSITIONING";
             State = state switch
             {
-                "PAUSED_PLAYBACK" => "paused",
-                "NO_MEDIA_PRESENT" => "nothing loaded",
+                "PAUSED_PLAYBACK" => L.T("paused"),
+                "NO_MEDIA_PRESENT" => L.T("nothing loaded"),
+                "PLAYING" => L.T("playing"),
+                "STOPPED" => L.T("stopped"),
+                "TRANSITIONING" => L.T("loading"),
                 _ => Text.Clean(state).Replace('_', ' ').ToLowerInvariant(),
             };
             // Someone else started something else: the title is not its name.
             if (_uri is not null && at.Uri is { Length: > 0 } now && now != _uri) (_uri, Title) = (null, "");
+            // A renderer says only that it stopped: at the end of the title, if that is where it last was.
+            if (state is "STOPPED" or "NO_MEDIA_PRESENT")
+            {
+                if (_ending && _uri is not null) next = Next();
+                _ending = false;
+            }
+            else if (state != "TRANSITIONING")
+            {
+                _ending = state == "PLAYING" && at is { Duration: { } length, Position: { } reached }
+                    && length > TimeSpan.Zero && length - reached <= EndMargin;
+            }
             SetDuration(at.Duration?.TotalSeconds ?? 0);
             if (!_seeking && !_sought && at.Position is { } position) SetPosition(position.TotalSeconds);
             if (volume is { } percent && !_sending) SetProperty(ref _volume, percent, nameof(Volume));
@@ -199,6 +240,22 @@ public sealed class ControllerViewModel : ObservableObject
         {
             if (_poll == limit) _poll = null;
         }
+        if (next is not null) await PlayAsync(next);
+    }
+
+    private Entry? Next() => _current is null ? null
+        : _queue.SkipWhile(e => e != _current).Skip(1).FirstOrDefault(e => e.Object is DidlItem);
+
+    private Task SearchAsync()
+    {
+        var term = SearchText.Trim();
+        if (term.Length == 0 || _browse is null) return Task.CompletedTask;
+        // A new search takes the place of the one shown.
+        if (_path.TryPeek(out var top) && top.Id.StartsWith(Network.SearchPrefix, StringComparison.Ordinal)) _path.Pop();
+        _path.Push((Network.SearchPrefix + term, $"{L.T("Search results")}: {term}"));
+        CameFrom = null;
+        Moved();
+        return ListAsync();
     }
 
     private async Task RefreshAsync()
@@ -219,7 +276,7 @@ public sealed class ControllerViewModel : ObservableObject
             Server = found.Servers.FirstOrDefault(s => s.Name == server) ?? found.Servers.FirstOrDefault();
             IsBusy = false;
             if (found.Servers.Count == 0 || found.Renderers.Count == 0)
-                Message = $"Found {found.Servers.Count} servers and {found.Renderers.Count} renderers.";
+                Message = L.F("Found {0} servers and {1} renderers.", found.Servers.Count, found.Renderers.Count);
         }
         catch (Exception e)
         {
@@ -270,7 +327,9 @@ public sealed class ControllerViewModel : ObservableObject
                 if (listing != _listing) return;
                 foreach (var o in page) entries.Add(new(o));
             }
-            if (listing == _listing && entries.Count == 0) Message = "This folder is empty.";
+            if (listing == _listing && entries.Count == 0)
+                Message = _path.TryPeek(out var shown) && shown.Id.StartsWith(Network.SearchPrefix, StringComparison.Ordinal)
+                    ? L.T("No title contains this.") : L.T("This folder is empty.");
         }
         catch (Exception e)
         {
@@ -292,7 +351,8 @@ public sealed class ControllerViewModel : ObservableObject
             Moved();
             return ListAsync();
         }
-        return PlayAsync(entry.Title, item);
+        _queue = [.. Entries];
+        return PlayAsync(entry);
     }
 
     private Task BackAsync()
@@ -303,24 +363,27 @@ public sealed class ControllerViewModel : ObservableObject
         return ListAsync();
     }
 
-    private async Task PlayAsync(string title, DidlItem item)
+    private async Task PlayAsync(Entry entry)
     {
+        var item = (DidlItem)entry.Object;
+        _current = null;
+        _ending = false;
         Message = "";
         if (_renderer is null)
         {
-            Message = "Choose a renderer first.";
+            Message = L.T("Choose a renderer first.");
             return;
         }
         if (item.Resources.FirstOrDefault(r => r.ProtocolInfo.Protocol == "http-get" && AVTransportClient.IsWeb(r.Uri))
             is not { } media)
         {
-            Message = "There is nothing to play here.";
+            Message = L.T("There is nothing to play here.");
             return;
         }
         await SendAsync(async (r, ct) =>
         {
             await r.Transport.SetUriAsync(media.Uri, item, ct);
-            (_uri, Title) = (media.Uri.AbsoluteUri, title);
+            (_uri, Title, _current) = (media.Uri.AbsoluteUri, entry.Title, entry);
             await r.Transport.PlayAsync(ct);
         });
     }
@@ -374,6 +437,8 @@ public sealed class ControllerViewModel : ObservableObject
         _poll = null;
         _seeking = false;
         _uri = null;
+        _current = null;
+        _ending = false;
         Title = State = Message = "";
         IsPlaying = IsMuted = false;
         SetDuration(0);
@@ -408,8 +473,8 @@ public sealed class ControllerViewModel : ObservableObject
     private static string Why(Exception e)
     {
         UpnpDiagnostics.Report(e);
-        var why = e is OperationCanceledException ? "The device takes too long."
+        var why = e is OperationCanceledException ? L.T("The device takes too long.")
             : Text.Clean(e.Message.Length > 200 ? e.Message[..200] : e.Message);
-        return why.Length > 0 ? why : "The device could not be reached.";
+        return why.Length > 0 ? why : L.T("The device could not be reached.");
     }
 }

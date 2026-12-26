@@ -31,8 +31,12 @@
       <ToggleButton Content="{l:Tr 'Mute'}" ToolTip.Tip="{l:Tr 'Ctrl+M'}" IsChecked="{Binding Transport.IsMuted, Mode=OneWay}"
                     Command="{Binding Transport.MuteCommand}" />
       <!-- Its own height keeps the focus ring around the track; the margin gives it the height of the buttons. -->
-      <Slider Width="120" Margin="0,-6" Minimum="0" Maximum="100" Value="{Binding Transport.Volume}"
-              VerticalAlignment="Center" AutomationProperties.Name="{l:Tr 'Volume'}" ToolTip.Tip="{l:Tr 'Ctrl+Up / Ctrl+Down'}" />
+      <!-- The label stays with its slider when the row wraps. -->
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <TextBlock Text="{l:Tr 'Volume'}" VerticalAlignment="Center" Classes="muted" />
+        <Slider Width="120" Margin="0,-6" Minimum="0" Maximum="100" Value="{Binding Transport.Volume}"
+                VerticalAlignment="Center" AutomationProperties.Name="{l:Tr 'Volume'}" ToolTip.Tip="{l:Tr 'Ctrl+Up / Ctrl+Down'}" />
+      </StackPanel>
       <ComboBox ItemsSource="{Binding Transport.AudioTracks}" SelectedItem="{Binding Transport.AudioTrack}"
                 IsVisible="{Binding Transport.HasAudioTracks}" MaxWidth="260" AutomationProperties.Name="{l:Tr 'Audio track'}" />
       <ComboBox ItemsSource="{Binding Transport.Subtitles}" SelectedItem="{Binding Transport.Subtitle}"

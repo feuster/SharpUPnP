@@ -9,6 +9,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        L.Use(L.Saved());
         using var services = new ServiceCollection().AddUpnpController().BuildServiceProvider();
         var network = new Network(services.GetRequiredService<ControlPoint>(),
             services.GetRequiredService<ISsdpDiscovery>());

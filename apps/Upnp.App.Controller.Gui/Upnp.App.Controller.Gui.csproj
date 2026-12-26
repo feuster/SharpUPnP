@@ -15,6 +15,9 @@
   <ItemGroup>
     <AvaloniaXaml Include="..\Shared\Theme.axaml" Link="Theme.axaml" />
     <Compile Include="..\Shared\ThemeWindows.cs" Link="ThemeWindows.cs" />
+    <Compile Include="..\Shared\Languages.cs" Link="Languages.cs" />
+    <EmbeddedResource Include="..\Shared\lang\*.json" LogicalName="lang/%(Filename).json" />
+    <Compile Include="..\Upnp.App.MediaPlayer\Tr.cs" Link="Tr.cs" />
     <AvaloniaResource Include="..\..\assets\icons\Upnp.App.Controller.ico" Link="Assets\icon.ico" />
     <Compile Include="..\Upnp.App.MediaPlayer\Views\SeekSlider.cs" Link="SeekSlider.cs" />
     <Compile Include="..\Upnp.App.MediaPlayer\ViewModels\Text.cs" Link="Text.cs" />

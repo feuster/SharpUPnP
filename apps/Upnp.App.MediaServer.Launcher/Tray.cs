@@ -57,7 +57,7 @@ internal static class Tray
             try
             {
                 var code = await InstalledService.RunElevatedAsync(service.Program, ["service", verb]);
-                icon.ToolTipText = code == 0 ? Title : $"{Title}: service {verb} failed (code {code})";
+                icon.ToolTipText = code == 0 ? Title : $"{Title}: {L.F("service {0} failed (code {1})", verb, code)}";
             }
             // The rights were refused: nothing changes.
             catch (Win32Exception e)
@@ -73,20 +73,20 @@ internal static class Tray
             return item;
         }
 
-        var page = Item("Open web page",
+        var page = Item(L.T("Open web page"),
             () => Open(InstalledService.Find()?.Page(InstalledService.LanAddress())));
-        var copy = Item("Copy address", async () =>
+        var copy = Item(L.T("Copy address"), async () =>
         {
             if (InstalledService.Find()?.Address(InstalledService.LanAddress()) is { } address
                 && hidden.Clipboard is { } clipboard)
                 await clipboard.SetTextAsync(address);
         });
-        var start = Item("Start service", () => Service("start"));
-        var stop = Item("Stop service", () => Service("stop"));
+        var start = Item(L.T("Start service"), () => Service("start"));
+        var stop = Item(L.T("Stop service"), () => Service("stop"));
         icon.Menu = new NativeMenu
         {
-            page, copy, new NativeMenuItemSeparator(), Item("Settings...", Settings), start, stop,
-            new NativeMenuItemSeparator(), Item("Exit", () => desktop.Shutdown()),
+            page, copy, new NativeMenuItemSeparator(), Item(L.T("Settings..."), Settings), start, stop,
+            new NativeMenuItemSeparator(), Item(L.T("Exit"), () => desktop.Shutdown()),
         };
         icon.Clicked += (_, _) => Settings();
 

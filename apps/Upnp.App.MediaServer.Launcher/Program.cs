@@ -19,6 +19,7 @@ internal static class Program
             if (!first) return 0;
         }
         using var held = only;
+        L.Use(L.Saved());
         return AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
     }
 }
