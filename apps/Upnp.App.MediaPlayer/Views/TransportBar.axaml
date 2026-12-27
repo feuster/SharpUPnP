@@ -27,7 +27,9 @@
         <PathIcon Data="{StaticResource nextIcon}" Width="14" Height="14" />
       </Button>
       <Button Content="{Binding Transport.RepeatLabel}" Command="{Binding Transport.RepeatCommand}"
-              ToolTip.Tip="{l:Tr 'Repeat off, one track, all'}" />
+              ToolTip.Tip="{l:Tr 'Repeat off, one track, all'}" IsVisible="{Binding Transport.ShowsRepeat}" />
+      <ToggleButton Content="{l:Tr 'Slideshow'}" IsChecked="{Binding Transport.IsSliding, Mode=OneWay}"
+                    Command="{Binding Transport.SlideshowCommand}" IsVisible="{Binding Transport.CanSlide}" />
       <ToggleButton Content="{l:Tr 'Mute'}" ToolTip.Tip="{l:Tr 'Ctrl+M'}" IsChecked="{Binding Transport.IsMuted, Mode=OneWay}"
                     Command="{Binding Transport.MuteCommand}" />
       <!-- Its own height keeps the focus ring around the track; the margin gives it the height of the buttons. -->

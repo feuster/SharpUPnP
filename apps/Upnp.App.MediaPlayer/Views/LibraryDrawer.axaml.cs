@@ -24,6 +24,7 @@ public sealed partial class LibraryDrawer : UserControl
         };
         // Who presses it is at the button, not in the list.
         this.FindControl<Button>("Refresh")!.Click += (_, _) => _refocus = false;
+        this.FindControl<Button>("Slideshow")!.Click += (_, _) => _ = SlideshowAsync();
         entries.DoubleTapped += (_, e) =>
         {
             // Not the scroll bar or the empty space below the list.
@@ -42,6 +43,14 @@ public sealed partial class LibraryDrawer : UserControl
     {
         _refocus = entry.IsFolder;
         (DataContext as Screen)?.Library.OpenCommand.Execute(entry);
+    }
+
+    // Plays the listed pictures from the first and starts the slideshow. What fails is shown by the two view models.
+    private async Task SlideshowAsync()
+    {
+        if (DataContext is not Screen { Library.FirstPicture: { } first } screen) return;
+        await screen.Library.OpenCommand.ExecuteAsync(first);
+        await screen.Transport.StartSlideshowAsync();
     }
 
     private void Back()

@@ -76,6 +76,25 @@ public sealed class LibraryViewModelTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Pictures_make_a_queue_of_their_own()
+    {
+        static DidlItem Picture(string id) => new(id, "0", id, "object.item.imageItem.photo",
+            [new(new($"http://host/{id}.jpg"), new("http-get", "*", "image/jpeg", "*"))]);
+        var library = Library(Server((_, _) => Answer(Picture("a"), Song("s", "Song", "http://host/a.mp3"), Picture("b"))));
+        await library.RefreshCommand.ExecuteAsync(null);
+        await library.OpenCommand.ExecuteAsync(library.Entries[0]);
+        Assert.True(library.HasPictures);
+        Assert.Same(library.Entries[0], library.FirstPicture);
+        using var transport = new TransportViewModel(_control, a => a());
+        await library.OpenCommand.ExecuteAsync(library.FirstPicture);
+        await transport.StartSlideshowAsync();
+        Assert.True(transport.IsSliding);
+        await library.OpenCommand.ExecuteAsync(library.Entries[2]);
+        Assert.Equal(2, _control.State.Tracks);
+        Assert.Equal(2, _control.State.Track);
+    }
+
+    [Fact]
     public async Task What_is_not_on_the_web_is_not_played()
     {
         var library = Library(Server((_, _) => Answer(Song("2", "Local", "file:///etc/passwd"))));

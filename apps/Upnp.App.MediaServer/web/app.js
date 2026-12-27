@@ -311,16 +311,27 @@ const trackName = (track, fallback) => (track.title || fallback) + (track.langua
 
 // A converted stream has no length and cannot be sought in: the page keeps the time and asks for a new
 // stream from wherever the viewer wants to be. It returns the controls for that. A file the browser plays
-// itself ("direct") gets them too when it has subtitles, which the page draws itself.
+// itself ("direct") gets them too when it has subtitles, which the page draws itself, and on phones.
 function converted(media, item, about, box, fail, direct = false) {
-  const seconds = about.seconds;
+  // Null for radio, TV and a server that converts nothing.
+  about ||= {};
+  // What played it before may have something of its own to end, as hls.js has.
+  const before = endings.get(media);
+  // 0 for a broadcast: there is no end to show and nowhere to go to.
+  const length = () => {
+    if (!direct) return about.seconds;
+    const known = about.seconds || media.duration;
+    return !isHls(item) && Number.isFinite(known) ? known : 0;
+  };
   let from = 0, track = 0;
   const playing = element('button', { type: 'button', textContent: tr('Pause') });
-  const bar = element('input', { type: 'range', min: 0, max: Math.floor(seconds), value: 0, ariaLabel: tr('Position') });
+  const bar = element('input', { type: 'range', min: 0, value: 0, ariaLabel: tr('Position') });
   const time = element('span', { className: 'time' });
-  const volume = element('input', { type: 'range', className: 'volume', min: 0, max: 1, step: .05,
+  const volume = element('input', { type: 'range', min: 0, max: 1, step: .05,
     value: media.volume, ariaLabel: tr('Volume') });
-  const controls = element('div', { className: 'controls' }, playing, bar, time, volume);
+  // Named, so that it is not taken for the position.
+  const loud = element('label', { className: 'volume' }, element('span', { textContent: tr('Volume') }), volume);
+  const controls = element('div', { className: 'controls' }, playing, bar, time, loud);
   const tracks = !direct && about.tracks?.length > 1 ? element('select', { ariaLabel: tr('Audio track') },
     ...about.tracks.map((t, i) => element('option', { value: i, textContent: trackName(t, tr('Audio {0}', i + 1)) }))) : null;
   if (tracks) controls.append(tracks);
@@ -360,11 +371,20 @@ function converted(media, item, about, box, fail, direct = false) {
     full.onclick = fullScreen;
     controls.append(full);
   }
-  const position = () => Math.min(seconds || media.duration, from + media.currentTime);
-  const tell = at => { time.textContent = duration(Math.floor(at)) + ' / ' + duration(Math.floor(seconds)); };
+  const position = () => Math.min(length() || (direct ? Infinity : media.duration), from + media.currentTime);
+  const tell = at => {
+    const end = length();
+    time.textContent = duration(Math.floor(at)) + (end ? ' / ' + duration(Math.floor(end)) : '');
+  };
+  const measure = () => {
+    const end = length();
+    bar.hidden = !end;
+    bar.max = Math.floor(end || 0);
+  };
+  measure();
   const go = at => {
     if (direct) return;
-    from = Math.max(0, Math.min(at, seconds - 1));
+    from = Math.max(0, Math.min(at, about.seconds - 1));
     // A new source has no size until its start arrives, and the player would shrink meanwhile.
     if (media.videoWidth) {
       const { width, height } = media.getBoundingClientRect();
@@ -416,7 +436,7 @@ function converted(media, item, about, box, fail, direct = false) {
       : tr('This file cannot be converted. Download it and open it with another program.'));
   };
   media.onended = () => {
-    if (seconds - position() > 5) return broken();
+    if (about.seconds - position() > 5) return broken();
     playing.textContent = tr('Play');
     ended(item);
   };
@@ -427,11 +447,14 @@ function converted(media, item, about, box, fail, direct = false) {
   };
   endings.set(media, () => {
     media.onplay = media.onpause = media.ontimeupdate = media.onloadedmetadata = media.onended = media.onerror = null;
+    media.ondurationchange = null;
     forget();
     caption.remove();
     controls.remove();
+    before?.();
   });
   if (direct) {
+    media.ondurationchange = measure;
     media.onended = () => { playing.textContent = tr('Play'); ended(item); };
     media.onerror = () => fail('');
     playing.textContent = media.paused ? tr('Play') : tr('Pause');
@@ -474,24 +497,74 @@ function ended(item) {
   else skip(1);
 }
 
+// Pictures one after the other, each for the chosen time from the moment it is there.
+let sliding = false, slide = 0, slideSeconds = 5, coming = null;
+try { slideSeconds = Number(localStorage.getItem('slideSeconds')) || 5; } catch { /* storage may be blocked */ }
+const slideChoices = [3, 5, 10, 15, 30, 60];
+if (!slideChoices.includes(slideSeconds)) slideSeconds = 5;
+$('slide-seconds').append(...slideChoices.map(seconds => element('option', { value: seconds, textContent: seconds })));
+$('slide-seconds').value = slideSeconds;
+$('slide-seconds').onchange = () => {
+  slideSeconds = Number($('slide-seconds').value);
+  try { localStorage.setItem('slideSeconds', slideSeconds); } catch { /* as above */ }
+};
+
+function waitSlide() {
+  clearTimeout(slide);
+  if (!sliding) return;
+  slide = setTimeout(() => {
+    // The dialog tells of its closing a moment late.
+    if (!viewer.open) return;
+    if (target(1) >= 0) return skip(1);
+    sliding = false;
+    showQueue();
+  }, slideSeconds * 1000);
+}
+
+$('slides').onclick = () => {
+  sliding = !sliding;
+  // Started on the last one, it begins again at the first.
+  if (sliding && target(1) < 0) { queue.index = 0; return open(queue.list[0]); }
+  showQueue();
+  waitSlide();
+};
+
+// From the list, without opening a picture first.
+const listedPictures = () => listed.filter(item => !item.folder && kindOf(item) === 'image');
+$('slides-start').onclick = () => {
+  const [first] = listedPictures();
+  enqueue(first);
+  sliding = true;
+  open(first);
+};
+
 function showQueue() {
+  const pictures = !!queue?.list.length && kindOf(queue.list[0]) === 'image';
+  // A picture is not repeated by itself: for a slideshow "one" is the same as "off".
+  const mode = pictures && repeat === 'one' ? 'off' : repeat;
+  $('slides').hidden = !pictures || queue.list.length < 2;
+  $('slides').ariaPressed = String(sliding);
+  viewer.querySelector('[data-repeat]').hidden = pictures && !sliding;
   for (const button of document.querySelectorAll('[data-skip]')) button.disabled = target(Number(button.dataset.skip)) < 0;
-  for (const button of document.querySelectorAll('[data-repeat]')) button.textContent = tr(repeatLabels[repeat] ?? repeatLabels.off);
+  for (const button of document.querySelectorAll('[data-repeat]')) button.textContent = tr(repeatLabels[mode] ?? repeatLabels.off);
 }
 
 for (const button of document.querySelectorAll('[data-skip]')) button.onclick = () => skip(Number(button.dataset.skip));
 for (const button of document.querySelectorAll('[data-repeat]')) {
   button.onclick = () => {
-    repeat = repeats[repeat] || 'off';
+    repeat = sliding ? (repeat === 'all' ? 'off' : 'all') : repeats[repeat] || 'off';
     try { localStorage.setItem('repeat', repeat); } catch { /* as above */ }
     showQueue();
   };
 }
 
 function open(item) {
-  showQueue();
-  clearStage();
   const kind = kindOf(item);
+  if (kind !== 'image') sliding = false;
+  showQueue();
+  // In a slideshow the picture stays until the next one is there.
+  const held = sliding && !!stage.querySelector('img');
+  if (held) clearTimeout(slide); else clearStage();
   if (kind === 'audio') return listen(item);
   if (framing) framing();
   audio.pause();
@@ -499,15 +572,24 @@ function open(item) {
   Object.assign($('viewer-download'), { href: link(item.url), download: fileName(item), hidden: isStream(item) });
   if (!viewer.open) viewer.showModal();
   if (kind === 'image') {
-    const image = element('img', { alt: item.title });
-    image.onerror = () => failed(stage, item);
+    const image = element('img', { alt: item.title, className: sliding ? 'appear' : '' });
+    coming = image;
+    // Not for one that was given up meanwhile.
+    image.onload = () => {
+      if (coming !== image) return;
+      if (held) stage.replaceChildren(image);
+      waitSlide();
+    };
+    image.onerror = () => { if (coming === image) { failed(stage, item); waitSlide(); } };
     image.src = link(item.url);
-    stage.replaceChildren(image);
+    if (!held) stage.replaceChildren(image);
   } else watch(item);
 }
 
 // Lets go of what the viewer played before.
 function clearStage() {
+  clearTimeout(slide);
+  coming = null;
   const video = stage.querySelector('video');
   if (video) {
     stopConverted(video);
@@ -556,11 +638,40 @@ async function playChannel(video, item) {
   endings.set(video, () => { tracks.hidden = true; tracks.onchange = null; tracks.replaceChildren(); hls.destroy(); });
   hls.loadSource(link(item.url));
   hls.attachMedia(video);
+  // hls.js tells of its own failures.
+  if (ownControls()) video.addEventListener('loadedmetadata', () => {
+    if (!endings.has(video)) return;
+    video.controls = false;
+    stage.append(converted(video, item, null, stage, () => {}, true));
+  }, { once: true });
 }
+
+// One volume for the sound and every video.
+let loudness = 1;
+
+function heard(media) {
+  loudness = audio.volume = media.volume;
+  for (const slider of document.querySelectorAll('.volume input')) slider.value = loudness;
+}
+
+audio.onvolumechange = () => heard(audio);
+
+// An iPhone takes no volume from a page, only from its buttons: no slider that does nothing. Asked a moment later,
+// as some versions take it at first.
+const probe = new Audio();
+probe.volume = .5;
+let fixedVolume = probe.volume !== .5;
+setTimeout(() => document.body.classList.toggle('fixed-volume', fixedVolume = probe.volume !== .5), 100);
+
+// Phones and touch screens get the page's controls for every file: the browser's have no volume there, and nothing
+// can be put into them. An iPhone keeps them, it needs them for full screen.
+const ownControls = () => !fixedVolume && matchMedia('(max-width: 40rem), (pointer: coarse)').matches;
 
 // Plays the file as it is, unless the browser cannot: then converted, if the server can.
 async function watch(item) {
   const video = element('video', { controls: true, autoplay: true, playsInline: true });
+  video.volume = loudness;
+  video.onvolumechange = () => heard(video);
   stage.replaceChildren(video);
   if (isHls(item) && !video.canPlayType('application/vnd.apple.mpegurl')) return playChannel(video, item);
   video.onended = () => ended(item);
@@ -578,11 +689,14 @@ async function watch(item) {
   video.onloadedmetadata = () => {
     if (!video.videoWidth && about) { video.onerror = null; convert(); }
     // Subtitles need the page's own controls; without full screen for them (iPhone) the browser's stay.
-    else if (about?.subtitles?.length && about.seconds && document.fullscreenEnabled) {
+    else if (ownControls() || (about?.subtitles?.length && about.seconds && document.fullscreenEnabled)) {
       video.onloadedmetadata = null;
       video.controls = false;
       // What fails while playing is still converted.
-      stage.append(converted(video, item, about, stage, () => { stopConverted(video); convert(); }, true));
+      stage.append(converted(video, item, about, stage, () => {
+        stopConverted(video);
+        if (about) convert(); else failed(stage, item);
+      }, true));
     }
   };
   video.src = link(item.url);
@@ -607,11 +721,22 @@ async function listen(item) {
   };
   const convert = () => {
     audio.controls = false;
-    $('dock-close').before(converted(audio, item, about, null, fail));
+    audio.after(converted(audio, item, about, null, fail));
   };
   if (about?.convert) return convert();
-  audio.onerror = () => about ? convert() : fail(isStream(item) ? tr('{0} cannot be played.', item.title) : '');
+  const unplayable = () => {
+    if (about) { stopConverted(audio); convert(); }
+    else fail(isStream(item) ? tr('{0} cannot be played.', item.title) : '');
+  };
+  audio.onerror = unplayable;
   audio.onended = () => ended(item);
+  audio.onloadedmetadata = () => {
+    audio.onloadedmetadata = null;
+    // Not before: what never loads keeps the browser's controls.
+    if (!ownControls()) return;
+    audio.controls = false;
+    audio.after(converted(audio, item, about, null, unplayable, true));
+  };
   audio.src = link(item.url);
   audio.play().catch(() => {});
 }
@@ -619,13 +744,14 @@ async function listen(item) {
 $('viewer-close').onclick = () => viewer.close();
 viewer.onclose = () => {
   if (document.fullscreenElement) document.exitFullscreen();
+  sliding = false;
   clearStage();
   nextFrame();
 };
 $('dock-close').onclick = () => {
   listening++;
   stopConverted(audio);
-  audio.onerror = audio.onended = null;
+  audio.onerror = audio.onended = audio.onloadedmetadata = null;
   audio.removeAttribute('src');
   audio.load();
   dock.hidden = true;
@@ -677,6 +803,7 @@ async function load() {
     listed.push(...page.items);
     items.append(...page.items.map(card));
     shown += page.items.length;
+    $('slides-start').hidden = listedPictures().length < 2;
     more.hidden = page.items.length === 0 || shown >= page.total;
     status.textContent = page.total > 0 ? ''
       : searched === null ? tr('Nothing here yet. The server may still be reading its folders.') : tr('No title contains this.');
@@ -719,6 +846,7 @@ async function show() {
   if (framing) framing();
   frames = [];
   items.replaceChildren();
+  $('slides-start').hidden = true;
   if (viewer.open) viewer.close();
   scrollTo(0, 0);
   await load();

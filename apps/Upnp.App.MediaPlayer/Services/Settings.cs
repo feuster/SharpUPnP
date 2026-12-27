@@ -3,13 +3,53 @@ using Upnp.Core;
 
 namespace Upnp.App.MediaPlayer.Services;
 
-/// <summary>What the user set: the device's name.</summary>
+/// <summary>What the user set: the device's name and how long a slideshow shows a picture.</summary>
 public static class Settings
 {
     private const int MaxName = 64;
 
-    private static string File => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ProductInfo.Name, "mediaplayer-name.txt");
+    private static string Folder => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ProductInfo.Name);
+    private static string File => Path.Combine(Folder, "mediaplayer-name.txt");
+    private static string SlideFile => Path.Combine(Folder, "mediaplayer-slideshow.txt");
+
+    /// <summary>The seconds a picture of a slideshow can stay.</summary>
+    public static IReadOnlyList<int> SlideChoices { get; } = [3, 5, 10, 15, 30, 60];
+
+    private static int? _slideSeconds;
+
+    public static int SlideSeconds => _slideSeconds ??= LoadSlideSeconds();
+
+    private static int LoadSlideSeconds()
+    {
+        try
+        {
+            if (System.IO.File.Exists(SlideFile) && int.TryParse(System.IO.File.ReadAllText(SlideFile), out var seconds)
+                && SlideChoices.Contains(seconds)) return seconds;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            UpnpDiagnostics.Report(e);
+        }
+        return 5;
+    }
+
+    /// <summary>Returns why it could not be saved, else null.</summary>
+    public static string? SaveSlideSeconds(int seconds)
+    {
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            System.IO.File.WriteAllText(SlideFile, seconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            _slideSeconds = seconds;
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            UpnpDiagnostics.Report(e);
+            return e.Message;
+        }
+    }
 
     public static string? LoadName()
     {

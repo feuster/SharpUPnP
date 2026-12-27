@@ -72,6 +72,12 @@ public sealed class LibraryViewModel : ObservableObject
     public string Message { get => _message; private set => SetProperty(ref _message, L.T(value)); }
     public bool CanGoBack => _path.Count > 0;
 
+    /// <summary>Where a slideshow of what is listed begins; null with fewer than two pictures.</summary>
+    public LibraryEntry? FirstPicture =>
+        Entries.Where(e => e.IsImage && Playable(e) is not null).Take(2).ToList() is [var first, _] ? first : null;
+
+    public bool HasPictures => FirstPicture is not null;
+
     /// <summary>How long a list may take, all its pages together.</summary>
     public TimeSpan Limit { get; init; } = TimeSpan.FromMinutes(2);
     public string Path => string.Join(" / ", _path.Reverse().Select(e => e.Title));
@@ -166,6 +172,7 @@ public sealed class LibraryViewModel : ObservableObject
         Entries = entries;
         IsBusy = busy;
         Message = message;
+        OnPropertyChanged(nameof(HasPictures));
     }
 
     private async Task BrowseAsync(LibraryEntry folder)
@@ -184,6 +191,7 @@ public sealed class LibraryViewModel : ObservableObject
                 if (listing != _listing) return;
                 foreach (var o in page)
                     entries.Add(new(Short(o.Title), o is DidlContainer, folder.Server, o));
+                OnPropertyChanged(nameof(HasPictures));
             }
             if (listing == _listing && entries.Count == 0) Message = "This folder is empty.";
         }
@@ -227,24 +235,16 @@ public sealed class LibraryViewModel : ObservableObject
         try
         {
             // Through the control, so that connected controllers hear of it.
-            if (Runs(chosen))
+            // What is listed now of the same sort, from the chosen one on: a list that still loads gives what it has.
+            // Pictures make a queue of their own, to leaf through and to run as a slideshow.
+            var queue = new List<QueueEntry>();
+            var index = 0;
+            foreach (var listed in Entries.ToList())
             {
-                // What is listed now, from the chosen one on: a list that still loads gives what it has.
-                var queue = new List<QueueEntry>();
-                var index = 0;
-                foreach (var listed in Entries.ToList())
-                {
-                    if (listed == entry) index = queue.Count;
-                    if (Playable(listed) is { } playable && Runs(playable)) queue.Add(playable);
-                }
-                await _control.PlayQueueAsync(queue, index, CancellationToken.None);
+                if (listed == entry) index = queue.Count;
+                if (Playable(listed) is { } playable && Runs(playable) == Runs(chosen)) queue.Add(playable);
             }
-            else
-            {
-                // A picture stays until something else is chosen.
-                await _control.SetUriAsync(chosen.Uri, DidlLiteSerializer.Write([chosen.Item!]), CancellationToken.None);
-                await _control.PlayAsync(CancellationToken.None);
-            }
+            await _control.PlayQueueAsync(queue, index, CancellationToken.None);
         }
         catch (UpnpException e)
         {

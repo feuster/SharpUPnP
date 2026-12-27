@@ -16,6 +16,9 @@ public sealed partial class SettingsWindow : Window
         var language = this.FindControl<ComboBox>("LanguageChoice")!;
         language.ItemsSource = L.All.Select(l => l.Name).ToList();
         language.SelectedIndex = L.All.Select(l => l.Id).ToList().IndexOf(L.Saved());
+        var slide = this.FindControl<ComboBox>("SlideChoice")!;
+        slide.ItemsSource = Settings.SlideChoices;
+        slide.SelectedItem = Settings.SlideSeconds;
     }
 
     public SettingsWindow(string name) : this() => this.FindControl<TextBox>("DeviceName")!.Text = name;
@@ -24,7 +27,8 @@ public sealed partial class SettingsWindow : Window
     {
         var language = L.All[Math.Max(0, this.FindControl<ComboBox>("LanguageChoice")!.SelectedIndex)].Id;
         if ((Settings.SaveName(this.FindControl<TextBox>("DeviceName")!.Text) ?? L.Save(language)
-            ?? ThemeWindows.Keep(_theme)) is { } error)
+            ?? ThemeWindows.Keep(_theme)
+            ?? Settings.SaveSlideSeconds((int)this.FindControl<ComboBox>("SlideChoice")!.SelectedItem!)) is { } error)
             this.FindControl<TextBlock>("Error")!.Text = error;
         else Close();
     }

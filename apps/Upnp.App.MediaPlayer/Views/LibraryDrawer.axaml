@@ -19,6 +19,7 @@
         <Button Content="{l:Tr 'Back'}" Command="{Binding Library.BackCommand}" IsEnabled="{Binding Library.CanGoBack}" />
         <Button Name="Refresh" Content="{l:Tr 'Refresh'}" Command="{Binding Library.RefreshCommand}" />
       </StackPanel>
+      <Button Name="Slideshow" Content="{l:Tr 'Slideshow'}" IsVisible="{Binding Library.HasPictures}" />
       <TextBlock Text="{Binding Library.Path}" TextTrimming="CharacterEllipsis" Classes="muted"
                  IsVisible="{Binding Library.Path, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding Library.IsBusy}" AutomationProperties.Name="{l:Tr 'Loading'}" />

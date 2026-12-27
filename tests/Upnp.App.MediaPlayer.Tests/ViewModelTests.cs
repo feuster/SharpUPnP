@@ -1,3 +1,4 @@
+using Upnp.Core;
 using System.Net;
 using Microsoft.Extensions.Logging;
 using Upnp.App.MediaPlayer.Services;
@@ -184,6 +185,39 @@ public sealed class ViewModelTests : IAsyncDisposable
         await control.SetUriAsync(new("http://host/good.mp3"), null, Ct);
         await control.PlayAsync(Ct);
         Assert.Equal("", transport.Message);
+    }
+
+    [Fact]
+    public async Task A_slideshow_goes_through_the_pictures_and_ends_after_the_last()
+    {
+        var time = new Clock();
+        using var transport = new TransportViewModel(_control, a => a(), time: time);
+        QueueEntry Picture(string name) => new(new($"http://host/{name}.jpg"),
+            new DidlItem(name, "0", name, "object.item.imageItem.photo", []));
+        await _control.PlayQueueAsync([Picture("a"), Picture("b")], 0, Ct);
+        Assert.True(transport.CanSlide);
+        Assert.False(transport.ShowsRepeat);
+        await transport.SlideshowCommand.ExecuteAsync(null);
+        Assert.True(transport.ShowsRepeat);
+        transport.Tick();
+        Assert.Equal(1, _control.State.Track);
+        time.Seconds += 61;
+        transport.Tick();
+        // Waits for the skip, which runs behind the commands before it.
+        await _control.SetVolumeAsync(50, Ct);
+        Assert.Equal(2, _control.State.Track);
+        Assert.True(transport.IsSliding);
+        await _control.PlayAsync(Ct);
+        time.Seconds += 61;
+        transport.Tick();
+        Assert.False(transport.IsSliding);
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        public long Seconds;
+        public override long TimestampFrequency => 1;
+        public override long GetTimestamp() => Seconds;
     }
 
     [Fact]

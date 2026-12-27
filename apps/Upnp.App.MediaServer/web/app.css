@@ -63,6 +63,7 @@ button, .action, .bar select {
 button:hover, .action:hover { border-color: var(--accent); }
 button:disabled { opacity: .4; cursor: default; }
 #more { display: block; margin: 2rem auto 0; }
+#slides-start { margin-bottom: 1rem; }
 
 dialog {
   margin: auto; width: min(70rem, 96vw); max-height: 94vh; padding: 0; border: 1px solid var(--line);
@@ -93,10 +94,11 @@ dialog::backdrop { background: rgb(0 0 0 / .75); }
 #stage video, #stage img { max-width: 100%; max-height: calc(94vh - 4.5rem); }
 .controls { display: flex; flex-wrap: wrap; gap: .5rem .8rem; align-items: center; width: 100%; padding: .6rem 1rem; background: var(--surface); color: var(--ink); }
 .controls input[type=range] { flex: 3 1 10rem; min-width: 0; accent-color: var(--accent); }
-.controls input.volume { flex: 0 1 6rem; }
+.controls .volume { display: flex; flex: 0 1 12rem; min-width: 0; align-items: center; gap: .5rem; font-size: .9rem; }
+.controls .volume input { flex: 1; min-width: 4rem; }
 .time { font-variant-numeric: tabular-nums; font-size: .9rem; }
 #dock .controls { flex: 2 1 16rem; width: auto; padding: 0; }
-.full[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--ground); }
+.full[aria-pressed=true], #slides[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--ground); }
 .art.video, .art.image, .art.audio { touch-action: manipulation; }
 #stage:fullscreen { grid-template: 100% / 100%; gap: 0; position: relative; }
 #stage:fullscreen:not(.awake) { cursor: none; }
@@ -108,12 +110,28 @@ dialog::backdrop { background: rgb(0 0 0 / .75); }
 #stage:fullscreen .caption { font-size: max(1rem, min(5vh, 3.5vw)); }
 #stage:fullscreen video, #stage:fullscreen video:not([controls]), #stage:fullscreen img { width: 100% !important; height: 100% !important; min-height: 0; max-height: none; object-fit: contain; }
 #stage video:not([controls]) { max-height: calc(94vh - 8.5rem); }
+/* The buttons above the picture take three rows there. */
+@media (max-width: 40rem) { #stage video, #stage img { max-height: calc(94vh - 9.5rem); } }
+/* A picture of a slideshow comes up out of the black. */
+@media (prefers-reduced-motion: no-preference) { #stage img.appear { animation: appear .8s ease-in; } }
+@keyframes appear { from { opacity: 0; } }
+/* And the page's controls below a video two or three. */
+@media (max-width: 40rem) { #stage video:not([controls]) { max-height: calc(94vh - 18rem); } }
 .problem { padding: 2rem 1rem 0; text-align: center; max-width: 32rem; }
 #stage .action { margin-bottom: 2rem; }
 
 #dock {
   position: fixed; inset: auto 0 0 0; display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center;
   padding: .8rem clamp(1rem, 4vw, 2.5rem); background: var(--surface); border-top: 3px solid var(--audio);
+}
+.fixed-volume .controls .volume { display: none; }
+@media (max-width: 40rem), (pointer: coarse) {
+  .controls button, .controls select, .controls input[type=range] { min-height: 2.75rem; }
+  .controls > input[type=range] { flex-basis: 6rem; }
+  .controls .volume { flex: 1 1 10rem; }
+  #dock .controls { flex-basis: 100%; }
+  /* The dock takes more rows there: the end of the list stays in reach. */
+  body:has(#dock:not([hidden])) { padding-bottom: 17rem; }
 }
 #dock-title { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 #audio { flex: 2 1 16rem; min-width: 0; }

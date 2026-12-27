@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Upnp.App.MediaPlayer.Services;
 using Upnp.Client;
 using Upnp.Core;
 
@@ -15,12 +16,19 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
     private double _position, _duration;
     private int _volume;
     private string _message = "";
+    private readonly TimeProvider _time;
+    private bool _sliding;
+    // Since when the picture of a slideshow is seen.
+    private long _shownAt;
+    private Uri? _shown;
 
     private readonly ITracks? _tracks;
     private bool _filling;
 
-    public TransportViewModel(IMediaRendererControl control, Action<Action> post, ITracks? tracks = null)
+    public TransportViewModel(IMediaRendererControl control, Action<Action> post, ITracks? tracks = null,
+        TimeProvider? time = null)
     {
+        _time = time ?? TimeProvider.System;
         _control = control;
         _post = post;
         _tracks = tracks;
@@ -38,7 +46,12 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
         });
         PlayPauseCommand = new AsyncRelayCommand(() =>
             RunAsync(IsPlaying ? _control.PauseAsync : _control.PlayAsync));
-        StopCommand = new AsyncRelayCommand(() => RunAsync(_control.StopAsync));
+        StopCommand = new AsyncRelayCommand(() =>
+        {
+            IsSliding = false;
+            return RunAsync(_control.StopAsync);
+        });
+        SlideshowCommand = new AsyncRelayCommand(ToggleSlideshowAsync);
         MuteCommand = new AsyncRelayCommand(() => RunAsync(ct => _control.SetMuteAsync(!_control.State.Mute, ct)));
         PreviousCommand = new AsyncRelayCommand(() => RunAsync(ct => _control.SkipAsync(-1, ct)),
             // Another press overtakes a track that is still loading.
@@ -46,7 +59,7 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
         NextCommand = new AsyncRelayCommand(() => RunAsync(ct => _control.SkipAsync(1, ct)),
             () => _control.State.HasNext, AsyncRelayCommandOptions.AllowConcurrentExecutions);
         RepeatCommand = new AsyncRelayCommand(() => RunAsync(ct =>
-            _control.SetRepeatAsync((RepeatMode)(((int)_control.State.Repeat + 1) % 3), ct)));
+            _control.SetRepeatAsync(NextRepeat(), ct)));
         control.StateChanged += OnState;
         Apply();
     }
@@ -88,9 +101,63 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
     public IAsyncRelayCommand NextCommand { get; }
     /// <summary>Goes through off, one and all.</summary>
     public IAsyncRelayCommand RepeatCommand { get; }
+    /// <summary>Starts or ends going through the pictures of the queue by itself.</summary>
+    public IAsyncRelayCommand SlideshowCommand { get; }
+
+    private bool IsPicture =>
+        _control.State.Metadata?.UpnpClass.StartsWith("object.item.imageItem", StringComparison.Ordinal) == true;
+
+    public bool CanSlide => IsPicture && _control.State.Tracks > 1;
+
+    /// <summary>A picture by itself is not repeated, only a slideshow is.</summary>
+    public bool ShowsRepeat => !IsPicture || IsSliding;
+
+    public bool IsSliding
+    {
+        get => _sliding;
+        private set
+        {
+            if (!SetProperty(ref _sliding, value)) return;
+            _shownAt = _time.GetTimestamp();
+            OnPropertyChanged(nameof(ShowsRepeat));
+        }
+    }
+
+    // Repeating one picture would hold a slideshow: for pictures there are only off and all.
+    private RepeatMode NextRepeat() => IsPicture
+        ? _control.State.Repeat == RepeatMode.All ? RepeatMode.Off : RepeatMode.All
+        : (RepeatMode)(((int)_control.State.Repeat + 1) % 3);
+
+    /// <summary>Starts a slideshow of the queue of pictures that plays; one that runs goes on.</summary>
+    public Task StartSlideshowAsync() => IsSliding || !CanSlide ? Task.CompletedTask : ToggleSlideshowAsync();
+
+    private async Task ToggleSlideshowAsync()
+    {
+        IsSliding = !IsSliding;
+        if (!IsSliding) return;
+        var state = _control.State;
+        // Started on the last one, it begins again at the first.
+        if (!state.HasNext) await RunAsync(ct => _control.SkipAsync(1 - state.Track, ct));
+        if (_control.State.Transport != TransportState.Playing) await RunAsync(_control.PlayAsync);
+    }
+
+    private void Slide()
+    {
+        if (!IsSliding) return;
+        var state = _control.State;
+        // Paused or still loading does not count. A broken picture does, or it would hold the slideshow.
+        if (state.Transport != TransportState.Playing && !state.Failed) _shownAt = _time.GetTimestamp();
+        else if (_time.GetElapsedTime(_shownAt) >= TimeSpan.FromSeconds(Settings.SlideSeconds))
+        {
+            _shownAt = _time.GetTimestamp();
+            if (state.HasNext) _ = RunAsync(ct => _control.SkipAsync(1, ct));
+            else IsSliding = false;
+        }
+    }
 
     public string RepeatLabel => L.T(_control.State.Repeat switch
     {
+        RepeatMode.One when IsPicture => "Repeat: off",
         RepeatMode.One => "Repeat: one",
         RepeatMode.All => "Repeat: all",
         _ => "Repeat: off",
@@ -186,6 +253,7 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
     public void Tick()
     {
         if (!_seeking) Position = _control.Position.TotalSeconds;
+        Slide();
     }
 
     public void Dispose() => _control.StateChanged -= OnState;
@@ -202,11 +270,16 @@ public sealed class TransportViewModel : ObservableObject, IDisposable
         SetProperty(ref _volume, state.Volume, nameof(Volume));
         Duration = state.Duration?.TotalSeconds ?? 0;
         OnPropertyChanged(nameof(RepeatLabel));
+        OnPropertyChanged(nameof(CanSlide));
+        OnPropertyChanged(nameof(ShowsRepeat));
+        if (!CanSlide) IsSliding = false;
+        // Another picture, also one that was skipped to by hand, gets its full time.
+        if (_shown != state.Uri) (_shown, _shownAt) = (state.Uri, _time.GetTimestamp());
         PreviousCommand.NotifyCanExecuteChanged();
         NextCommand.NotifyCanExecuteChanged();
         if (state.Failed && state.Transport == TransportState.Stopped) Message = Failed;
         else if (Message == L.T(Failed)) Message = "";
-        Tick();
+        if (!_seeking) Position = _control.Position.TotalSeconds;
     }
 
     private async Task RunAsync(Func<CancellationToken, Task> command)

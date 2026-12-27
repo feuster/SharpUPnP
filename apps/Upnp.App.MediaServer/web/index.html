@@ -34,6 +34,7 @@
       <p id="manage-status" role="status"></p>
     </div>
     <p id="status" role="status"></p>
+    <button type="button" id="slides-start" hidden>Slideshow</button>
     <ul id="items"></ul>
     <button id="more" type="button" hidden>Show more</button>
   </main>
@@ -51,6 +52,7 @@
     <h2 id="settings-title">Settings</h2>
     <label>Theme <select id="theme"></select></label>
     <label>Language <select id="language"></select></label>
+    <label>Seconds per picture <select id="slide-seconds"></select></label>
     <button type="button" id="settings-close">Close</button>
   </dialog>
 
@@ -71,6 +73,7 @@
       <select id="viewer-tracks" aria-label="Audio track" hidden></select>
       <button type="button" data-skip="-1" aria-label="Previous track">⏮</button>
       <button type="button" data-skip="1" aria-label="Next track">⏭</button>
+      <button type="button" id="slides" aria-pressed="false" hidden>Slideshow</button>
       <button type="button" data-repeat>Repeat: off</button>
       <a id="viewer-download" class="action">Download</a>
       <button id="viewer-close" type="button">Close</button>
