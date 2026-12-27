@@ -202,6 +202,10 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [x] Web page: only the current subtitle line, track titles, the old place on the way back up
 - [x] Web page in all languages in Chromium, Firefox and WebKit, also at 360 px; the player's windows in all
       languages (Windows)
+- [x] Web page: slideshow of pictures, no repeat button on a single picture, volume slider within the page's own controls on small and touch screens
+      (tried with Playwright against mocked answers; not on a real phone)
+- [x] Slideshow time per picture as a setting (web page and player), fade in on the web page, slideshow in the player
+      (the player's window not tried by hand)
 
 ### Player
 

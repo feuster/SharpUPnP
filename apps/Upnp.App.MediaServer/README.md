@@ -172,6 +172,12 @@ allow other web pages to fetch it (CORS), which not every one does. A channel wi
 above the picture there, not in full screen; browsers with HLS of their own (Chrome, Edge, Safari) do not.
 Channel logos are not shown.
 
+The pictures of the listed folder can be run as a slideshow (*Slideshow* above the list or above an opened picture; *Settings* says how long each stays, 3 to 60 seconds). It ends
+after the last one, or goes on with *Repeat: all*; the repeat button is there only while it runs. It takes the entries
+listed so far, and a phone may dim its screen meanwhile. On phones and touch screens sound and video have the
+page's own controls, with a volume slider among them, in place of the browser's; an iPhone and iPad keep the browser's,
+as they take their volume only from their buttons.
+
 A film the page converts offers the subtitle tracks of text inside it (SRT, ASS, MP4 text), by the titles the file gives
 them, as the sound tracks are. They are off until chosen; a line ends where the next begins. With subtitles on, a jump
 always encodes the picture anew.

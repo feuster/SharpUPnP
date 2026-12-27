@@ -21,7 +21,7 @@ Release 1.1.0. Known limits and what was not tried are listed in [TODO.md](TODO.
 - Runs as a program, Windows service or systemd unit
 
 **Web page** of the media server
-- Browse, search, play and download in any browser, also on a phone; previews, full screen, repeat
+- Browse, search, play and download in any browser, also on a phone; previews, full screen, repeat, slideshow of pictures
 - With an installed [ffmpeg](apps/Upnp.App.MediaServer/README.md#conversion-with-ffmpeg) it plays files the browser
   cannot, with a choice of sound and subtitle tracks; subtitle files beside a film are offered too
 - TV (HLS) also where the browser cannot play it itself, with [hls.js](THIRD-PARTY-NOTICES.md)

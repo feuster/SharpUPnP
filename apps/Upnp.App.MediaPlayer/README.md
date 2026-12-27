@@ -51,5 +51,9 @@ Controllers can send http and https addresses only. Your own files are served to
 so no path of this computer reaches a controller; it learns the title. Another user of the same computer who reads
 that address from the player could fetch the files chosen in this session. Only the files and addresses themselves are played, not playlist files: the media server shows those as folders. HLS
 streams (TV channels) play through a relay inside the player, so that VLC itself opens no address the stream names.
+**Slideshow:** pictures chosen from the library or opened together form a queue; *Slideshow* runs through it. A folder
+of the library with two pictures or more also has a *Slideshow* button of its own. How
+long each picture stays (3 to 60 seconds) is set under **Settings**. Repeat is offered for pictures only while it runs.
+
 The device name is set under **Settings** and applies after a restart. The theme (as the system, light, dark, blue, red or green) is set
 there too and applies at once; the controller and the launcher use the same choice.

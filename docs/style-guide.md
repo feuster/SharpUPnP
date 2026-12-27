@@ -78,6 +78,10 @@ differ too, and the windows give the kind to screen readers.
 ## Full screen and overlays
 
 - The picture keeps the whole screen; controls lie over it at the bottom.
+- On phones and touch screens the web page plays with its own control bar, never with a slider beside the browser's:
+  44 px high targets, the volume named. A broadcast has no position bar.
+- A slideshow on the web page fades each new picture in over 0.8 s, not where reduced motion is asked for. The player
+  changes pictures without a transition.
 - They come with a click or a key and go two seconds after the last action, not while a list of theirs is open.
 - Subtitles are off until chosen. The web page draws them white on 75 % black, above the controls; in full screen their
   size is 5 % of the screen's height (at most 3.5 % of its width).
