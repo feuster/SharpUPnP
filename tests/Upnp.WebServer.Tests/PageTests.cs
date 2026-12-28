@@ -57,6 +57,22 @@ public class PageTests
         Assert.StartsWith($"HTTP/1.1 {status} ", reply);
     }
 
+    [Theory]
+    [InlineData("brix:80", true)]
+    [InlineData("BRIX", true)]
+    [InlineData("brix.", true)]
+    [InlineData("brix.fritz.box:80", true)]
+    [InlineData("brix.local", true)]
+    [InlineData("brix:81", false)]
+    [InlineData("other", false)]
+    [InlineData("brix.evil.example", false)]
+    [InlineData("brix.fritz.box.evil.example", false)]
+    public void The_computer_is_reached_by_its_own_names_only(string host, bool own)
+    {
+        var names = RequestGuard.Names(["Brix"], ["local", "fritz.box", ""]);
+        Assert.Equal(own, RequestGuard.IsOwnHost(host, IPAddress.Parse("192.168.0.5"), 80, names));
+    }
+
     [Fact]
     public void The_name_localhost_is_refused_on_a_network_address()
     {

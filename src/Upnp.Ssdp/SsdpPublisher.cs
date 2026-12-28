@@ -18,7 +18,8 @@ public interface ISsdpPublisher
 /// <inheritdoc/>
 public sealed class SsdpPublisher : ISsdpPublisher
 {
-    private const int MaxAgeSeconds = 1800;
+    // Below the 1800 UDA asks for: a device that vanished without a byebye is gone after 5 minutes.
+    private const int MaxAgeSeconds = 300;
     private const int MaxPendingReplies = 64;
 
     private readonly INetworkInterfaceProvider _interfaces;

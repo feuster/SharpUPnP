@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Net.NetworkInformation;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 
@@ -25,9 +26,45 @@ internal static class RequestGuard
         return body.GetBuffer().AsMemory(0, (int)body.Length);
     }
 
-    /// <summary>Whether a Host header names the address and port the request arrived on. This stops DNS
-    /// rebinding, where a foreign name resolves to a local address.</summary>
-    public static bool IsOwnHost(string host, IPAddress local, int port)
+    /// <summary>The names this computer goes by: its host name, alone and in the domains of its network.</summary>
+    public static IReadOnlySet<string> OwnNames()
+    {
+        var domains = new List<string> { "local" };
+        var hosts = new List<string> { Environment.MachineName };
+        try
+        {
+            var own = IPGlobalProperties.GetIPGlobalProperties();
+            hosts.Add(own.HostName);
+            hosts.Add(Dns.GetHostName());
+            domains.Add(own.DomainName);
+            domains.AddRange(NetworkInterface.GetAllNetworkInterfaces()
+                .Select(i => i.GetIPProperties().DnsSuffix));
+        }
+        catch (Exception e) when (e is NetworkInformationException or System.Net.Sockets.SocketException
+            or PlatformNotSupportedException)
+        {
+            // Without them the computer is still known by its machine name.
+        }
+        return Names(hosts, domains);
+    }
+
+    internal static IReadOnlySet<string> Names(IEnumerable<string> hosts, IEnumerable<string> domains)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var suffixes = domains.Select(d => d.Trim('.')).Where(d => d.Length > 0).ToList();
+        foreach (var host in hosts.Select(h => h.Trim('.')).Where(h => h.Length > 0).ToList())
+        {
+            var label = host.Split('.')[0];
+            names.Add(host);
+            names.Add(label);
+            foreach (var suffix in suffixes) names.Add($"{label}.{suffix}");
+        }
+        return names;
+    }
+
+    /// <summary>Whether a Host header names the address and port the request arrived on, or this computer by one
+    /// of its names. This stops DNS rebinding, where a foreign name resolves to a local address.</summary>
+    public static bool IsOwnHost(string host, IPAddress local, int port, IReadOnlySet<string>? names = null)
     {
         var colon = host.LastIndexOf(':');
         // A colon inside the brackets of an IPv6 literal does not start a port.
@@ -44,7 +81,10 @@ internal static class RequestGuard
         if (name.Equals("localhost", StringComparison.OrdinalIgnoreCase))
             return requested == port && IPAddress.IsLoopback(local);
 
-        return requested == port && IPAddress.TryParse(name, out var address)
-            && address.GetAddressBytes().AsSpan().SequenceEqual(local.GetAddressBytes());
+        if (requested != port) return false;
+        if (IPAddress.TryParse(name, out var address))
+            return address.GetAddressBytes().AsSpan().SequenceEqual(local.GetAddressBytes());
+        // Never a lookup of the name: that is what rebinding lives on.
+        return names?.Contains(name.TrimEnd('.')) == true;
     }
 }

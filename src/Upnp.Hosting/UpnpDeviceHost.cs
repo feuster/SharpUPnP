@@ -19,6 +19,10 @@ public sealed class UpnpDeviceHostOptions
     /// <summary>A port of its own for the device's web pages; null to serve them on <see cref="Port"/>.</summary>
     public int? WebPort { get; set; }
 
+    /// <summary>Announces a device with web pages a second time, as a plain device that leads to them: Windows
+    /// opens its page on a double-click, where it plays from a media server.</summary>
+    public bool WebPageEntry { get; set; }
+
     /// <summary>TTL of SSDP multicast datagrams.</summary>
     public int Ttl { get; set; } = 2;
 

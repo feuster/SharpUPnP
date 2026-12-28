@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -189,6 +190,8 @@ builder.Services.AddUpnpDeviceHost(o =>
 {
     if (port is { } fixedPort) o.Port = fixedPort;
     o.WebPort = webPort;
+    // Only where there are web pages: a second entry in Windows' network view that opens them on a double-click.
+    o.WebPageEntry = true;
     foreach (var adapter in interfaces) o.Adapters.Add(adapter);
 });
 builder.Services.AddUpnpMediaServer<FolderLibrary>(o =>
@@ -225,6 +228,14 @@ if (bool.TryParse(settings["StopWithInput"], out var listens) && listens)
     })
     { IsBackground = true }.Start();
 }
+// A closed console window or terminal ends the program unless it is held back until the goodbye has been said.
+using var hangup = PosixSignalRegistration.Create(PosixSignal.SIGHUP, context =>
+{
+    context.Cancel = true;
+    var lifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
+    lifetime.StopApplication();
+    lifetime.ApplicationStopped.WaitHandle.WaitOne(TimeSpan.FromSeconds(4));
+});
 await app.RunAsync();
 // The host only logs a failed service; a non-zero code lets systemd restart it.
 return services.Any(s => s.ExecuteTask?.IsFaulted == true) ? 1 : 0;

@@ -46,6 +46,30 @@ public class WebPageTests
             (await client.GetAsync($"http://127.0.0.1:{device.Port}/", Ct)).StatusCode);
     }
 
+    [Fact]
+    public async Task A_second_entry_leads_to_the_page()
+    {
+        var interfaces = new FakeInterfaces();
+        interfaces.Set(FakeInterfaces.Loopback(1));
+        var announced = new List<FakePublisher>();
+        var host = new UpnpDeviceHost(interfaces, new() { WebPageEntry = true }, null, list =>
+        {
+            announced.Add(new(list));
+            return announced[^1];
+        });
+        await using var hosted = await host.StartAsync(new Device(), Ct);
+        using var client = new HttpClient();
+
+        Assert.Equal(2, announced.Count);
+        var location = announced[1].Location(1);
+        var entry = DeviceDescriptionSerializer.Read(await client.GetByteArrayAsync(location, Ct)).Device;
+        Assert.Equal("urn:schemas-upnp-org:device:Basic:1", entry.DeviceType);
+        Assert.Equal("Pages (Web)", entry.FriendlyName);
+        Assert.NotEqual(new Device().Udn, entry.Udn);
+        Assert.Equal("hello",
+            await client.GetStringAsync(new Uri(location, entry.PresentationUrl!.OriginalString), Ct));
+    }
+
     private static int FreePort()
     {
         using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);

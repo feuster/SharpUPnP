@@ -31,13 +31,19 @@ internal sealed class HostedDevice : IHostedUpnpDevice
     // Never announced.
     private readonly ConcurrentDictionary<IPAddress, UpnpWebServer> _pages = [];
     private IAsyncDisposable? _publication;
+    // The second entry for the web page, announced and served like the device itself.
+    private readonly DeviceDocuments? _entry;
+    private IAsyncDisposable? _entryPublication;
     private Task _run = Task.CompletedTask;
 
     public HostedDevice(IUpnpDevice device, INetworkInterfaceProvider interfaces, UpnpDeviceHostOptions options,
         ILoggerFactory logging, Action? stopped = null)
     {
         _stopped = stopped;
-        _documents = new(device);
+        int? webPort = options.WebPort is { } own && own != options.Port ? own : null;
+        _documents = new(device, webPort);
+        if (options.WebPageEntry && device is IUpnpMediaSource { Web: not null })
+            _entry = new(new WebPageDevice(device), webPort, _documents.BasePath);
         _subscriptions = new(_documents, logger: logging.CreateLogger<Subscriptions>()) { Changed = OnHosting };
         _interfaces = interfaces;
         _options = options;
@@ -61,6 +67,15 @@ internal sealed class HostedDevice : IHostedUpnpDevice
         _publication = await publisher(_announced)
             .PublishAsync(new(_documents.Root, Location, _documents.ConfigId, _options.Server), ct)
             .ConfigureAwait(false);
+        if (_entry is not null)
+        {
+            _entryPublication = await publisher(_announced)
+                .PublishAsync(new(_entry.Root,
+                    local => new Uri(Location(local), $"{_entry.BasePath}/description.xml"), _entry.ConfigId,
+                    _options.Server), ct)
+                .ConfigureAwait(false);
+        }
+
         failed |= await ServePagesAsync(ct).ConfigureAwait(false);
         _run = Task.Run(() => RunAsync(failed), CancellationToken.None);
     }
@@ -152,6 +167,7 @@ internal sealed class HostedDevice : IHostedUpnpDevice
         try
         {
             // Byebye first, while the descriptions are still served.
+            if (_entryPublication is not null) await _entryPublication.DisposeAsync().ConfigureAwait(false);
             if (_publication is not null) await _publication.DisposeAsync().ConfigureAwait(false);
         }
         finally
@@ -250,6 +266,7 @@ internal sealed class HostedDevice : IHostedUpnpDevice
             var listening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             try
             {
+                if (_entry is not null) server.Map(new(_entry.BasePath, _entry, Icons: _entry));
                 server.Map(new(_documents.BasePath, _documents,
                     new ActionDispatcher(_documents, () => new Uri(server.BaseAddresses[0], _documents.BasePath + "/"),
                         _logging.CreateLogger<ActionDispatcher>(), listening.Task),

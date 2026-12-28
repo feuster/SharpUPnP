@@ -201,7 +201,10 @@ binaries are unsigned.
 in file order. A local entry is looked up among the scanned files only; names in the DOS or Windows code page are tried
 too. `http`/`https` entries are published unfetched as `audioBroadcast` or, for `.m3u8`, as `videoBroadcast`.
 
-**Web interface.** With `WebPages` set, the server answers browsers below `web/` and on `localhost`. The library
+**Web interface.** With `WebPages` set, the server answers browsers below `web/` and on `localhost`. The device
+description names the page as `presentationURL` (with a web port of its own as an address, per asking network; none on
+IPv6 link-local). With `WebPageEntry` the host announces a second root device `Basic:1` that leads to the same page,
+for Windows' double-click. The library
 serves the data, the application the page: `api/browse` lists a folder as JSON and `api/search` what has the text
 in its title. With a `Converter` there are also `api/info` (length, whether to convert, sound and subtitle tracks),
 `api/subtitles` (one subtitle track of text as WebVTT; tracks from 1000 on are subtitle files beside the film, read
@@ -380,7 +383,7 @@ Background: [draft-cai-ssdp-v1-03](https://datatracker.ietf.org/doc/html/draft-c
 - Malformed datagrams are only logged at debug level, so LAN noise does not hide errors in `UpnpDiagnostics`.
 - Known limit: a unicast `M-SEARCH` to the shared port 1900 may be delivered to another process on the host.
 - Advertisements: 3 for the root device, 2 per embedded device, 1 per service type in each device.
-- `NOTIFY` `ssdp:alive` (`CACHE-CONTROL: max-age=1800`, re-sent at a random interval below half of max-age),
+- `NOTIFY` `ssdp:alive` (`CACHE-CONTROL: max-age=300`, re-sent at a random interval below half of max-age),
   `ssdp:byebye` on shutdown, `ssdp:update` when a network change alters the set of interfaces.
   Send `BOOTID.UPNP.ORG` and `CONFIGID.UPNP.ORG`.
 - `M-SEARCH`: answer unicast after a random delay in `[0, MX]`, MX capped at 5. Support `ssdp:all`, `upnp:rootdevice`,
@@ -547,7 +550,8 @@ the next one of the list; its search uses `Search` of the whole server.
 - Bind only to private and link-local addresses; reject requests whose source is outside the local subnets.
 - GENA `CALLBACK` must be HTTP and resolve to the subscriber's own address
   ([CVE-2020-12695, CallStranger](https://nvd.nist.gov/vuln/detail/CVE-2020-12695)). Cap subscriptions.
-- Validate the `Host` header against own addresses (DNS rebinding); `localhost` only on loopback.
+- Validate the `Host` header against own addresses and names (DNS rebinding): the host name, alone and in the
+  network's domains and `.local`, never a lookup of what was sent; `localhost` only on loopback.
 - Web page (media server, on unless switched off): reading is open to the local network like UPnP itself; changing
   files is off unless switched on and needs a login (below). Pages and
   `api/browse` and `api/search` below `web/`, with a Content-Security-Policy of `'self'`; for the stations and channels

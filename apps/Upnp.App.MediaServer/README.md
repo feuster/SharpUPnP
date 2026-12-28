@@ -74,7 +74,13 @@ Only one server runs on a computer: a second one, also beside the installed serv
 
 ## Settings
 
-**Settings** on the web page chooses the theme (as the system, light, dark, blue, red or green) and the language (English, the default,
+In the Windows Explorer's *Network* view the server appears twice: the media server itself, which a double-click
+plays from (right-click: *View device webpage*), and *<name> (Web)*, which a double-click opens the web page of.
+
+The page also answers to the computer's name, alone or in the network's domain (`http://mypc:8290/`,
+`http://mypc.fritz.box:8290/`), where the network resolves it; other domain names are refused.
+
+**Settings** on the web page chooses the theme (as the system, light, dark, blue, red or green, each of the five also as glass) and the language (English, the default,
 German, French, Spanish or Italian); the browser remembers both.
 
 Settings (`appsettings.json`, section `MediaServer`, or the command line):

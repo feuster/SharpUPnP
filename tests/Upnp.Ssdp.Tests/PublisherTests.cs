@@ -71,7 +71,7 @@ public class PublisherTests
         ], alive.Select(s => s.Datagram.Headers["USN"]).Distinct().Order(StringComparer.Ordinal));
         var headers = alive[0].Datagram.Headers;
         Assert.Equal("239.255.255.250:1900", headers["HOST"]);
-        Assert.Equal("max-age=1800", headers["CACHE-CONTROL"]);
+        Assert.Equal("max-age=300", headers["CACHE-CONTROL"]);
         Assert.Equal("http://192.0.2.2:8080/d.xml", headers["LOCATION"]);
         Assert.Equal("os UPnP/1.1 test/1", headers["SERVER"]);
         Assert.Equal("3", headers["CONFIGID.UPNP.ORG"]);
@@ -79,7 +79,7 @@ public class PublisherTests
         Assert.InRange(_delays[0], TimeSpan.Zero, TimeSpan.FromMilliseconds(100));
         await Until(() => { lock (_delays) return _delays.Any(d => d > TimeSpan.FromMinutes(1)); });
         lock (_delays)
-            Assert.InRange(_delays.Single(d => d > TimeSpan.FromMinutes(1)), TimeSpan.FromMinutes(7), TimeSpan.FromMinutes(15));
+            Assert.InRange(_delays.Single(d => d > TimeSpan.FromMinutes(1)), TimeSpan.FromSeconds(75), TimeSpan.FromSeconds(150));
     }
 
     [Fact]

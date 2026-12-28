@@ -34,7 +34,8 @@ Without questions, in a terminal started as administrator (all programs with the
 
   msiexec /i SharpUPnP-<version>-<commit>-win-x64.msi /qn MEDIAFOLDER="D:\Media"
 
-The media server's web page is at http://localhost:8290/ while the server runs.
+The media server's web page is at http://localhost:8290/ while the server runs; from other computers also by the
+server's name, such as http://mypc:8290/.
 
 Change or remove: Settings > Apps > Installed apps > SharpUPnP.
 

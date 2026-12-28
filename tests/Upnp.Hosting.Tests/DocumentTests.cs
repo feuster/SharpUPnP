@@ -1,4 +1,6 @@
+using System.Net;
 using Upnp.Core;
+using Upnp.WebServer;
 using Xunit;
 
 namespace Upnp.Hosting.Tests;
@@ -14,6 +16,46 @@ public class DocumentTests
     {
         Assert.True(documents.TryGet("description.xml", out var xml));
         return DeviceDescriptionSerializer.Read(xml);
+    }
+
+    private sealed class Pages : IUpnpMediaSource, IWebContentProvider
+    {
+        private readonly FakeDevice _device = new();
+        public UniqueDeviceName Udn => _device.Udn;
+        public string DeviceType => _device.DeviceType;
+        public string FriendlyName => _device.FriendlyName;
+        public string Manufacturer => _device.Manufacturer;
+        public string ModelName => _device.ModelName;
+        public IReadOnlyList<IUpnpService> Services => _device.Services;
+        public IReadOnlyList<IUpnpDevice> EmbeddedDevices => [];
+        public IReadOnlyList<DeviceIcon> Icons => [];
+        public IMediaResourceProvider? Media => null;
+        public IMediaResourceProvider? Art => null;
+        public IWebContentProvider? Web => this;
+        public ValueTask<WebContent?> GetAsync(string path, IReadOnlyDictionary<string, string> query,
+            CancellationToken ct) => ValueTask.FromResult<WebContent?>(null);
+    }
+
+    private static string? Page(DeviceDocuments documents, string address)
+    {
+        Assert.True(documents.TryGet("description.xml", IPAddress.Parse(address), out var xml));
+        return DeviceDescriptionSerializer.Read(xml).Device.PresentationUrl?.OriginalString;
+    }
+
+    [Fact]
+    public void The_web_page_is_named_where_a_device_has_one()
+    {
+        var shared = new DeviceDocuments(new Pages());
+        var own = new DeviceDocuments(new Pages(), 8080);
+
+        Assert.Equal($"{shared.BasePath}/web/", Page(shared, "192.168.0.2"));
+        Assert.Equal($"http://192.168.0.2:8080{own.BasePath}/web/", Page(own, "::ffff:192.168.0.2"));
+        Assert.Equal($"http://[fd00::2]:8080{own.BasePath}/web/", Page(own, "fd00::2"));
+        Assert.Null(Page(own, "fe80::2%3"));
+        Assert.Null(Page(new DeviceDocuments(new Pages(), 0), "192.168.0.2"));
+        Assert.Null(Page(new DeviceDocuments(Tree), "192.168.0.2"));
+        Assert.NotEqual(own.ConfigId, new DeviceDocuments(new Pages(), 8081).ConfigId);
+        Assert.NotEqual(own.ConfigId, shared.ConfigId);
     }
 
     [Fact]

@@ -57,6 +57,7 @@ public sealed class UpnpWebServer : IUpnpWebServer
     private IReadOnlyList<LocalSubnet> _subnets = [];
     private readonly Dictionary<IPAddress, int> _sources = [];
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
+    private readonly IReadOnlySet<string> _names = RequestGuard.OwnNames();
     private WebApplication? _app;
     private bool _started;
     private int _running;
@@ -220,7 +221,7 @@ public sealed class UpnpWebServer : IUpnpWebServer
         context.Response.Headers.Server = _options.Server;
         var connection = context.Connection;
         if (connection.LocalIpAddress is not { } local
-            || !RequestGuard.IsOwnHost(context.Request.Headers.Host.ToString(), local, connection.LocalPort))
+            || !RequestGuard.IsOwnHost(context.Request.Headers.Host.ToString(), local, connection.LocalPort, _names))
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;

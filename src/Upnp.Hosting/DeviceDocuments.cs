@@ -13,7 +13,15 @@ internal sealed class DeviceDocuments : IDescriptionProvider, IMediaResourceProv
     private readonly List<IUpnpService> _services = [];
     private readonly List<DeviceIcon> _icons = [];
 
-    public DeviceDocuments(IUpnpDevice device)
+    // With a port of its own the web page's address depends on who asks: the description is written per address.
+    private readonly DeviceInfo? _paged;
+    private readonly int _webPort;
+    private readonly string? _pagePath;
+
+    /// <param name="device">The root device.</param>
+    /// <param name="webPort">The web page's own port; null when it shares the device's.</param>
+    /// <param name="pageOf">The base path of another device's web page, for a device that only leads there.</param>
+    public DeviceDocuments(IUpnpDevice device, int? webPort = null, string? pageOf = null)
     {
         Root = device;
         var udn = device.Udn.Value;
@@ -21,6 +29,14 @@ internal sealed class DeviceDocuments : IDescriptionProvider, IMediaResourceProv
         BasePath = "/" + string.Concat(udn.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-'));
 
         var root = Describe(device);
+        // Lets Windows and others offer the web page of the device.
+        _pagePath = pageOf ?? (device is IUpnpMediaSource { Web: not null } ? BasePath : null);
+        if (_pagePath is not null)
+        {
+            if (webPort is null)
+                root = root with { PresentationUrl = new($"{_pagePath}/web/", UriKind.Relative) };
+            else if (webPort > 0) (_paged, _webPort) = (root, webPort.Value);
+        }
         for (var key = 0; key < _services.Count; key++)
             _documents[$"scpd/{key}.xml"] = ScpdSerializer.Write(_services[key].Description);
 
@@ -28,6 +44,7 @@ internal sealed class DeviceDocuments : IDescriptionProvider, IMediaResourceProv
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(DeviceDescriptionSerializer.Write(new(root)));
         foreach (var document in _documents.Values) hash.AppendData(document);
+        if (_paged is not null) hash.AppendData(BitConverter.GetBytes(_webPort));
         var digest = hash.GetHashAndReset();
         ConfigId = digest[0] << 16 | digest[1] << 8 | digest[2];
         _documents["description.xml"] = DeviceDescriptionSerializer.Write(new(root, null, ConfigId));
@@ -49,8 +66,17 @@ internal sealed class DeviceDocuments : IDescriptionProvider, IMediaResourceProv
         return found;
     }
 
-    bool IDescriptionProvider.TryGet(string path, IPAddress localAddress, out ReadOnlyMemory<byte> xml) =>
-        TryGet(path, out xml);
+    public bool TryGet(string path, IPAddress localAddress, out ReadOnlyMemory<byte> xml)
+    {
+        if (localAddress.IsIPv4MappedToIPv6) localAddress = localAddress.MapToIPv4();
+        // shortcut: a browser cannot open a link-local address, so none is named there.
+        if (_paged is null || path != "description.xml" || localAddress.IsIPv6LinkLocal)
+            return TryGet(path, out xml);
+        var page = new UriBuilder("http", new IPAddress(localAddress.GetAddressBytes()).ToString(), _webPort,
+            $"{_pagePath}/web/").Uri;
+        xml = DeviceDescriptionSerializer.Write(new(_paged with { PresentationUrl = page }, null, ConfigId));
+        return true;
+    }
 
     /// <summary>The service of a URL segment, or null.</summary>
     public IUpnpService? Find(string key, out int index) =>
