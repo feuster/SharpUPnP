@@ -7,6 +7,9 @@ server program on its command line; `appsettings.json` is not changed.
 - **Media folders:** one per line, as many as needed; *Add folder* picks them.
 - An empty field is not passed, so `appsettings.json` or the server's default applies. The folders and the ticked
   network interfaces are complete lists: further entries of `appsettings.json` are switched off.
+- **Conversion:** what the web page's [conversion](../Upnp.App.MediaServer/README.md#conversion-with-ffmpeg) spends:
+  light on the processor (default), balanced or small streams. It is always passed, so it counts before
+  `appsettings.json`.
 - **Upload and FTP:** two ways to [add and delete files](../Upnp.App.MediaServer/README.md#adding-and-deleting-files),
   off by default, with one user name and password. Only a hash of the password is saved and passed on; an empty password
   field keeps the one that is set.

@@ -33,6 +33,17 @@ internal sealed record ConversionSource(double Seconds, string? VideoCodec, stri
         : AudioCodec is not (null or "aac" or "mp3" or "opus" or "vorbis" or "flac");
 }
 
+/// <summary>What a conversion spends: processor time or bandwidth.</summary>
+public enum ConversionMode
+{
+    /// <summary>As little load as possible; large streams.</summary>
+    Light,
+    /// <summary>A little more load for smaller streams.</summary>
+    Balanced,
+    /// <summary>The smallest streams, the most load.</summary>
+    Small,
+}
+
 /// <summary>An installed ffmpeg, which turns files a browser cannot play into a stream it can.</summary>
 public sealed partial class FFmpegConverter
 {
@@ -53,6 +64,9 @@ public sealed partial class FFmpegConverter
 
     /// <summary>The first line of "ffmpeg -version".</summary>
     public string Version { get; }
+
+    /// <summary>What conversions spend.</summary>
+    public ConversionMode Mode { get; set; }
 
     /// <summary>Looks for ffmpeg and asks it once for its version: at <paramref name="configured"/> if given,
     /// else beside the program, else on the PATH.</summary>
@@ -284,10 +298,19 @@ public sealed partial class FFmpegConverter
         }
     }
 
-    /// <summary>Starts a conversion from <paramref name="start"/> seconds on: MP4 in fragments on the output.</summary>
-    internal Process Convert(string file, ConversionSource source, double start, int track = 0, bool exact = false)
+    /// <summary>The mode of this name, in any case; null for anything else, numbers included.</summary>
+    public static ConversionMode? ParseMode(string? name)
     {
-        var process = Start(Path, Arguments(file, source, start, track, exact));
+        foreach (var mode in Enum.GetValues<ConversionMode>())
+            if (mode.ToString().Equals(name, StringComparison.OrdinalIgnoreCase)) return mode;
+        return null;
+    }
+
+    /// <summary>Starts a conversion from <paramref name="start"/> seconds on: MP4 in fragments on the output.</summary>
+    internal Process Convert(string file, ConversionSource source, double start, int track = 0, bool exact = false,
+        ConversionMode? mode = null)
+    {
+        var process = Start(Path, Arguments(file, source, start, track, exact, mode ?? Mode));
         // Read away, or ffmpeg stops when the pipe is full.
         process.ErrorDataReceived += static (_, _) => { };
         process.BeginErrorReadLine();
@@ -296,7 +319,7 @@ public sealed partial class FFmpegConverter
 
     // Exact: the picture begins at the start itself, as subtitles need it.
     internal static List<string> Arguments(string file, ConversionSource source, double start, int track = 0,
-        bool exact = false)
+        bool exact = false, ConversionMode mode = ConversionMode.Light)
     {
         // Such a picture is taken as it is, which costs next to nothing.
         var copy = source is { VideoCodec: "h264", PixelFormat: "yuv420p" } && !(exact && start > 0);
@@ -307,14 +330,23 @@ public sealed partial class FFmpegConverter
             if (copy) arguments.Add("-noaccurate_seek");
             arguments.AddRange(["-ss", start.ToString("0.###", CultureInfo.InvariantCulture)]);
         }
+        // The graphics unit of a small computer decodes HEVC and the like; what it cannot, ffmpeg does itself.
+        if (mode != ConversionMode.Small && !copy && source.VideoCodec is not null) arguments.AddRange(["-hwaccel", "auto"]);
         arguments.AddRange(Input(file));
         // "V" leaves cover pictures out.
         if (source.VideoCodec is not null)
         {
             arguments.AddRange(["-map", "0:V:0"]);
+            var (preset, crf) = mode switch
+            {
+                ConversionMode.Small => ("veryfast", "23"),
+                // At CRF 23 "superfast" can give larger streams than "ultrafast".
+                ConversionMode.Balanced => ("superfast", "25"),
+                _ => ("ultrafast", "23"),
+            };
             arguments.AddRange(copy
                 ? ["-c:v", "copy"]
-                : ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
+                : ["-c:v", "libx264", "-preset", preset, "-crf", crf, "-pix_fmt", "yuv420p",
                    "-vf", Scale, "-g", "50"]);
         }
         arguments.AddRange(["-map", $"0:a:{track.ToString(CultureInfo.InvariantCulture)}?", "-c:a", "aac", "-ac", "2", "-b:a", "160k",

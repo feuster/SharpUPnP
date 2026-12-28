@@ -20,6 +20,10 @@
   <String Id="FoldersLabel" Value="Carpetas con sus medios; deje el resto vacío:" />
   <String Id="Browse" Value="Examinar" />
   <String Id="FFmpegLabel" Value="ffmpeg.exe, para reproducir más en el navegador (opcional):" />
+  <String Id="ConversionLabel" Value="Conversión para la página web" />
+  <String Id="ConversionLight" Value="Ligera para el procesador" />
+  <String Id="ConversionBalanced" Value="Equilibrada" />
+  <String Id="ConversionSmall" Value="Flujos pequeños" />
   <String Id="PortLabel" Value="Puerto de la página web (vacío: 8290, compartido con el dispositivo):" />
   <String Id="ServiceNote" Value="El servicio se ejecuta como LocalService: debe poder leer las carpetas multimedia y no ve las unidades de red asignadas. Guarde ffmpeg en una carpeta que solo los administradores puedan modificar, por ejemplo en Archivos de programa." />
   <String Id="AccessTitle" Value="Añadir y eliminar archivos" />

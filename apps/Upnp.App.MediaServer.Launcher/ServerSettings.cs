@@ -17,6 +17,8 @@ internal sealed record ServerSettings
     public bool WebPage { get; init; } = true;
     public string WebPort { get; init; } = "";
     public string FFmpegPath { get; init; } = "";
+    /// <summary>"light", "balanced" or "small".</summary>
+    public string Conversion { get; init; } = "light";
     public string StateDirectory { get; init; } = "";
     public string RescanInterval { get; init; } = "";
     public bool WebUpload { get; init; }
@@ -30,6 +32,9 @@ internal sealed record ServerSettings
     public static string DefaultFile => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), ProductInfo.Name,
         "mediaserver-launcher.json");
+
+    /// <summary>The values of <see cref="Conversion"/>, the default first.</summary>
+    public static IReadOnlyList<string> Conversions { get; } = ["light", "balanced", "small"];
 
     /// <summary>Why the server would refuse these settings, else null. The same rules as in the server.</summary>
     public string? Problem()
@@ -66,6 +71,7 @@ internal sealed record ServerSettings
         Value("WebPage", WebPage ? "true" : "false");
         Value("WebPort", WebPort);
         Value("FFmpegPath", FFmpegPath);
+        Value("Conversion", Conversion);
         Value("StateDirectory", StateDirectory);
         Value("RescanInterval", RescanInterval);
         // Always said, so that a box without a tick switches off what appsettings.json switches on.

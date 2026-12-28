@@ -20,6 +20,10 @@
   <String Id="FoldersLabel" Value="Folders with your media; leave the rest empty:" />
   <String Id="Browse" Value="Browse..." />
   <String Id="FFmpegLabel" Value="ffmpeg.exe, to play more in the browser (optional):" />
+  <String Id="ConversionLabel" Value="Conversion for the web page" />
+  <String Id="ConversionLight" Value="Light on the processor" />
+  <String Id="ConversionBalanced" Value="Balanced" />
+  <String Id="ConversionSmall" Value="Small streams" />
   <String Id="PortLabel" Value="Port of the web page (empty: 8290, shared with the device):" />
   <String Id="ServiceNote" Value="The service runs as LocalService: it must be able to read the media folders, and it cannot see mapped drives. Keep ffmpeg in a folder only administrators can change, such as one under Program Files." />
   <String Id="AccessTitle" Value="Adding and deleting files" />

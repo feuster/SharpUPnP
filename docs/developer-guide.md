@@ -215,7 +215,13 @@ picture of a video. `api/info` also lists the subtitle tracks of text, subtitle 
 `api/subtitles?id=&track=` returns one as WebVTT
 with the times of the whole file, so a page has to move them by the start it asked for, and to ask for the stream with
 `&exact=1` so that the picture begins exactly there. When you host `MediaServerDevice` yourself, pass the converter to its constructor and dispose the
-device to end what still runs. Your own pages can make content while it is sent: return a `WebContent` with `Open`.
+device to end what still runs.
+
+`converter.Mode` chooses what a conversion spends: `ConversionMode.Light` (default: little processor time, large
+streams), `Balanced` or `Small` (the reverse). A page may override it for one stream with `&conversion=light`,
+`balanced` or `small` on `api/stream`; anything else is ignored. `FFmpegConverter.ParseMode` reads these names.
+
+Your own pages can make content while it is sent: return a `WebContent` with `Open`.
 
 Implement `IContentLibrary` to publish something other than folders. Object `"0"` is the root and its parent is
 `"-1"`. A resource URI such as `media/{id}` is resolved against the server's address and answered by

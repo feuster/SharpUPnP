@@ -88,6 +88,7 @@ Settings (`appsettings.json`, section `MediaServer`, or the command line):
 | `WebPage` | `true` (default) serves the web page, `false` switches it off. |
 | `WebPort` | A port of its own for the web page; 0 (default) shares `Port`. |
 | `FFmpegPath` | The ffmpeg that converts for the web page; empty (default) searches for one. |
+| `Conversion` | What a conversion spends: `light` (default), `balanced` or `small`. See [Conversion with ffmpeg](#conversion-with-ffmpeg). |
 | `StateDirectory` | Where the device ID and the tag cache (`metadata.json`) are kept. |
 | `RescanInterval` | `hh:mm:ss` between full rescans, default `01:00:00`; `00:00:00` for never. |
 | `WebUpload` | `true` lets a logged-in user upload and delete files on the web page. Default `false`. See [Adding and deleting files](#adding-and-deleting-files). |
@@ -228,6 +229,15 @@ converted to H.264 and AAC while they play, and nothing is stored. A picture tha
 larger one than 1080p is scaled down, and a file with several sound tracks lets you choose one.
 ffmpeg is not part of SharpUPnP; it needs libx264, which the usual builds have (Debian, Raspberry Pi OS:
 `sudo apt install ffmpeg`).
+
+`Conversion` (in the launcher and the setup, too) says what a conversion spends; in the web page's settings each browser
+can choose its own. No graphics card is used for encoding.
+
+| Value | x264 | Decoding | For |
+|---|---|---|---|
+| `light` (default) | `ultrafast`, CRF 23 | graphics unit where ffmpeg can (`-hwaccel auto`), else software | small computers such as an Intel N100; large streams |
+| `balanced` | `superfast`, CRF 25 | as `light` | a little more load for mostly smaller streams |
+| `small` | `veryfast`, CRF 23 | software | slow networks; the most load |
 
 The server looks once at start: at `FFmpegPath` if set, else for `ffmpeg` (`ffmpeg.exe`) beside the program, then on
 the `PATH`. It runs `ffmpeg -version` and logs the answer. A wrong `FFmpegPath` stops the start; without any ffmpeg the

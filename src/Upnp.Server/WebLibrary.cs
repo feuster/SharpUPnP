@@ -237,9 +237,11 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
             out var track);
         track = Math.Clamp(track, 0, Math.Max(0, source!.Languages.Count - 1));
         var exact = query.GetValueOrDefault("exact") == "1";
+        // The viewer's own choice; without one the server's.
+        var mode = FFmpegConverter.ParseMode(query.GetValueOrDefault("conversion"));
         return new(default, source.VideoCodec is null ? "audio/mp4" : "video/mp4")
         {
-            Open = _ => ValueTask.FromResult(_conversions.Start(viewer, () => converter.Convert(file, source, start, track, exact))),
+            Open = _ => ValueTask.FromResult(_conversions.Start(viewer, () => converter.Convert(file, source, start, track, exact, mode))),
         };
     }
 

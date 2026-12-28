@@ -90,6 +90,16 @@ if (settings["WebPage"] is { Length: > 0 } flag && !bool.TryParse(flag, out web)
     Console.Error.WriteLine("MediaServer:WebPage must be true or false.");
     return 1;
 }
+var conversion = ConversionMode.Light;
+if (settings["Conversion"] is { Length: > 0 } wanted)
+{
+    if (FFmpegConverter.ParseMode(wanted) is not { } named)
+    {
+        Console.Error.WriteLine("MediaServer:Conversion must be light, balanced or small.");
+        return 1;
+    }
+    conversion = named;
+}
 // Only the web page converts, so only then is ffmpeg looked for.
 FFmpegConverter? converter = null;
 string? converterProblem = null;
@@ -103,6 +113,7 @@ if (web)
         Console.Error.WriteLine($"MediaServer:FFmpegPath: {converterProblem}");
         return 1;
     }
+    if (converter is not null) converter.Mode = conversion;
 }
 // Changing files, by the web page or FTP: off unless switched on, and never without a password.
 var access = new FileAccessOptions { User = settings["User"] ?? "", PasswordHash = settings["PasswordHash"] ?? "" };
@@ -194,7 +205,7 @@ var app = builder.Build();
 var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Upnp.App.MediaServer");
 log.LogInformation("MediaInfoLib: {Version}", mediaInfo?.Identity ?? "not available");
 if (mediaInfo is null && mediaInfoProblem is not null) log.LogWarning("MediaInfoLib cannot be loaded: {Problem}", mediaInfoProblem);
-if (web) log.LogInformation("ffmpeg: {Version}", converter is null ? "not available" : $"{converter.Version} ({converter.Path})");
+if (web) log.LogInformation("ffmpeg: {Version}", converter is null ? "not available" : $"{converter.Version} ({converter.Path}), conversion {converter.Mode.ToString().ToLowerInvariant()}");
 if (converterProblem is not null) log.LogWarning("ffmpeg cannot be used: {Problem}", converterProblem);
 var adapters = NetworkInterfaceProvider.GetAdapters();
 log.LogInformation("Network interfaces: {Interfaces}", string.Join(", ", adapters.Select(a => a.Name)));

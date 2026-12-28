@@ -30,6 +30,11 @@ internal sealed class MainWindow : Window
     private readonly CheckBox _webPage = new() { Content = L.T("Serve the web page") };
     private readonly TextBox _webPort = Box(L.T("Web page port"), L.T("same as Port"));
     private readonly TextBox _ffmpeg = Box(L.T("ffmpeg program"), L.T("searched for"));
+    // In the order of ServerSettings.Conversions.
+    private readonly ComboBox _conversion = new()
+    {
+        ItemsSource = new[] { L.T("Light on the processor"), L.T("Balanced"), L.T("Small streams") },
+    };
     private readonly TextBox _state = Box(L.T("State folder"), L.T("default"));
     private readonly TextBox _rescan = Box(L.T("Rescan interval"), "01:00:00");
     private readonly CheckBox _webUpload = new() { Content = L.T("Upload and delete files on the web page") };
@@ -91,6 +96,8 @@ internal sealed class MainWindow : Window
         rows.Children.Add(_webPage);
         Row(L.T("Web page port"), _webPort);
         Row(L.T("ffmpeg program"), _ffmpeg, Button(L.T("Browse for ffmpeg"), () => PickFile(_ffmpeg)));
+        AutomationProperties.SetName(_conversion, L.T("Conversion"));
+        Row(L.T("Conversion"), _conversion);
         Row(L.T("State folder"), _state, Button(L.T("Browse for the state folder"), PickState));
         Row(L.T("Rescan interval (hh:mm:ss)"), _rescan);
         rows.Children.Add(_webUpload);
@@ -125,6 +132,7 @@ internal sealed class MainWindow : Window
             box.TextChanged += (_, _) => Preview();
         foreach (var check in new[] { _webPage, _webUpload, _ftp, _ftpPlain })
             check.IsCheckedChanged += (_, _) => Preview();
+        _conversion.SelectionChanged += (_, _) => Preview();
         Preview();
         if (_fromService && _status.Text is not { Length: > 0 })
             _status.Text = L.T("These are the values of the installed service.");
@@ -189,6 +197,7 @@ internal sealed class MainWindow : Window
         _webPage.IsChecked = settings.WebPage;
         _webPort.Text = settings.WebPort;
         _ffmpeg.Text = settings.FFmpegPath;
+        _conversion.SelectedIndex = Math.Max(0, ServerSettings.Conversions.ToList().IndexOf(settings.Conversion));
         _state.Text = settings.StateDirectory;
         _rescan.Text = settings.RescanInterval;
         _webUpload.IsChecked = settings.WebUpload;
@@ -225,6 +234,7 @@ internal sealed class MainWindow : Window
         WebPage = _webPage.IsChecked == true,
         WebPort = Text(_webPort),
         FFmpegPath = Text(_ffmpeg),
+        Conversion = ServerSettings.Conversions[Math.Max(0, _conversion.SelectedIndex)],
         StateDirectory = Text(_state),
         RescanInterval = Text(_rescan),
         WebUpload = _webUpload.IsChecked == true,

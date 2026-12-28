@@ -63,6 +63,36 @@ public sealed class ConverterTests : IDisposable
     }
 
     [Fact]
+    public void Low_load_unless_bandwidth_is_to_be_saved()
+    {
+        ConversionSource hevc = new(10, "hevc", "yuv420p10le", "ac3"), h264 = new(10, "h264", "yuv420p", "ac3");
+        var light = FFmpegConverter.Arguments("f", hevc, 0);
+        var balanced = FFmpegConverter.Arguments("f", hevc, 0, mode: ConversionMode.Balanced);
+        var small = FFmpegConverter.Arguments("f", hevc, 0, mode: ConversionMode.Small);
+        static string After(List<string> arguments, string name) => arguments[arguments.IndexOf(name) + 1];
+
+        Assert.Equal(("superfast", "25"), (After(balanced, "-preset"), After(balanced, "-crf")));
+        Assert.Contains("-hwaccel", balanced);
+
+        Assert.Contains("ultrafast", light);
+        Assert.True(light.IndexOf("-hwaccel") >= 0 && light.IndexOf("-hwaccel") < light.IndexOf("-i"));
+        Assert.Contains("veryfast", small);
+        Assert.DoesNotContain("-hwaccel", small);
+        // Nothing is decoded for a picture that is copied, nor for sound alone.
+        Assert.DoesNotContain("-hwaccel", FFmpegConverter.Arguments("f", h264, 0));
+        Assert.DoesNotContain("-hwaccel", FFmpegConverter.Arguments("f", new(10, null, null, "dts"), 0));
+    }
+
+    [Theory]
+    [InlineData("Balanced", ConversionMode.Balanced)]
+    [InlineData("small", ConversionMode.Small)]
+    [InlineData("1", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void A_mode_is_known_by_its_name_only(string? name, ConversionMode? mode) =>
+        Assert.Equal(mode, FFmpegConverter.ParseMode(name));
+
+    [Fact]
     public void The_description_of_a_file_is_read()
     {
         var source = FFmpegConverter.Parse("""

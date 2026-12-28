@@ -19,6 +19,7 @@
     <Property Id="MEDIAFOLDER" Secure="yes" />
     <Property Id="FFMPEG" Secure="yes" />
     <Property Id="WEBPORT" Secure="yes" />
+    <Property Id="CONVERSION" Secure="yes" />
     <?foreach N in 2;3;4;5;6;7;8 ?>
     <Property Id="MEDIAFOLDER$(var.N)" Secure="yes" />
     <Property Id="OLDSERVICEFOLDER$(var.N)" Secure="yes">
@@ -28,6 +29,12 @@
       <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="MediaFolder$(var.N)" Type="raw" />
     </Property>
     <?endforeach?>
+    <Property Id="OLDSERVICECONVERSION" Secure="yes">
+      <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="ServiceConversion" Type="raw" />
+    </Property>
+    <Property Id="OLDCONVERSION" Secure="yes">
+      <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="Conversion" Type="raw" />
+    </Property>
     <Property Id="OLDSERVICEWEBPORT" Secure="yes">
       <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="ServiceWebPort" Type="raw" />
     </Property>
@@ -93,6 +100,13 @@
                  Before="ServiceFolderBefore" Sequence="first"
                  Condition="NOT MEDIAFOLDER AND NOT MEDIAFOLDER$(var.N) AND NOT OLDSERVICEFOLDER AND OLDMEDIAFOLDER$(var.N)" />
     <?endforeach?>
+    <SetProperty Action="ServiceConversionBefore" Id="CONVERSION" Value="[OLDSERVICECONVERSION]"
+                 After="AppSearch" Sequence="first" Condition="NOT CONVERSION AND OLDSERVICECONVERSION" />
+    <SetProperty Action="ServerConversionBefore" Id="CONVERSION" Value="[OLDCONVERSION]"
+                 After="ServiceConversionBefore" Sequence="first"
+                 Condition="NOT CONVERSION AND NOT OLDSERVICEFOLDER AND OLDCONVERSION" />
+    <SetProperty Action="DefaultConversion" Id="CONVERSION" Value="light" After="ServerConversionBefore"
+                 Sequence="first" Condition="NOT CONVERSION" />
     <SetProperty Action="ServiceWebPortBefore" Id="WEBPORT" Value="[OLDSERVICEWEBPORT]" After="AppSearch"
                  Sequence="first" Condition="NOT WEBPORT AND OLDSERVICEWEBPORT" />
     <SetProperty Action="ServerWebPortBefore" Id="WEBPORT" Value="[OLDWEBPORT]" After="ServiceWebPortBefore"
@@ -114,7 +128,7 @@
          property is empty: "\." alone would share the whole drive. The "\." after a folder keeps its trailing backslash
          from escaping the closing quote. -->
     <SetProperty Id="SERVERARGS" After="CostFinalize" Sequence="execute"
-                 Value="&quot;--MediaServer:Folders:0=[MEDIAFOLDER]\.&quot; &quot;--MediaServer:FFmpegPath=[FFMPEG]&quot;{ &quot;--MediaServer:Folders:1=[MEDIAFOLDER2]\.&quot;}{ &quot;--MediaServer:Folders:2=[MEDIAFOLDER3]\.&quot;}{ &quot;--MediaServer:Folders:3=[MEDIAFOLDER4]\.&quot;}{ &quot;--MediaServer:Folders:4=[MEDIAFOLDER5]\.&quot;}{ &quot;--MediaServer:Folders:5=[MEDIAFOLDER6]\.&quot;}{ &quot;--MediaServer:Folders:6=[MEDIAFOLDER7]\.&quot;}{ &quot;--MediaServer:Folders:7=[MEDIAFOLDER8]\.&quot;}{ &quot;--MediaServer:WebPort=[WEBPORT]&quot;}" />
+                 Value="&quot;--MediaServer:Folders:0=[MEDIAFOLDER]\.&quot; &quot;--MediaServer:FFmpegPath=[FFMPEG]&quot;{ &quot;--MediaServer:Folders:1=[MEDIAFOLDER2]\.&quot;}{ &quot;--MediaServer:Folders:2=[MEDIAFOLDER3]\.&quot;}{ &quot;--MediaServer:Folders:3=[MEDIAFOLDER4]\.&quot;}{ &quot;--MediaServer:Folders:4=[MEDIAFOLDER5]\.&quot;}{ &quot;--MediaServer:Folders:5=[MEDIAFOLDER6]\.&quot;}{ &quot;--MediaServer:Folders:6=[MEDIAFOLDER7]\.&quot;}{ &quot;--MediaServer:Folders:7=[MEDIAFOLDER8]\.&quot;}{ &quot;--MediaServer:WebPort=[WEBPORT]&quot;}{ &quot;--MediaServer:Conversion=[CONVERSION]&quot;}" />
 
     <!-- Only holds what the folder dialog works on. -->
     <StandardDirectory Id="TARGETDIR">
@@ -142,6 +156,7 @@
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="MediaFolder" Type="string" Value="[MEDIAFOLDER]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="FFmpegPath" Type="string" Value="[FFMPEG]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="WebPort" Type="string" Value="[WEBPORT]" />
+        <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="Conversion" Type="string" Value="[CONVERSION]" />
         <?foreach N in 2;3;4;5;6;7;8 ?>
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="MediaFolder$(var.N)" Type="string" Value="[MEDIAFOLDER$(var.N)]" />
         <?endforeach?>
@@ -178,6 +193,8 @@
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceMediaFolder" Type="string" Value="[MEDIAFOLDER]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceFFmpegPath" Type="string" Value="[FFMPEG]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceWebPort" Type="string" Value="[WEBPORT]" />
+        <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceConversion" Type="string"
+                       Value="[CONVERSION]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceWebUpload" Type="string" Value="[WEBUPLOAD]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceFtp" Type="string" Value="[FTP]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceFtpPlain" Type="string" Value="[FTPPLAIN]" />
@@ -436,7 +453,17 @@
         <Control Id="PortLabel" Type="Text" X="20" Y="90" Width="330" Height="12"
                  Text="!(loc.PortLabel)" />
         <Control Id="Port" Type="Edit" X="20" Y="103" Width="60" Height="18" Property="WEBPORT" />
-        <Control Id="Note" Type="Text" X="20" Y="135" Width="330" Height="80" NoPrefix="yes"
+        <Control Id="ConversionLabel" Type="Text" X="20" Y="128" Width="330" Height="12"
+                 Text="!(loc.ConversionLabel)" />
+        <Control Id="Conversion" Type="ComboBox" X="20" Y="141" Width="200" Height="18" Property="CONVERSION"
+                 ComboList="yes" Sorted="yes">
+          <ComboBox Property="CONVERSION">
+            <ListItem Value="light" Text="!(loc.ConversionLight)" />
+            <ListItem Value="balanced" Text="!(loc.ConversionBalanced)" />
+            <ListItem Value="small" Text="!(loc.ConversionSmall)" />
+          </ComboBox>
+        </Control>
+        <Control Id="Note" Type="Text" X="20" Y="167" Width="330" Height="64" NoPrefix="yes"
                  Text="!(loc.ServiceNote)" />
         <Control Id="Line" Type="Line" X="0" Y="234" Width="370" Height="0" />
         <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">

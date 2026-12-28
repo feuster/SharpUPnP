@@ -391,7 +391,7 @@ function converted(media, item, about, box, fail, direct = false) {
       Object.assign(media.style, { width: width + 'px', height: height + 'px' });
     }
     media.src = 'api/stream?id=' + encodeURIComponent(item.id) + '&viewer=' + viewerId + '&audio=' + track + '&start=' + from.toFixed(1)
-      + (text ? '&exact=1' : '');
+      + (text ? '&exact=1' : '') + '&conversion=' + $('conversion').value;
     draw();
     media.play().catch(() => {});
     tell(from);
@@ -1067,6 +1067,13 @@ $('language').value = language;
 $('language').onchange = () => {
   try { localStorage.setItem('language', $('language').value); } catch { return; }
   location.reload();
+};
+// This browser's own choice, sent with each conversion: empty leaves it to the server.
+try { $('conversion').value = localStorage.getItem('conversion') || ''; } catch { /* storage may be blocked */ }
+// A value the list does not have leaves nothing selected.
+if ($('conversion').selectedIndex < 0) $('conversion').value = '';
+$('conversion').onchange = () => {
+  try { localStorage.setItem('conversion', $('conversion').value); } catch { /* as above */ }
 };
 $('settings-close').onclick = () => $('settings').close();
 addEventListener('hashchange', show);

@@ -110,6 +110,8 @@ internal sealed record InstalledService(string Program, bool WebPage, int Port, 
             WebPage = WebPage,
             WebPort = Value("WebPort"),
             FFmpegPath = Value("FFmpegPath"),
+            Conversion = ServerSettings.Conversions.FirstOrDefault(
+                c => c.Equals(Value("Conversion"), StringComparison.OrdinalIgnoreCase)) ?? "light",
             StateDirectory = Value("StateDirectory"),
             RescanInterval = Value("RescanInterval"),
             WebUpload = bool.TryParse(Value("WebUpload"), out var upload) && upload,

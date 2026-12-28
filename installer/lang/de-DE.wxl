@@ -20,6 +20,10 @@
   <String Id="FoldersLabel" Value="Ordner mit Ihren Medien; den Rest leer lassen:" />
   <String Id="Browse" Value="Wählen..." />
   <String Id="FFmpegLabel" Value="ffmpeg.exe, um im Browser mehr abzuspielen (optional):" />
+  <String Id="ConversionLabel" Value="Konvertierung für die Webseite" />
+  <String Id="ConversionLight" Value="Prozessor schonen" />
+  <String Id="ConversionBalanced" Value="Ausgewogen" />
+  <String Id="ConversionSmall" Value="Kleine Datenströme" />
   <String Id="PortLabel" Value="Port der Webseite (leer: 8290, gemeinsam mit dem Gerät):" />
   <String Id="ServiceNote" Value="Der Dienst läuft als LocalService: Er muss die Medienordner lesen können und sieht keine verbundenen Netzlaufwerke. Legen Sie ffmpeg in einen Ordner, den nur Administratoren ändern können, etwa unter „Programme“." />
   <String Id="AccessTitle" Value="Dateien hinzufügen und löschen" />

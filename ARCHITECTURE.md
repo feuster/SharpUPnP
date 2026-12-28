@@ -206,7 +206,8 @@ serves the data, the application the page: `api/browse` lists a folder as JSON a
 in its title. With a `Converter` there are also `api/info` (length, whether to convert, sound and subtitle tracks),
 `api/subtitles` (one subtitle track of text as WebVTT; tracks from 1000 on are subtitle files beside the film, read
 with their format named to ffmpeg, never guessed), `api/stream`
-(MP4 in fragments from a start time and with a chosen sound track, 1080p at most, made while it is sent) and
+(MP4 in fragments from a start time and with a chosen sound track, 1080p at most, made while it is sent; `conversion=`
+overrides the server's `ConversionMode` for this stream, by name only) and
 `api/thumb` (a small JPEG of a photo, or of a video the browser cannot read). Such a stream is a `WebContent` with `Open` instead of a
 body: not opened for HEAD, 503 when none is free. Seeking is a new stream; a viewer's new one replaces its old one.
 `MediaServerDevice.Dispose` ends what runs. Nothing converted is stored, thumbnails are kept in memory only.
@@ -556,7 +557,9 @@ the next one of the list; its search uses `Search` of the whole server.
 - Conversion for the web page runs an installed ffmpeg (`Upnp.Server`): looked for at the configured path, beside the
   program and in absolute PATH entries, never by bare name. It reads local files of known container and picture formats
   only (no playlists), gets the path from the library, is started with separate arguments, runs twice at most and dies
-  with its request; a request unread for ten minutes ends.
+  with its request. By default it spends bandwidth to save processor time (`ultrafast`, `-hwaccel auto`);
+  `Conversion` chooses a compromise (`balanced`) or the smallest streams (`small`). Hardware encoders are not used: a listed one need not run, which would need
+  a trial and a fallback; a request unread for ten minutes ends.
 - Rate-limit SSDP replies (amplification).
 - Media is served by opaque ID only, inside configured roots, without following links out of them.
 - A playlist can name only files that the scan found; its paths are never opened or probed. Its `http`/`https`
