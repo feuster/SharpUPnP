@@ -32,6 +32,17 @@ values are in `Themes.cs`. They come on top of light and dark, which stay as the
 
 Video, music and picture are shown on black in every theme.
 
+## Glass
+
+Each theme has a second form, `<id>-glass`, derived from it in `Themes.All`: the same colours with soft light behind
+them and highlights. The values (opacity, glow, sheen) are in `Themes.cs`; tests hold text on them to 4.5:1.
+*As the system* stays plain.
+
+- Web page: only the header and the bar of what plays are translucent and blurred; dialogs, buttons and tiles get a
+  highlight. On those two bars links are in the text colour, as the accent would be too faint over what scrolls below.
+  Without `backdrop-filter`, or with reduced transparency asked for, the bars are opaque.
+- Windows: gradients in opaque colours, no see-through to the desktop; drop-downs and flyouts are plain.
+
 ## Kinds of content
 
 A tile has the colour of its kind and a white line icon. The colour is never the only sign: the icon and the shape

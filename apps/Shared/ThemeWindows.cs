@@ -52,6 +52,8 @@ internal static class ThemeWindows
             "ToggleButtonForegroundCheckedPointerOver", "ToggleButtonForegroundCheckedPressed");
         Set(theme.Error, "ErrorBrush");
         Set(theme.Folder, "FolderBrush");
+        // What Fluent draws in the accent without a key of the control, the progress bar among it.
+        Set(theme.Accent, "SystemControlHighlightAccentBrush");
 
         // Fluent keeps its own accent in a variant of our own: name what is drawn in it.
         foreach (var state in new[] { "", "PointerOver", "Pressed" })
@@ -61,6 +63,8 @@ internal static class ThemeWindows
                 "CheckBoxCheckBackgroundFillChecked" + state, "CheckBoxCheckBackgroundStrokeChecked" + state);
             Set(theme.OnAccent, "CheckBoxCheckGlyphForegroundChecked" + state);
         }
+
+        if (theme.Glass) Shine(theme, colours);
 
         // Selected rows of lists and drop-downs: a tint that leaves the text readable.
         var tint = Color.Parse(theme.Accent);
@@ -74,6 +78,51 @@ internal static class ThemeWindows
             colours["SystemAccentColor" + shade] = Color.Parse(shade.Length == 0 ? theme.Accent : theme.AccentHover);
         colours["SystemRegionColor"] = Color.Parse(theme.Ground);
         return colours;
+    }
+
+    // Glass in the windows: gradients in opaque colours. Seeing through to the desktop would depend on the system,
+    // and how readable text is over it could not be told.
+    private static void Shine(Theme theme, ResourceDictionary colours)
+    {
+        LinearGradientBrush Down(string top, string bottom, double end = 0.6) => new()
+        {
+            StartPoint = new(0, 0, RelativeUnit.Relative),
+            EndPoint = new(0, 1, RelativeUnit.Relative),
+            GradientStops = { new(Color.Parse(top), 0), new(Color.Parse(bottom), end) },
+        };
+        void Replace(string was, IBrush with)
+        {
+            var old = Color.Parse(was);
+            foreach (var key in colours.Keys.ToList())
+                if (colours[key] is SolidColorBrush { Opacity: 1 } brush && brush.Color == old
+                    && key is string name && (name.Contains("Background", StringComparison.Ordinal)
+                        || name.Contains("Fill", StringComparison.Ordinal) || name == "SurfaceBrush"))
+                    colours[key] = with;
+        }
+
+        // Drop-downs and flyouts lie over text: they stay one plain colour.
+        var (dropDown, flyout) = (colours["ComboBoxDropDownBackground"], colours["FlyoutPresenterBackground"]);
+        Replace(theme.Surface, Down(Themes.Mix(theme.Surface, "#FFFFFF", theme.Sheen), theme.Surface));
+        Replace(theme.Accent, Down(Themes.Mix(theme.Accent, "#FFFFFF", Themes.AccentSheen), theme.Accent));
+        (colours["ComboBoxDropDownBackground"], colours["FlyoutPresenterBackground"]) = (dropDown, flyout);
+
+        // A highlight along the upper edge.
+        var edge = Down(Themes.Mix(theme.Line, "#FFFFFF", 0.45), theme.Line, 0.4);
+        foreach (var key in new[] { "ButtonBorderBrush", "ToggleButtonBorderBrush", "ComboBoxBorderBrush",
+            "TextControlBorderBrush" })
+            colours[key] = edge;
+
+        colours["GroundBrush"] = new LinearGradientBrush
+        {
+            StartPoint = new(0, 0, RelativeUnit.Relative),
+            EndPoint = new(1, 1, RelativeUnit.Relative),
+            GradientStops =
+            {
+                new(Color.Parse(Themes.Mix(theme.Ground, theme.Accent, Themes.Glow)), 0),
+                new(Color.Parse(theme.Ground), 0.5),
+                new(Color.Parse(Themes.Mix(theme.Ground, theme.Folder, Themes.Glow)), 1),
+            },
+        };
     }
 
     /// <summary>A list of the themes, standing on the saved one.</summary>

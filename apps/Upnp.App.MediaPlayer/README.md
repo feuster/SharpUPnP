@@ -55,5 +55,5 @@ streams (TV channels) play through a relay inside the player, so that VLC itself
 of the library with two pictures or more also has a *Slideshow* button of its own. How
 long each picture stays (3 to 60 seconds) is set under **Settings**. Repeat is offered for pictures only while it runs.
 
-The device name is set under **Settings** and applies after a restart. The theme (as the system, light, dark, blue, red or green) is set
+The device name is set under **Settings** and applies after a restart. The theme (as the system, light, dark, blue, red or green, each of the five also as glass) is set
 there too and applies at once; the controller and the launcher use the same choice.

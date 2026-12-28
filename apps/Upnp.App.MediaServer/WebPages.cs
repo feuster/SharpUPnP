@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Buffers;
 using System.Text;
 using System.Text.Json;
@@ -60,7 +61,15 @@ internal sealed class WebPages : IWebContentProvider
     {
         static string Rule(string selector, Theme t) => $"{selector} {{ color-scheme: {(t.Dark ? "dark" : "light")}; "
             + $"--ground: {t.Ground}; --surface: {t.Surface}; --ink: {t.Ink}; --muted: {t.Muted}; --line: {t.Line}; "
-            + $"--accent: {t.Accent}; --folder: {t.Folder}; --up: {t.Up}; }}\n";
+            + $"--accent: {t.Accent}; --folder: {t.Folder}; --up: {t.Up}; {(t.Glass ? Glass(t) : "")}}}\n";
+
+        static string Alpha(string colour, double alpha) =>
+            colour + ((int)Math.Round(alpha * 255)).ToString("X2", CultureInfo.InvariantCulture);
+
+        static string Glass(Theme t) => $"--glass: {Alpha(t.Surface, Themes.GlassOpacity)}; "
+            + $"--sheen: {Alpha("#FFFFFF", t.Sheen)}; --accent-sheen: {Alpha("#FFFFFF", Themes.AccentSheen)}; "
+            + $"--shine: {Alpha("#FFFFFF", t.Dark ? 0.22 : 0.9)}; --glow1: {Alpha(t.Accent, Themes.Glow)}; "
+            + $"--glow2: {Alpha(t.Folder, Themes.Glow)}; ";
         return Rule(":root", Themes.Find("light")!)
             + "@media (prefers-color-scheme: dark) {\n" + Rule(":root", Themes.Find("dark")!) + "}\n"
             + string.Concat(Themes.All.Select(t => Rule($":root[data-theme=\"{t.Id}\"]", t)));

@@ -505,7 +505,7 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
   there too, and a double click is read from `ClickCount`, since `DoubleTapped` comes twice there.
 - **Look:** that of the server's web page, in `apps/Shared/Theme.axaml`; the colour themes of both are data in
   `apps/Shared/Themes.cs` ([style guide](docs/style-guide.md)): light and dark, between which the system's choice
-  switches, and blue, red and green.
+  switches, and blue, red and green, each also as glass.
 - **Languages:** `apps/Shared/lang/<id>.json`, keyed by the English text, so that English is the default and what
   shows where a translation is missing. The windows embed them; the server gives the page all of them as `texts.js`. Until the user chooses one, windows and
   page take the language the Windows setup was run in (`HKLM\Software\SharpUPnP`, `Language`).

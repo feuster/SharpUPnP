@@ -21,6 +21,43 @@ public sealed class ThemeTests
     }
 
     [Fact]
+    public void Text_can_be_read_on_glass()
+    {
+        foreach (var theme in Themes.All.Where(t => t.Glass))
+        {
+            // A bar lets through what scrolls below it, at worst white or black, and shines at the top. Only plain
+            // and secondary text stands on it: links there are not in the accent.
+            var bars = new[] { "#FFFFFF", "#000000" }
+                .Select(below => Themes.Mix(below, theme.Surface, Themes.GlassOpacity))
+                .SelectMany(bar => new[] { bar, Themes.Mix(bar, "#FFFFFF", theme.Sheen) });
+            foreach (var text in new[] { theme.Ink, theme.Muted })
+            foreach (var back in bars)
+                Assert.True(Contrast(text, back) >= 4.5, $"{theme.Id}: {text} on a bar, {back}");
+            string[] behind =
+            [
+                Themes.Mix(theme.Surface, "#FFFFFF", theme.Sheen),
+                Themes.Mix(theme.Ground, theme.Accent, Themes.Glow),
+                Themes.Mix(theme.Ground, theme.Folder, Themes.Glow),
+            ];
+            foreach (var text in new[] { theme.Ink, theme.Muted, theme.Accent, theme.Error })
+            foreach (var back in behind)
+                Assert.True(Contrast(text, back) >= 4.5, $"{theme.Id}: {text} on {back}");
+            foreach (var accent in new[] { theme.Accent, theme.AccentHover })
+                Assert.True(Contrast(theme.OnAccent, Themes.Mix(accent, "#FFFFFF", Themes.AccentSheen)) >= 4.5,
+                    $"{theme.Id}: text on the shining accent");
+        }
+    }
+
+    [Fact]
+    public void Every_colour_theme_has_a_glass_one_and_the_default_stays()
+    {
+        var plain = Themes.All.Where(t => !t.Glass).ToList();
+        Assert.All(plain, t => Assert.True(Themes.Find(t.Id + "-glass")?.Glass));
+        Assert.Equal(plain.Count * 2, Themes.All.Count);
+        Assert.Equal("system", Themes.System);
+    }
+
+    [Fact]
     public void A_theme_that_is_not_there_leaves_the_choice_to_the_system()
     {
         Assert.Null(Themes.Find(Themes.System));

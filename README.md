@@ -43,8 +43,8 @@ Release 1.1.0. Known limits and what was not tried are listed in [TODO.md](TODO.
 - A window for all settings of the media server, to start it or install it as a service; a tray icon for the service
 - Windows setup with optional service and firewall rules; `install.sh` for Linux
 
-Windows, web page and setup speak English, German, French, Spanish and Italian, and have light, dark, blue, red and green themes (web
-page and windows).
+Windows, web page and setup speak English, German, French, Spanish and Italian, and have light, dark, blue, red and green themes, each also
+as glass with highlights (web page and windows).
 
 ## Screenshots
 
