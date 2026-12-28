@@ -284,6 +284,7 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 ### Setup and release
 
 - [x] `publish-release.ps1`: self-contained archives for six RIDs, notices and checksums
+- [x] A release build deletes all earlier ones first
 - [x] LGPL and GPL texts are in the archives with a player; bundled LibVLC plugins that name the GPL are listed in
       THIRD-PARTY-NOTICES.md
 - [x] The Windows player leaves out the four LibVLC plugins that name the GPL
@@ -318,11 +319,30 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 
 ### Languages and themes
 
+- [x] The device description names the web page (`presentationURL`): Windows offers it by right-click
+- [x] `ssdp:byebye` also when the console window is closed; SSDP `max-age` 5 minutes
+- [x] A second entry `<name> (Web)` (`Basic:1`) whose double-click opens the page
+- [ ] Try the double-click from a second Windows computer
+- [x] The web page answers to the computer's name and its name in the network's domain
+- [ ] A setting for further allowed names, if someone uses a domain of their own
+- [x] Every theme also as glass; *As the system* stays the default
+- [ ] Glass themes on screen in the player and the launcher; open drop-downs in the windows
+- [ ] A screenshot of the glass themes for the README
 - [x] Light and dark selectable in all windows and on the web page; a new theme is one line in `Themes.cs`
 - [x] Theme settings in Firefox; the player's mini player and full-screen bar in a light and a dark theme (Windows)
 - [x] The heading of the log-in dialog was cut off in French and Spanish on a narrow screen
 - [x] The setup's own pages in German, French, Spanish and Italian on screen
 - [x] The firewall rules of the setup hold on public networks too, for the local subnet only
+
+### Conversion
+
+- [x] Light on the processor by default, a compromise and smaller streams as a setting (`Conversion`)
+- [x] The same choice in the web page's settings, per browser
+- [x] A real conversion played from a browser in each mode
+- [ ] The launcher's list and the setup's page on screen
+- [ ] The web page offers the choice also where the server has no ffmpeg
+- [ ] Try on an Intel N100 (Windows and Linux): load, `-hwaccel auto`, also as a service
+- [ ] Perhaps: hardware encoding (Quick Sync, VA-API) with a trial at start and a fallback to software
 
 ## Test devices
 

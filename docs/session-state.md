@@ -1,27 +1,33 @@
-# Session state, 2026-12-26
+# Session state, 2026-12-28
 
 Where the work stands, for picking it up in a new session. Open items are in [TODO.md](../TODO.md).
 
 ## Git
 
 - Branch `master`, one commit per area. The user pushes and tags.
-- Version 1.1.0 (`VERSION`), not tagged. `v1.0.0` and the pre-release `V0.9.0` are on GitHub.
+- Version 1.1.0 (`VERSION`). The user pushes and tags.
 
 ## Last tasks
 
-Themes blue, red and green for windows and web page, with their own folder colour; version 1.1.0.
+`Conversion` = `light` (default), `balanced` or `small`, for the server, launcher, setup and, per browser, the web page.
+After that: glass variants of all five themes (`<id>-glass`).
+Then: `presentationURL` for the web page; the user chose a second `Basic:1` entry for the double-click (`UpnpDeviceHostOptions.WebPageEntry`).
+Then: SSDP `max-age` 300 s; byebye also on SIGHUP (closed console window).
+Then: the web page also answers to the computer's names (`RequestGuard.OwnNames`).
 
 ## Checked
 
-- 2026-12-26, Windows, version 1.1.0: library and app tests without failures.
-- The new themes on screen: web page (Chromium; before the folder colours also Firefox and WebKit), player, controller
-  and launcher.
+- 2026-12-28, Windows: library and app tests without failures (4 tests skipped).
+- The server's ffmpeg call with a seek; software fallback of `-hwaccel auto` for H.264 Hi10P.
+- The setup builds, and its actions are in the right order.
+- Test server beside the service (mutex name changed for the build only): glass themes in Chromium, Firefox and WebKit
+  at 360 and 1100 px; a converted film with a jump in each mode (Edge); the controller window in two glass themes.
 
 ## Not checked
 
-- Open drop-downs and progress bars of the windows in the new themes.
-- None of the released packages was installed or run.
-- The rest is in [TODO.md](../TODO.md).
+- An Intel N100, a computer without a graphics unit, `-hwaccel auto` in a service.
+- Glass themes in the player and the launcher.
+- Installing the setup; its new list and the launcher's on screen.
 
 ## Test helpers (not in git)
 
