@@ -2,6 +2,7 @@
 .SYNOPSIS
 Builds the self-contained release archives into artifacts/release/<version>, each program as a single file,
 and for Windows a setup (.msi) beside each. Nothing is uploaded or tagged.
+All earlier builds below artifacts/release, of every version and target, are deleted first.
 Needs PowerShell 7.4 (pwsh); started from Windows PowerShell ("Run with PowerShell") it hands over to pwsh.
 .PARAMETER Rid
 The targets to build, one or several: win-x64, win-arm64, linux-x64, linux-arm64, osx-x64, osx-arm64.
@@ -36,6 +37,10 @@ if ($PSVersionTable.PSVersion -lt '7.4') { throw 'Run this script with PowerShel
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 Set-Location $PSScriptRoot
+
+# Only what this run builds is left: nothing old can be taken for new.
+$releases = Join-Path $PSScriptRoot 'artifacts/release'
+if (Test-Path $releases) { Remove-Item $releases -Recurse -Force }
 
 ./build-packages.ps1
 
@@ -73,7 +78,6 @@ function New-TarGz([string] $Folder, [string] $Archive) {
 foreach ($target in $Rid) {
     $name = "SharpUPnP-$build-$target$suffix"
     $folder = Join-Path $release "staging/$name"
-    if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
 
     # Project = folder. The launcher goes beside the server, where it looks for it.
     $apps = [ordered]@{ 'MediaServer' = 'media-server'; 'MediaServer.Launcher' = 'media-server'
@@ -101,7 +105,6 @@ foreach ($target in $Rid) {
 
     if ($target.StartsWith('win')) {
         $archive = Join-Path $release "$name.zip"
-        if (Test-Path $archive) { Remove-Item $archive }
         [IO.Compression.ZipFile]::CreateFromDirectory($folder, $archive, 'Optimal', $true)
         if (-not $NoSetup) {
             ./installer/build-msi.ps1 -Staging $folder -Arch $target.Substring(4) -Version $version `
@@ -120,9 +123,7 @@ foreach ($target in $Rid) {
 
 Copy-Item installer/InstallInstructions.txt $release
 
-# Only the files of this build: those of earlier commits stay in the folder.
 Get-ChildItem $release -File -Filter 'SharpUPnP-*' |
-    Where-Object Name -match "-$([regex]::Escape($build))-(win|linux|osx)" |
     ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLowerInvariant())  $($_.Name)" } |
     Set-Content (Join-Path $release 'SHA256SUMS.txt')
 Get-ChildItem $release -File | Format-Table Name, Length

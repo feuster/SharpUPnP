@@ -105,7 +105,7 @@ The packages are not published on a feed; they are built into `artifacts/package
 
 ## Release
 
-`./publish-release.ps1` (PowerShell 7.4 or later) builds self-contained archives into `artifacts/release/<version>`, each program as a single file, and a setup for Windows
+`./publish-release.ps1` (PowerShell 7.4 or later) builds self-contained archives into `artifacts/release/<version>`, after deleting all earlier builds in `artifacts/release`, each program as a single file, and a setup for Windows
 (see [installer/README.md](installer/README.md); the Linux archives have an `install.sh`). File names carry the version
 of [VERSION](VERSION) and the commit, and the setup shows all included licenses:
 
