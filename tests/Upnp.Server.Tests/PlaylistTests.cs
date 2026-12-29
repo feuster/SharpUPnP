@@ -73,6 +73,24 @@ public sealed class PlaylistTests : IDisposable
     }
 
     [Fact]
+    public async Task A_channel_keeps_its_logo_from_the_web_only()
+    {
+        List("tv.m3u", "#EXTM3U\n#EXTINF:-1 tvg-logo=\"https://example.org/a,b.png\",One\nhttp://example.org/1\n"
+            + "http://example.org/2\n#EXTINF:-1 tvg-logo=\"javascript:alert(1)\",Three\nhttp://example.org/3\n"
+            + "#EXTINF:-1 tvg-logo=\"file:///c:/secret.png\",Four\nhttp://example.org/4\n"
+            + "#EXTINF:-1 tvg-logo=\"logos/five.png\",Five\nhttp://example.org/5\n");
+        var library = _folder.Library();
+
+        var list = Assert.Single(await TopAsync(library));
+        var entries = (await ChildrenAsync(library, list.Id)).Cast<DidlItem>().ToList();
+
+        Assert.Equal("One", entries[0].Title);
+        Assert.Equal("https://example.org/a,b.png", entries[0].AlbumArtUri?.AbsoluteUri);
+        Assert.All(entries.Skip(1), e => Assert.Null(e.AlbumArtUri));
+        Assert.Equal(5, entries.Count);
+    }
+
+    [Fact]
     public async Task An_edited_playlist_changes_the_library()
     {
         _folder.File("a.wav", MediaFolder.Wav());
@@ -82,6 +100,20 @@ public sealed class PlaylistTests : IDisposable
         var before = library.SystemUpdateId;
 
         List("l.m3u", "a.wav\na.wav\n");
+        await library.ScanAsync(Ct);
+
+        Assert.NotEqual(before, library.SystemUpdateId);
+    }
+
+    [Fact]
+    public async Task A_logo_added_to_a_station_changes_the_library()
+    {
+        List("l.m3u", "#EXTINF:-1,One\nhttp://example.org/1\n");
+        var library = _folder.Library();
+        await library.ScanAsync(Ct);
+        var before = library.SystemUpdateId;
+
+        List("l.m3u", "#EXTINF:-1 tvg-logo=\"https://example.org/1.png\",One\nhttp://example.org/1\n");
         await library.ScanAsync(Ct);
 
         Assert.NotEqual(before, library.SystemUpdateId);

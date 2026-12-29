@@ -188,9 +188,14 @@ function preview(item) {
     };
     image.src = url;
   };
-  // A channel's picture would have to be taken from the running broadcast.
-  if (previews.checked && !item.folder && !isStream(item)) {
-    if (item.art) show(link(item.art));
+  // A channel has the logo its playlist names; a picture would have to be taken from the running broadcast.
+  if (previews.checked && !item.folder) {
+    if (item.art) {
+      // A logo is shown whole, and its host need not learn who asks.
+      if (isStream(item)) { image.classList.add('logo'); image.referrerPolicy = 'no-referrer'; }
+      show(link(item.art));
+    }
+    else if (isStream(item)) { /* the icon stays */ }
     // A small one from the server if it can make one, else the photo itself.
     else if (kind === 'image') show('api/thumb?id=' + encodeURIComponent(item.id), link(item.url));
     else if (kind === 'video') { Object.assign(image.dataset, { video: link(item.url), id: item.id }); visible.observe(image); }

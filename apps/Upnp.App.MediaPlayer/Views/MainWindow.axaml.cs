@@ -21,7 +21,13 @@ namespace Upnp.App.MediaPlayer.Views;
 public sealed partial class MainWindow : Window
 {
     private const int MaxArtBytes = 8 * 1024 * 1024;
-    private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = MaxArtBytes };
+    private static readonly HttpClient Client = new()
+    {
+        Timeout = TimeSpan.FromSeconds(10),
+        MaxResponseContentBufferSize = MaxArtBytes,
+        // Some hosts of station logos refuse a request that names no program.
+        DefaultRequestHeaders = { { "User-Agent", ProductInfo.Name } },
+    };
 
     // More than this is no cover, and decoding it would take the memory.
     private const long MaxArtPixels = 40_000_000;

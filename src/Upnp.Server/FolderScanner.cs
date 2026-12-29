@@ -489,7 +489,12 @@ internal sealed partial class FolderScanner(IReadOnlyList<string> roots, ILogger
             _ => "object.item.imageItem.photo",
         };
         return new(Hash($"{key}|{uri.AbsoluteUri}"), parent, entry.Title ?? uri.Host, upnpClass,
-            [new(uri, new("http-get", "*", mime, "*"))]);
+            [new(uri, new("http-get", "*", mime, "*"))])
+        {
+            // Passed on like the address itself; the server does not fetch it.
+            AlbumArtUri = Uri.TryCreate(entry.Logo, UriKind.Absolute, out var logo) && logo.Scheme is "http" or "https"
+                ? logo : null,
+        };
     }
 
     // Text work only. A share is refused before anything could ask the network about it.

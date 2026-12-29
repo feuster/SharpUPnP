@@ -125,6 +125,7 @@ and disc images are not published. Links and hidden or system files are not publ
 Playlists (`.m3u`, `.m3u8`, `.pls`) appear as folders, in their own order. A file they name is listed only if it lies
 in a media folder; `http` and `https` addresses (internet radio, TV channels) are passed on as they are, and the server
 does not fetch them. An address ending in `.m3u8` counts as a TV stream, one without a known extension as MP3 radio.
+A station or channel takes the logo its playlist names (`tvg-logo`).
 Formats, entries and limits: [playlists](../../docs/playlists.md).
 
 Every setting can be given on the command line as `--MediaServer:<name>=<value>`, which wins over `appsettings.json`.
@@ -177,7 +178,8 @@ all). Radio and TV come straight from their stations to the browser. Where the b
 as Firefox on a computer, the page does it with [hls.js](https://github.com/video-dev/hls.js); the station then has to
 allow other web pages to fetch it (CORS), which not every one does. A channel with several sound tracks offers them
 above the picture there, not in full screen; browsers with HLS of their own (Chrome, Edge, Safari) do not.
-Channel logos are not shown.
+Stations and channels show the logo of their playlist, which the browser loads from the logo's host; *Previews* off
+loads none. The bar in which music and radio play closes when a film or a TV stream starts.
 
 The pictures of the listed folder can be run as a slideshow (*Slideshow* above the list or above an opened picture; *Settings* says how long each stays, 3 to 60 seconds). It ends
 after the last one, or goes on with *Repeat: all*; the repeat button is there only while it runs. It takes the entries

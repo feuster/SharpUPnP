@@ -1,14 +1,19 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Upnp.Server;
 
 /// <summary>One line of a playlist that names something to play.</summary>
-internal readonly record struct PlaylistEntry(string Target, string? Title);
+internal readonly record struct PlaylistEntry(string Target, string? Title, string? Logo = null);
 
 /// <summary>Reads M3U, M3U8 and PLS playlists. Nothing is opened or fetched here.</summary>
-internal static class Playlists
+internal static partial class Playlists
 {
+    // The picture of a station or channel, as IPTV and radio lists name it.
+    [GeneratedRegex("\\btvg-logo=\"([^\"]+)\"", RegexOptions.IgnoreCase)]
+    private static partial Regex LogoAttribute();
+
     private const long MaxBytes = 4 * 1024 * 1024;
     private const int MaxEntries = 10_000;
     private static readonly UTF8Encoding Strict = new(false, throwOnInvalidBytes: true);
@@ -59,14 +64,18 @@ internal static class Playlists
     private static List<PlaylistEntry> M3u(string[] lines)
     {
         var entries = new List<PlaylistEntry>();
-        string? title = null;
+        string? title = null, logo = null;
         foreach (var line in lines)
         {
-            if (line.StartsWith("#EXTINF:", StringComparison.OrdinalIgnoreCase)) title = Title(line);
+            if (line.StartsWith("#EXTINF:", StringComparison.OrdinalIgnoreCase))
+            {
+                title = Title(line);
+                logo = LogoAttribute().Match(line) is { Success: true } found ? found.Groups[1].Value : null;
+            }
             else if (line[0] != '#')
             {
-                entries.Add(new(line, title));
-                title = null;
+                entries.Add(new(line, title, logo));
+                title = logo = null;
                 if (entries.Count == MaxEntries) break;
             }
         }

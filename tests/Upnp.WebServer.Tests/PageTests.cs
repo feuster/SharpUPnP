@@ -33,6 +33,7 @@ public class PageTests
         Assert.Contains("connect-src 'self' http: https:;", policy);
         Assert.Contains("media-src 'self' blob: http: https:;", policy);
         Assert.Contains("worker-src 'self' blob:;", policy);
+        Assert.Contains("img-src 'self' http: https:;", policy);
         Assert.DoesNotContain("script-src", policy);
         Assert.Equal("nosniff", response.Headers.GetValues("X-Content-Type-Options").Single());
         Assert.Equal("page a 7", await client.GetStringAsync("/dev/web/a?id=7", Web.Ct));
