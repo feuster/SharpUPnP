@@ -14,8 +14,8 @@ Release 1.1.0. Known limits and what was not tried are listed in [TODO.md](TODO.
 ## Features
 
 **Media server**
-- Publishes folders of audio, video and images, with [playlists](docs/playlists.md) for music, internet radio and TV, to any UPnP or DLNA
-  player on the network
+- Publishes folders of audio, video and images, with [playlists](docs/playlists.md) for music, internet radio and TV (with their logos), to any
+  UPnP or DLNA player on the network
 - Folders, artists and albums, with tags and cover art; duration and resolution through MediaInfoLib
 - Shows what it has found while the first scan of a large drive still runs
 - Runs as a program, Windows service or systemd unit

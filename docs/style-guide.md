@@ -48,6 +48,8 @@ them and highlights. The values (opacity, glow, sheen) are in `Themes.cs`; tests
 A tile has the colour of its kind and a white line icon. The colour is never the only sign: the icon and the shape
 differ too, and the windows give the kind to screen readers.
 
+A station's or channel's logo is shown whole on a white tile in every theme: many are dark on a transparent ground.
+
 | Kind | Colour | Shape on the web page |
 |---|---|---|
 | Audio | `#5B3FA8` | square, like a record sleeve |

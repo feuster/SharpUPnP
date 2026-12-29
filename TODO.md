@@ -35,10 +35,12 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [ ] iPhone and Safari: the web page, above all playing a converted file (Playwright WebKit is not Safari; Safari may
       refuse a stream without ranges)
 
+
 ### Player
 
 - [ ] Player for macOS (LibVLC is set up for Windows and Linux only)
 - [ ] Playlists: other UPnP devices not tried with them
+- [ ] Player: station logos not looked at; dark transparent ones may be hard to see on the stage
 - [ ] Player: drag and drop, Open folder by hand, a real mouse and double click, screen reader not tried
 - [ ] Player: the video overlay not tried on a Linux desktop without a compositor
 - [ ] Linux desktop: audio, full screen, screen reader (window and video playback seen under WSLg, where audio
@@ -190,6 +192,10 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
       (checked by the user on Android)
 - [x] Web page: double click on music or internet radio starts and stops it; on the message "cannot play TV streams"
       it leaves full screen
+- [x] Logos of stations and channels from `tvg-logo` in playlists (web page; player: not tried; 35 of 35 of the user's TV list
+      shown in Chromium, Firefox and WebKit). ICY checked: all 68 streams of the user's radio lists name the title, none
+      a picture, so title pictures are not read; an address that is itself an `.m3u`/`.pls` is not followed
+- [x] Web page: the music bar closes when a film or a TV stream starts
 - [x] Web page conversion: a choice of the subtitle tracks of text inside a file (tried in Firefox and Edge with a generated film)
 - [x] Web page: subtitles for files the browser plays itself, and from subtitle files beside a film (Chromium,
       Firefox, WebKit)

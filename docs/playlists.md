@@ -7,11 +7,10 @@ extension, with its entries in their own order. UPnP players and the web page li
 
 | Extension | Format | What is read |
 |---|---|---|
-| `.m3u`, `.m3u8` | M3U, extended M3U | one entry per line; the title of `#EXTINF` |
+| `.m3u`, `.m3u8` | M3U, extended M3U | one entry per line; the title and `tvg-logo` of `#EXTINF` |
 | `.pls` | PLS | `File1=`, `File2=`, … in the order of their numbers, with `Title1=`, … |
 
-Other `#` lines and M3U attributes (`tvg-logo`, `group-title` and the like) are ignored: no channel logos, groups or
-programme guide. Other formats (ASX, WPL, XSPF, CUE) are not read.
+Other `#` lines and M3U attributes (`group-title` and the like) are ignored: no groups or programme guide. Other formats (ASX, WPL, XSPF, CUE) are not read.
 
 A file is read as UTF-8, with or without a byte order mark; else as Latin-1. A file name that is not found that way is
 also tried as the DOS (850) and Windows (1252) code pages would write it.
@@ -35,6 +34,21 @@ The server never fetches an address; the player or browser does. What it is foll
 - ending in `.m3u8`: a TV stream (HLS);
 - ending in a known extension (`.mp3`, `.mp4`, `.jpg`, …): that kind of file;
 - anything else: internet radio in MP3.
+
+An address that is itself a playlist (`https://example.org/radio.m3u`, `.pls`) is not followed, so it does not play.
+Save that file into a media folder instead.
+
+## Logos
+
+`tvg-logo="https://…"` in an `#EXTINF` line gives a station or channel its picture, on the web page, in the media player
+and for UPnP devices that show pictures. Only `http` and `https` addresses count. The server does not fetch them: the
+browser or player loads each from its host. On the web page the "Previews" switch turns them off. PLS has no logos.
+The pictures some radio streams name for the current title (ICY `StreamUrl`) are not read.
+
+```
+#EXTINF:-1 tvg-logo="https://example.org/logo.png",Some Radio
+https://example.org/stream
+```
 
 ```
 #EXTM3U

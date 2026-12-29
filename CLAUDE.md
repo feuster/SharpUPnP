@@ -106,6 +106,10 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   `build-msi.ps1` take it from there (each `.wxl` also names it as `LanguageId`); `LanguageTests` checks that nothing is missing.
 - One media server per computer (`SingleInstance`): a second test server does not start while one runs, the installed
   service included. Stop only your own; for the user's service ask.
+- The server never fetches an address a playlist names, neither stream nor logo: it passes it on. A logo counts only as
+  `http` or `https`; title pictures from ICY are not read (no station of the user's lists sends one).
+- A page test that mocks the server must send the Content-Security-Policy of `UpnpWebServer`, or it proves nothing about
+  what the policy blocks.
 - The web page is served below `<device>/web/`; `/` only redirects there, and `api/...` is below it too.
 - Its Content-Security-Policy (`UpnpWebServer.PageAsync`) allows no inline scripts or styles and no scripts from
   elsewhere.

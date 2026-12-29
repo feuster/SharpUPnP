@@ -555,7 +555,7 @@ the next one of the list; its search uses `Search` of the whole server.
 - Web page (media server, on unless switched off): reading is open to the local network like UPnP itself; changing
   files is off unless switched on and needs a login (below). Pages and
   `api/browse` and `api/search` below `web/`, with a Content-Security-Policy of `'self'`; for the stations and channels
-  of playlists, media and `fetch` may also reach `http` and `https`, and media and workers `blob:` (hls.js, which is
+  of playlists, media, pictures (their logos) and `fetch` may also reach `http` and `https`, and media and workers `blob:` (hls.js, which is
   part of the page). Scripts stay `'self'`. Also served on 127.0.0.1 and ::1, where only page, media and artwork are
   mapped; loopback is never announced.
 - Conversion for the web page runs an installed ffmpeg (`Upnp.Server`): looked for at the configured path, beside the

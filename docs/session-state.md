@@ -1,4 +1,4 @@
-# Session state, 2026-12-28
+# Session state, 2026-12-29
 
 Where the work stands, for picking it up in a new session. Open items are in [TODO.md](../TODO.md).
 
@@ -14,6 +14,9 @@ After that: glass variants of all five themes (`<id>-glass`).
 Then: `presentationURL` for the web page; the user chose a second `Basic:1` entry for the double-click (`UpnpDeviceHostOptions.WebPageEntry`).
 Then: SSDP `max-age` 300 s; byebye also on SIGHUP (closed console window).
 Then: the web page also answers to the computer's names (`RequestGuard.OwnNames`).
+2026-12-29: the music bar closes when a film or TV stream starts; logos of stations and channels from `tvg-logo`
+([playlists](playlists.md)). Offered, not answered: copies of the user's radio lists with logos (the lists have none;
+never change files in the media folders).
 
 ## Checked
 
@@ -23,8 +26,12 @@ Then: the web page also answers to the computer's names (`RequestGuard.OwnNames`
 - Test server beside the service (mutex name changed for the build only): glass themes in Chromium, Firefox and WebKit
   at 360 and 1100 px; a converted film with a jump in each mode (Edge); the controller window in two glass themes.
 
+- 2026-12-29: library and app tests without failures; music bar and logos in Playwright's three browsers against a
+  mocked server, the 35 logos of the user's TV list from their real hosts.
+
 ## Not checked
 
+- 2026-12-29: logos in the player; nothing of that day with an installed build.
 - An Intel N100, a computer without a graphics unit, `-hwaccel auto` in a service.
 - Glass themes in the player and the launcher.
 - Installing the setup; its new list and the launcher's on screen.
