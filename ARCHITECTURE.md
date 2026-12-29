@@ -577,6 +577,9 @@ the next one of the list; its search uses `Search` of the whole server.
   token from a header, never a cookie, and refuse a foreign `Origin`; HTTP, so unencrypted. FTP requires TLS unless
   `FtpPlain` (port 21 on Windows, 2121 elsewhere), serves passive mode only, takes a data connection only from the control connection's address, and only the
   local subnets. A change is patched into the library at once, also while a scan runs.
+- The About window of the web page reads `usage.json` (media server app): processor and memory of the server and the
+  ffmpeg processes it started, the size of the JSON files in its state directory, and name, free and total space of the
+  drives of the program and of the media folders. No login: whoever reaches the page sees it.
 - The renderer fetches only `http`/`https` URIs; `file:` and other schemes are rejected.
 - The player serves the files its user chose on 127.0.0.1 only, each by number behind a random token. Controllers see
   the address and title of what plays, no path; another user of the same machine could fetch those files with it.

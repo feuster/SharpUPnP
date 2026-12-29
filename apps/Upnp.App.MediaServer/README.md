@@ -70,7 +70,8 @@ On Linux the unit is `upnp-mediaserver`, run by a user that systemd makes up for
 readable by everyone, and cannot lie in a home folder that others may not enter. Logs: `journalctl -u upnp-mediaserver`.
 
 Only one server runs on a computer: a second one, also beside the installed service, says so and ends.
-**About** on the web page shows the version and the project page.
+**About** on the web page shows the version, the project page and what the server, its ffmpeg processes included, takes of
+the processor and the memory at the moment, the size of its JSON files (the tag cache), and the free space on the drives of the program and of the media folders.
 
 ## Settings
 
@@ -211,7 +212,7 @@ Upnp.App.MediaServer "--MediaServer:Folders:0=<media-folder>" --MediaServer:WebU
 A password on a command line can be read by other users of the machine while the program runs. To avoid that, set
 `MediaServer__Password` in the environment, or use the launcher or `service install`, which store a hash only.
 
-- **Web page:** open a folder below *Folders*, then *Upload files* or drop them on the page; it asks you to log in.
+- **Web page:** *Log in*, open a folder below *Folders*, then *Upload files* or drop them on the page.
   Once logged in, each file and playlist there has a *Delete* button. An empty media folder is listed too; an empty
   folder inside one is not, so fill that by FTP. The page is served by HTTP, so the password and the files cross the network unencrypted.
 - **FTP:** connect to the server (port 21 on Windows; on Linux and macOS 2121, which the client has to be given) with

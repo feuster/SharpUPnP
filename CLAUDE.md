@@ -115,6 +115,9 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   `http` or `https`; title pictures from ICY are not read (no station of the user's lists sends one).
 - A page test that mocks the server must send the Content-Security-Policy of `UpnpWebServer`, or it proves nothing about
   what the policy blocks.
+- Upload and delete controls of the web page show only after a login.
+- `usage.json` (`WebPages`, the About window) is open to everyone who reaches the page: put nothing there that needs a
+  login. It counts ffmpeg through `FFmpegConverter.RunningProcesses`, so start ffmpeg only through `FFmpegConverter`.
 - The web page is served below `<device>/web/`; `/` only redirects there, and `api/...` is below it too.
 - Its Content-Security-Policy (`UpnpWebServer.PageAsync`) allows no inline scripts or styles and no scripts from
   elsewhere.

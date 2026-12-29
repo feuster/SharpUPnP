@@ -190,6 +190,7 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 ### Web page
 
 - [x] Web page for the shared files: browse, play or download them in a browser; open to the local network like UPnP
+- [x] Web page: upload offered only when logged in; About shows processor and memory use of the server and its ffmpeg, size of its JSON files and free drive space
 - [x] Web page: search by title, small previews of photos, choice of the sound track, HD converted to 1080p at most
 - [x] Web page: tried with Playwright in Chromium, Firefox, WebKit and WebKit with an iPhone profile; fixed: the dead
       full screen button on iPhones, and previews waiting 45 s for a format the browser says nothing about

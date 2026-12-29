@@ -29,6 +29,7 @@ Release 1.1.0. Known limits and what was not tried are listed in [TODO.md](TODO.
 - TV (HLS) also where the browser cannot play it itself, with [hls.js](THIRD-PARTY-NOTICES.md)
 - [Upload and delete files](apps/Upnp.App.MediaServer/README.md#adding-and-deleting-files) there or by FTP with TLS
   (both off by default, behind a login)
+- *About* shows what the server takes of processor and memory, the size of its data and the free space on its drives
 
 **Media player** (Windows, Linux)
 - A UPnP renderer: controllers send it music, video and pictures
