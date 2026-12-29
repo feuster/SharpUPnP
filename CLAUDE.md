@@ -106,6 +106,11 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   `build-msi.ps1` take it from there (each `.wxl` also names it as `LanguageId`); `LanguageTests` checks that nothing is missing.
 - One media server per computer (`SingleInstance`): a second test server does not start while one runs, the installed
   service included. Stop only your own; for the user's service ask.
+- A conversion must give something for every film: what hardware decoding or copying leaves empty is started again in
+  software (`Conversions`). A new ffmpeg option that can fail goes under `plain` in `FFmpegConverter.Arguments`.
+- The installed service runs as LocalService: what ffmpeg does in your session does not show what it does there. To
+  compare, ask the running server's `api/stream` (reading only).
+- `ci.yml` keeps the packages with the run; publishing them to a feed is the user's decision.
 - The server never fetches an address a playlist names, neither stream nor logo: it passes it on. A logo counts only as
   `http` or `https`; title pictures from ICY are not read (no station of the user's lists sends one).
 - A page test that mocks the server must send the Content-Security-Policy of `UpnpWebServer`, or it proves nothing about

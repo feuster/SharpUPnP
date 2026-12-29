@@ -45,6 +45,8 @@ and for UPnP devices that show pictures. Only `http` and `https` addresses count
 browser or player loads each from its host. On the web page the "Previews" switch turns them off. PLS has no logos.
 The pictures some radio streams name for the current title (ICY `StreamUrl`) are not read.
 
+Stations rarely send a logo with their stream; their websites have them.
+
 ```
 #EXTINF:-1 tvg-logo="https://example.org/logo.png",Some Radio
 https://example.org/stream

@@ -17,6 +17,9 @@ Then: the web page also answers to the computer's names (`RequestGuard.OwnNames`
 2026-12-29: the music bar closes when a film or TV stream starts; logos of stations and channels from `tvg-logo`
 ([playlists](playlists.md)). Offered, not answered: copies of the user's radio lists with logos (the lists have none;
 never change files in the media folders).
+Then: software fallback for conversions that give nothing (HEVC in the service); package metadata and upload in CI;
+radio list copies with logos in `artifacts/playlists` (`add-logos.py` beside them makes them again).
+Waiting for the user: publishing the packages; copying the lists into the media folder.
 
 ## Checked
 
@@ -33,6 +36,7 @@ never change files in the media folders).
 
 - 2026-12-29: logos in the player; nothing of that day with an installed build.
 - An Intel N100, a computer without a graphics unit, `-hwaccel auto` in a service.
+- The software fallback with an installed service; the CI step that keeps the packages (runs after the next push).
 - Glass themes in the player and the launcher.
 - Installing the setup; its new list and the launcher's on screen.
 

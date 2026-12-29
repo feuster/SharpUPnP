@@ -100,7 +100,8 @@ per computer, and the player plays the files given on its command line.
 | `Upnp.Client` | MediaRenderer device with a replaceable playback backend |
 | `Upnp.Controller` | Control point |
 
-The packages are not published on a feed; they are built into `artifacts/packages`. The
+The packages are not published on a feed; they are built into `artifacts/packages`, and each CI run on GitHub keeps
+them as `nuget-packages`. The
 [developer guide](docs/developer-guide.md) shows how to use them, with examples.
 
 ## Release

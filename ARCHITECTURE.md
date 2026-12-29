@@ -561,7 +561,9 @@ the next one of the list; its search uses `Search` of the whole server.
 - Conversion for the web page runs an installed ffmpeg (`Upnp.Server`): looked for at the configured path, beside the
   program and in absolute PATH entries, never by bare name. It reads local files of known container and picture formats
   only (no playlists), gets the path from the library, is started with separate arguments, runs twice at most and dies
-  with its request. By default it spends bandwidth to save processor time (`ultrafast`, `-hwaccel auto`);
+  with its request. By default it spends bandwidth to save processor time (`ultrafast`, `-hwaccel auto`). Hardware
+  decoding, and copying a picture, can give nothing at all (seen with HEVC in a Windows service): a conversion that ends
+  without a byte is started once more in software, and that file stays in software until the server restarts;
   `Conversion` chooses a compromise (`balanced`) or the smallest streams (`small`). Hardware encoders are not used: a listed one need not run, which would need
   a trial and a fallback; a request unread for ten minutes ends.
 - Rate-limit SSDP replies (amplification).
@@ -596,6 +598,7 @@ the next one of the list; its search uses `Search` of the whole server.
 - Releases: a tag `v<VERSION>` makes `.github/workflows/release.yml` run `publish-release.ps1` for all six targets and
   attach the files, `SHA256SUMS.txt` and `installer/InstallInstructions.txt` to the release of that tag, or draft one.
   Nothing is signed.
+- CI (`ci.yml`): packs and tests on Linux and Windows and keeps the packages with the run; they go to no feed.
 - AOT: libraries are marked AOT compatible; releases are JIT.
 
 ### 7.3 Testing

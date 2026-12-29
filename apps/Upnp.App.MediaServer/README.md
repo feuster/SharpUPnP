@@ -247,6 +247,9 @@ can choose its own. No graphics card is used for encoding.
 | `balanced` | `superfast`, CRF 25 | as `light` | a little more load for mostly smaller streams |
 | `small` | `veryfast`, CRF 23 | software | slow networks; the most load |
 
+A conversion that gives nothing this way (hardware decoding can fail, above all in a service) is made again in software,
+whatever the setting, so that it costs more processor time than the table says.
+
 The server looks once at start: at `FFmpegPath` if set, else for `ffmpeg` (`ffmpeg.exe`) beside the program, then on
 the `PATH`. It runs `ffmpeg -version` and logs the answer. A wrong `FFmpegPath` stops the start; without any ffmpeg the
 page works as before. That check shows that the program calls itself ffmpeg, not where it comes from: the server runs

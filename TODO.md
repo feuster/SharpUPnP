@@ -36,6 +36,12 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
       refuse a stream without ranges)
 
 
+- [ ] Conversion: the software fallback not tried with an installed service (needs a new build installed); why hardware
+      decoding gives nothing there is not known, ffmpeg's messages are thrown away
+- [ ] NuGet packages: publish to nuget.org or GitHub Packages? The eight `Upnp.*` names were free on nuget.org on
+      2026-12-29. Needs the user's account and key
+- [ ] Logos looked up by the server itself: not built, it would have to fetch addresses
+
 ### Player
 
 - [ ] Player for macOS (LibVLC is set up for Windows and Linux only)
@@ -195,6 +201,11 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [x] Logos of stations and channels from `tvg-logo` in playlists (web page; player: not tried; 35 of 35 of the user's TV list
       shown in Chromium, Firefox and WebKit). ICY checked: all 68 streams of the user's radio lists name the title, none
       a picture, so title pictures are not read; an address that is itself an `.m3u`/`.pls` is not followed
+- [x] Conversion: HEVC films gave nothing in the installed service with `light` and `balanced`; an empty conversion is
+      started again in software
+- [x] CI keeps the NuGet packages, which now have a description, a readme and the repository address
+- [x] Copies of the user's radio lists with logos from the stations' websites (`artifacts/playlists`, not in git): 67
+      of 68; radio-browser.info knew 24 and had a picture for 16, not all of them right; no stream sends `icy-logo`
 - [x] Web page: the music bar closes when a film or a TV stream starts
 - [x] Web page conversion: a choice of the subtitle tracks of text inside a file (tried in Firefox and Edge with a generated film)
 - [x] Web page: subtitles for files the browser plays itself, and from subtitle files beside a film (Chromium,
