@@ -21,7 +21,14 @@
     <IsPackable>true</IsPackable>
     <IsAotCompatible>true</IsAotCompatible>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <RepositoryUrl>https://github.com/feuster/SharpUPnP</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/feuster/SharpUPnP</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
+  <ItemGroup Condition="$(MSBuildProjectName.StartsWith('Upnp.')) and !$(MSBuildProjectName.StartsWith('Upnp.App.')) and !$(MSBuildProjectName.EndsWith('.Tests'))">
+    <None Include="$(MSBuildThisFileDirectory)src/README.md" Pack="true" PackagePath="" />
+  </ItemGroup>
   <ItemGroup Condition="$(MSBuildProjectName.StartsWith('Upnp.App.')) and !$(MSBuildProjectName.EndsWith('.Tests'))">
     <Compile Include="$(MSBuildThisFileDirectory)apps/Shared/Banner.cs" Link="Banner.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)apps/Shared/Themes.cs" Link="Themes.cs" />

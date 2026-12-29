@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <Description>UPnP models and serializers: device and service descriptions, SOAP, DIDL-Lite, events.</Description>
+  </PropertyGroup>
+
 
 </Project>

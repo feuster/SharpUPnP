@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <Description>Puts a UPnP device on the network.</Description>
+  </PropertyGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Upnp.Hosting.Tests" />
     <InternalsVisibleTo Include="Upnp.Server.Tests" />

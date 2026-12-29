@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <Description>UPnP MediaServer device, folder library, web interface and conversion with ffmpeg.</Description>
+  </PropertyGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Upnp.Server.Tests" />
   </ItemGroup>

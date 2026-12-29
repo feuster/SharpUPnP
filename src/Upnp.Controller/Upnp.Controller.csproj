@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <Description>UPnP control point.</Description>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Upnp.Core" />
     <PackageReference Include="Upnp.Ssdp" />

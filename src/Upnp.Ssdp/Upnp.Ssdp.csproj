@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <Description>UPnP discovery and announcement (SSDP).</Description>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Upnp.Core" />
   </ItemGroup>

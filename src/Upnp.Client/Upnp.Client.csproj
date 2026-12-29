@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <Description>UPnP MediaRenderer device with a replaceable playback backend.</Description>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Upnp.Core" />
     <PackageReference Include="Upnp.Hosting" />
