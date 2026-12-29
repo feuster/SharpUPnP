@@ -932,7 +932,7 @@ const uploadFolder = () => writing && trail.length >= 3 && trail[1].id === 'fold
 function offer() {
   $('login').hidden = !writing;
   $('login').textContent = tr(token ? 'Log out' : 'Log in');
-  $('manage').hidden = !uploadFolder();
+  $('manage').hidden = !deletable();
   for (const button of document.querySelectorAll('.delete')) button.hidden = !deletable();
 }
 
@@ -953,7 +953,8 @@ function deleteButton(item) {
 }
 
 function refused(code, name) {
-  if (code === 401) keep(null);
+  // What says so beside the folder is hidden without a login.
+  if (code === 401) { keep(null); signIn(); $('signin-status').textContent = tr('please log in again'); }
   const why = { 400: 'the name is not allowed or the file is not complete', 401: 'please log in again',
     403: 'the server may not write there', 404: 'it is not there any more', 409: 'there is a file of that name',
     415: 'only media files and playlists are taken', 503: 'too many uploads at once', 507: 'not enough space' };
@@ -977,8 +978,7 @@ function send(folder, file) {
 
 async function upload(files) {
   const into = uploadFolder();
-  if (!into || uploading || !files.length) return;
-  if (!token) return signIn();
+  if (!into || !token || uploading || !files.length) return;
   uploading = true;
   $('upload-bar').hidden = false;
   let added = 0;
@@ -1001,7 +1001,7 @@ async function upload(files) {
 // Leaving the page would cut the upload off.
 addEventListener('beforeunload', e => { if (uploading) e.preventDefault(); });
 
-$('upload').onclick = () => token ? $('upload-files').click() : signIn();
+$('upload').onclick = () => $('upload-files').click();
 $('upload-files').onchange = async () => { await upload($('upload-files').files); $('upload-files').value = ''; };
 // A file dropped beside a folder must not replace the page.
 addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); });
@@ -1051,7 +1051,30 @@ $('about-open').onclick = async () => {
     $('about-copyright').textContent = about.copyright;
   } catch { /* the name in the page stays */ }
   $('about').showModal();
+  usage();
 };
+// Asked anew for as long as the window is open.
+let usageTimer;
+async function usage() {
+  clearTimeout(usageTimer);
+  try {
+    const used = await (await fetch('usage.json')).json();
+    const size = bytes => bytes < 2 ** 20 ? Math.ceil(bytes / 2 ** 10).toLocaleString(language) + ' KB'
+      : bytes < 2 ** 30 ? Math.round(bytes / 2 ** 20).toLocaleString(language) + ' MB'
+      : (bytes / 2 ** 30).toLocaleString(language, { maximumFractionDigits: 1 }) + ' GB';
+    const number = value => value.toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    // Each value on a line of its own below its name: a longer number moves nothing.
+    $('about-usage').replaceChildren(...[
+      [tr('Processor'), number(used.processor) + ' %'],
+      [tr('Memory'), tr('{0} of {1}', size(used.memory), size(used.total))],
+      [tr('Server data (JSON files)'), size(used.data)],
+      ...used.drives.map(d => [tr('Drive {0}', d.name), tr('{0} free of {1}', size(d.free), size(d.total))]),
+    ].flatMap(([name, value]) => [element('dt', { textContent: name }), element('dd', { textContent: value })]));
+    $('about-usage').hidden = false;
+  } catch { $('about-usage').hidden = true; }
+  clearTimeout(usageTimer);
+  if ($('about').open) usageTimer = setTimeout(usage, 2000);
+}
 $('about-close').onclick = () => $('about').close();
 
 $('settings-open').onclick = async () => {

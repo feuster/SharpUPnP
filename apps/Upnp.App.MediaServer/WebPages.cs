@@ -1,18 +1,67 @@
 using System.Globalization;
 using System.Buffers;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using Upnp.Server;
 using Upnp.WebServer;
 
 namespace Upnp.App.MediaServer;
 
 /// <summary>The files of the web interface, which are part of the program.</summary>
-internal sealed class WebPages : IWebContentProvider
+internal sealed class WebPages(string? state = null, params string[] folders) : IWebContentProvider
 {
     private static readonly Dictionary<string, WebContent> Files = Load();
 
-    public ValueTask<WebContent?> GetAsync(string path, IReadOnlyDictionary<string, string> query,
-        CancellationToken ct) => ValueTask.FromResult(Files.GetValueOrDefault(path.Length == 0 ? "index.html" : path));
+    public async ValueTask<WebContent?> GetAsync(string path, IReadOnlyDictionary<string, string> query,
+        CancellationToken ct) => path == "usage.json" ? await UsageAsync(state, folders, ct).ConfigureAwait(false)
+            : Files.GetValueOrDefault(path.Length == 0 ? "index.html" : path);
+
+    // What the server and its ffmpeg processes take of the computer: processor time over half a second, and memory;
+    // the space the server's JSON files take, and that on the drives of the program and of the media folders.
+    private static async Task<WebContent> UsageAsync(string? state, string[] folders, CancellationToken ct)
+    {
+        List<Process> processes = [Process.GetCurrentProcess(), .. FFmpegConverter.RunningProcesses()];
+        try
+        {
+            var before = processes.Select(ProcessorTime).ToList();
+            var clock = Stopwatch.StartNew();
+            await Task.Delay(500, ct).ConfigureAwait(false);
+            var elapsed = clock.Elapsed * Environment.ProcessorCount;
+            var used = TimeSpan.Zero;
+            long memory = 0;
+            for (var i = 0; i < processes.Count; i++)
+            {
+                processes[i].Refresh();
+                // One that ended meanwhile is left out.
+                if (ProcessorTime(processes[i]) is not { } now || before[i] is not { } then) continue;
+                used += now - then;
+                memory += processes[i].WorkingSet64;
+            }
+            var buffer = new ArrayBufferWriter<byte>();
+            using (var json = new Utf8JsonWriter(buffer))
+            {
+                json.WriteStartObject();
+                json.WriteNumber("processor", Math.Clamp(Math.Round(100 * (used / elapsed), 1), 0, 100));
+                json.WriteNumber("memory", memory);
+                json.WriteNumber("total", GC.GetGCMemoryInfo().TotalAvailableMemoryBytes);
+                json.WriteNumber("data", JsonBytes(state));
+                WriteDrives(json, [AppContext.BaseDirectory, .. folders]);
+                json.WriteEndObject();
+            }
+            return new(buffer.WrittenMemory, "application/json; charset=utf-8");
+        }
+        finally
+        {
+            foreach (var process in processes) process.Dispose();
+        }
+
+        static TimeSpan? ProcessorTime(Process process)
+        {
+            try { return process.HasExited ? null : process.TotalProcessorTime; }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { return null; }
+        }
+    }
 
     private static WebContent About()
     {
@@ -35,6 +84,47 @@ internal sealed class WebPages : IWebContentProvider
             json.WriteEndObject();
         }
         return new(buffer.WrittenMemory, "application/json; charset=utf-8");
+    }
+
+    // What the server keeps: the tag cache, above all.
+    private static long JsonBytes(string? directory)
+    {
+        try
+        {
+            return Directory.Exists(directory)
+                ? new DirectoryInfo(directory).EnumerateFiles("*.json").Sum(file => file.Length) : 0;
+        }
+        // Also a file that was replaced while it was looked at.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return 0; }
+    }
+
+    // A network share has no drive here and is left out, as is a drive that is not there.
+    private static void WriteDrives(Utf8JsonWriter json, string[] paths)
+    {
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var mounted = DriveInfo.GetDrives();
+        // The longest mount point above a path is the one it is on.
+        var used = paths.Select(path => mounted
+                .Where(d => (Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)) + Path.DirectorySeparatorChar)
+                    .StartsWith(Path.TrimEndingDirectorySeparator(d.Name)
+                        + (Path.EndsInDirectorySeparator(Path.TrimEndingDirectorySeparator(d.Name)) ? "" : Path.DirectorySeparatorChar), comparison))
+                .MaxBy(d => d.Name.Length))
+            .OfType<DriveInfo>().DistinctBy(d => d.Name);
+        json.WriteStartArray("drives");
+        foreach (var drive in used)
+        {
+            try
+            {
+                var (free, total) = (drive.AvailableFreeSpace, drive.TotalSize);
+                json.WriteStartObject();
+                json.WriteString("name", drive.Name);
+                json.WriteNumber("free", free);
+                json.WriteNumber("total", total);
+                json.WriteEndObject();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+        json.WriteEndArray();
     }
 
     // All languages at once, as a script: the page's texts are there before anything is drawn.

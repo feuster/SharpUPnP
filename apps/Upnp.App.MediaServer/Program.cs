@@ -198,7 +198,7 @@ builder.Services.AddUpnpMediaServer<FolderLibrary>(o =>
 {
     if (settings["FriendlyName"] is { Length: > 0 } name) o.FriendlyName = name;
     o.StateDirectory = state;
-    if (web) o.WebPages = new WebPages();
+    if (web) o.WebPages = new WebPages(state, [.. folders.Folders]);
     o.Converter = converter;
     o.FileAccess = access;
     o.Icons = AppIcons.Of(typeof(WebPages).Assembly);

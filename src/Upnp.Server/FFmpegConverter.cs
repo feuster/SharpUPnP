@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
@@ -382,7 +383,31 @@ public sealed partial class FFmpegConverter
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         var process = Process.Start(start) ?? throw new InvalidOperationException("No process was started.");
         process.StandardInput.Close();
+        // Not the process' own name: that throws when it has ended already.
+        Started[process.Id] = System.IO.Path.GetFileNameWithoutExtension(program);
         return process;
+    }
+
+    // Name as well as id: the system gives the id of an ended process to another one.
+    private static readonly ConcurrentDictionary<int, string> Started = new();
+
+    /// <summary>The ffmpeg processes of this program that still run. The caller disposes them.</summary>
+    public static IReadOnlyList<Process> RunningProcesses()
+    {
+        var running = new List<Process>();
+        foreach (var (id, name) in Started)
+        {
+            try
+            {
+                var process = Process.GetProcessById(id);
+                if (!process.HasExited && process.ProcessName == name) { running.Add(process); continue; }
+                process.Dispose();
+            }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException
+                or System.ComponentModel.Win32Exception) { }
+            Started.TryRemove(id, out _);
+        }
+        return running;
     }
 
     private static async Task<(int Exit, byte[] Output, string Error)> Run(string program,
