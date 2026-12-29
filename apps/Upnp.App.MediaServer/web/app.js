@@ -583,7 +583,11 @@ function open(item) {
     image.onerror = () => { if (coming === image) { failed(stage, item); waitSlide(); } };
     image.src = link(item.url);
     if (!held) stage.replaceChildren(image);
-  } else watch(item);
+  } else {
+    // A film ends the music: its bar goes too.
+    $('dock-close').click();
+    watch(item);
+  }
 }
 
 // Lets go of what the viewer played before.
