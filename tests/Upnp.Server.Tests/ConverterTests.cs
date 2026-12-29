@@ -248,6 +248,64 @@ public sealed class ConverterTests : IDisposable
         Assert.Equal([0xFF, 0xD8], picture![..2]);
     }
 
+    [Fact]
+    public async Task What_gives_nothing_is_started_again_once()
+    {
+        var conversions = new Conversions();
+        var told = 0;
+        using (var stream = conversions.Start("a", Silent, Talker, () => told++)!)
+        {
+            var text = new MemoryStream();
+            await stream.CopyToAsync(text, Ct);
+            Assert.NotEqual(0, text.Length);
+        }
+        Assert.Equal(1, told);
+
+        var started = 0;
+        using var both = conversions.Start("a", Silent, () => { started++; return Silent(); }, () => told++)!;
+        Assert.Equal(0, await both.ReadAsync(new byte[16], Ct));
+        Assert.Equal((1, 1), (started, told));
+    }
+
+    [Fact]
+    public async Task What_was_replaced_is_not_started_again()
+    {
+        var conversions = new Conversions();
+        var started = 0;
+        using var first = conversions.Start("a", Sleeper, () => { started++; return Talker(); })!;
+        var reading = first.CopyToAsync(Stream.Null, Ct);
+        using var second = conversions.Start("a", Sleeper);
+
+        await reading;
+
+        Assert.Equal(0, started);
+    }
+
+    [Fact]
+    public void A_plain_conversion_uses_neither_hardware_nor_a_copy()
+    {
+        var hevc = new ConversionSource(10, "hevc", "yuv420p", "aac");
+        var h264 = new ConversionSource(10, "h264", "yuv420p", "aac");
+
+        Assert.Contains("-hwaccel", FFmpegConverter.Arguments("f", hevc, 0));
+        Assert.DoesNotContain("-hwaccel", FFmpegConverter.Arguments("f", hevc, 0, plain: true));
+        Assert.Contains("ultrafast", FFmpegConverter.Arguments("f", hevc, 0, plain: true));
+        Assert.Contains("libx264", FFmpegConverter.Arguments("f", h264, 0, plain: true));
+    }
+
+    private static Process Silent() => Shell("exit 0");
+
+    private static Process Talker() => Shell("echo converted");
+
+    private static Process Shell(string command)
+    {
+        var start = OperatingSystem.IsWindows()
+            ? new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), ["/c", command])
+            : new ProcessStartInfo("/bin/sh", ["-c", command]);
+        start.RedirectStandardOutput = true;
+        return Process.Start(start)!;
+    }
+
     private static Process Sleeper()
     {
         var start = OperatingSystem.IsWindows()

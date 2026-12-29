@@ -30,14 +30,15 @@ internal sealed class Conversions(int most = 2)
     }
 
     /// <summary>Starts a conversion and returns its output, or null when too many run. A viewer's earlier one
-    /// ends: seeking asks for the new stream before the old one is gone.</summary>
-    public Stream? Start(string viewer, Func<Process> start)
+    /// ends: seeking asks for the new stream before the old one is gone. The fallback is started in its place if it
+    /// ends by itself without a single byte, and fellBack is called once that one has given something.</summary>
+    public Stream? Start(string viewer, Func<Process> start, Func<Process>? fallback = null, Action? fellBack = null)
     {
         lock (_lock)
         {
             if (_running.Remove(viewer, out var earlier)) FFmpegConverter.Kill(earlier.Process);
             if (_running.Count >= most || _ending.IsCancellationRequested) return null;
-            var running = new Running(this, viewer, start());
+            var running = new Running(this, viewer, start(), fallback, fellBack);
             _running.Add(viewer, running);
             return running;
         }
@@ -52,25 +53,62 @@ internal sealed class Conversions(int most = 2)
         }
     }
 
-    private sealed class Running(Conversions owner, string viewer, Process process) : Stream
+    // Not one that was replaced or ended: it gives nothing either, and must stay ended.
+    private bool Restart(string viewer, Running running)
+    {
+        lock (_lock)
+        {
+            if (running.Fallback is not { } fallback || _ending.IsCancellationRequested
+                || !_running.TryGetValue(viewer, out var current) || current != running) return false;
+            running.Fallback = null;
+            var failed = running.Process;
+            running.Process = fallback();
+            FFmpegConverter.Kill(failed);
+            failed.Dispose();
+            return true;
+        }
+    }
+
+    private sealed class Running(Conversions owner, string viewer, Process process, Func<Process>? fallback,
+        Action? fellBack) : Stream
     {
         private int _ended;
+        private bool _given, _restarted;
 
-        public Process Process => process;
+        public Process Process { get; set; } = process;
 
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
-            process.StandardOutput.BaseStream.ReadAsync(buffer, cancellationToken);
+        public Func<Process>? Fallback { get; set; } = fallback;
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer,
+            CancellationToken cancellationToken = default)
+        {
+            var read = await Process.StandardOutput.BaseStream.ReadAsync(buffer, cancellationToken)
+                .ConfigureAwait(false);
+            if (read == 0 && !_given && buffer.Length > 0 && owner.Restart(viewer, this))
+            {
+                _restarted = true;
+                read = await Process.StandardOutput.BaseStream.ReadAsync(buffer, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            if (read > 0 && !_given)
+            {
+                _given = true;
+                if (_restarted) fellBack?.Invoke();
+            }
+            return read;
+        }
 
         public override int Read(byte[] buffer, int offset, int count) =>
-            process.StandardOutput.BaseStream.Read(buffer, offset, count);
+            ReadAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
 
         protected override void Dispose(bool disposing)
         {
             if (disposing && Interlocked.Exchange(ref _ended, 1) == 0)
             {
-                FFmpegConverter.Kill(process);
+                // Out of the list first: nothing is started in its place from here on.
                 owner.End(viewer, this);
-                process.Dispose();
+                FFmpegConverter.Kill(Process);
+                Process.Dispose();
             }
             base.Dispose(disposing);
         }

@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Upnp.Core;
@@ -109,6 +110,8 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
     private readonly Conversions _conversions = new();
     private readonly ConcurrentDictionary<string, byte[]> _thumbnails = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, byte[]> _texts = new(StringComparer.Ordinal);
+    // Films that only software could convert: not tried the other way again at every jump.
+    private readonly ConcurrentDictionary<string, byte> _plain = new(StringComparer.Ordinal);
 
     /// <summary>Ends the conversions that run.</summary>
     public void Close() => _conversions.Close();
@@ -239,9 +242,17 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
         var exact = query.GetValueOrDefault("exact") == "1";
         // The viewer's own choice; without one the server's.
         var mode = FFmpegConverter.ParseMode(query.GetValueOrDefault("conversion"));
+        var plain = _plain.ContainsKey(version);
+        Func<Process> Converting(bool software) =>
+            () => converter.Convert(file, source, start, track, exact, mode, software);
+        // Only if software would do anything else.
+        var fallback = !plain && !FFmpegConverter.Arguments(file, source, start, track, exact, mode ?? converter.Mode)
+            .SequenceEqual(FFmpegConverter.Arguments(file, source, start, track, exact, mode ?? converter.Mode, true))
+            ? Converting(true) : null;
         return new(default, source.VideoCodec is null ? "audio/mp4" : "video/mp4")
         {
-            Open = _ => ValueTask.FromResult(_conversions.Start(viewer, () => converter.Convert(file, source, start, track, exact, mode))),
+            Open = _ => ValueTask.FromResult(
+                _conversions.Start(viewer, Converting(plain), fallback, () => _plain[version] = 0)),
         };
     }
 
