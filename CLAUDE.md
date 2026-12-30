@@ -133,6 +133,8 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   draws in the accent is named in `ThemeWindows.cs`: a theme of our own does not get it by itself.
 - The web page draws subtitles itself (`.caption`) from all lines of the track and its own clock, only the newest one.
   Do not leave them to the browser, and do not rely on `activeCues` or `cuechange`: Firefox keeps old lines there.
+  The same holds for TV channels: hls.js only loads the chosen track (`subtitleDisplay = false`), the page draws it.
+- hls.js runs only where the browser cannot play HLS (Firefox): try TV there, in Chrome and Edge it is never reached.
 - A list in Avalonia that gets new entries writes a selection of its own back: tell it only of real changes.
 - The player never lets LibVLC open an address itself: files and radio go through `HttpInput`, HLS through
   `HlsRelay`. Keep it that way (ARCHITECTURE.md 6.2).

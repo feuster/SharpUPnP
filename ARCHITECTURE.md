@@ -217,7 +217,7 @@ body: not opened for HEAD, 503 when none is free. Seeking is a new stream; a vie
 UPnP devices always get the file as it is.
 Radio and TV go from their stations straight to the browser. Where it cannot play HLS itself, the media server's page
 does so with hls.js, a file of the page loaded on first use; the station then has to allow that (CORS). The server
-relays nothing.
+relays nothing. A channel's subtitles are loaded by hls.js and drawn by the page, as a film's are, off until chosen.
 
 ### 3.6 Upnp.Client (MediaRenderer)
 

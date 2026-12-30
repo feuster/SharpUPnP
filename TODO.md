@@ -25,13 +25,14 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 
 ### Web page
 
+- [ ] Player: a TV channel with redundant streams lists its subtitles twice, under the group's name (ZDFinfo)
 - [ ] Web page: no picture subtitles (PGS, DVD); reading subtitles from a very large file was not timed
 - [ ] app.js has no automated tests; the windows of launcher, controller and player and the media server's `Program.cs`
       are hardly covered (coverage 2026-12-26: libraries 87 to 98 %, MediaInfo 28 %; apps 15 to 53 %)
 - [ ] Web page: a radio stream (streams.rockland.de) did not load in Edge run by Playwright, visible or not, but played
       in Playwright's Chromium; try it in Edge by hand
 - [ ] Web page: TV not tried in Safari or on a phone; no choice of the sound track where the browser plays HLS itself
-      (Chrome, Edge), which would need hls.js there too
+      (Chrome, Edge), which would need hls.js there too; no subtitles of TV channels there either
 - [ ] iPhone and Safari: the web page, above all playing a converted file (Playwright WebKit is not Safari; Safari may
       refuse a stream without ranges)
 
@@ -215,6 +216,10 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [x] Web page: in Firefox a double click on the video leaves full screen again (checked by the user, as is the sound
       of TV there)
 - [x] Web page: choice of the sound track of TV channels with hls.js (tried in Firefox)
+- [x] Web page: subtitles of TV channels with hls.js off until chosen, drawn by the page (live ZDFinfo in Firefox,
+      desktop and 360 px)
+- [x] Subtitle files named with underscores or the language in words ("film_Deutsch_forced.srt"), also beside a film whose
+      name ends in a space (checked against the user's files, not yet in the installed service)
 - [x] Web page: TV tried in Edge 159, which plays HLS itself
 - [x] Web page: *..* with an arrow leads one folder up, never above a shared folder
 - [x] Web page: only the current subtitle line, track titles, the old place on the way back up

@@ -1,4 +1,4 @@
-# Session state, 2026-12-29
+# Session state, 2026-12-30
 
 Where the work stands, for picking it up in a new session. Open items are in [TODO.md](../TODO.md).
 
@@ -22,7 +22,11 @@ radio list copies with logos in `artifacts/playlists` (`add-logos.py` beside the
 Then: upload on the web page offered only when logged in; About shows processor, memory, size of the JSON files and
 free drive space. Checked with mocked server answers only (the installed service was running): not the values during a
 conversion, nor the longer languages in the About window. The user confirmed its colours.
-Waiting for the user: publishing the packages; copying the lists into the media folder.
+2026-12-30: subtitles of TV channels can be chosen on the web page (ZDFinfo; the user confirmed it in Firefox);
+subtitle files with underscores or a language in words are found (checked against `Blade Runner 2049` in `C:\Media`,
+with the server's answers completed in the test: the installed service still has the old state). WebKit did not play the
+channel, so it is untried there.
+Waiting for the user: publishing the packages; copying the lists into the media folder; rebuilding and installing.
 
 ## Checked
 

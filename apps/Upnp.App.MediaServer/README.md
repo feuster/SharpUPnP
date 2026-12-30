@@ -178,7 +178,9 @@ Music and videos of the listed folder or playlist play one after another, with p
 all). Radio and TV come straight from their stations to the browser. Where the browser cannot play TV (HLS) by itself,
 as Firefox on a computer, the page does it with [hls.js](https://github.com/video-dev/hls.js); the station then has to
 allow other web pages to fetch it (CORS), which not every one does. A channel with several sound tracks offers them
-above the picture there, not in full screen; browsers with HLS of their own (Chrome, Edge, Safari) do not.
+above the picture there, not in full screen; browsers with HLS of their own (Chrome, Edge, Safari) do not. The same
+goes for a channel's subtitles: where the page plays it, they are off until chosen beside the page's own controls;
+Chrome and Edge offer none.
 Stations and channels show the logo of their playlist, which the browser loads from the logo's host; *Previews* off
 loads none. The bar in which music and radio play closes when a film or a TV stream starts.
 
@@ -192,8 +194,10 @@ A film the page converts offers the subtitle tracks of text inside it (SRT, ASS,
 them, as the sound tracks are. They are off until chosen; a line ends where the next begins. With subtitles on, a jump
 always encodes the picture anew.
 
-Subtitle files beside a film (SRT, VTT, ASS, SSA) are offered too: named like the film, with a language if you like
-(`Film.srt`, `Film.de.srt`, `Film.eng.forced.ass`). A file that is not UTF-8 is read as Western European. A video the
+Subtitle files beside a film (SRT, VTT, ASS, SSA) are offered too: named like the film, with a language if you like,
+after a dot or an underscore (`Film.srt`, `Film.de.srt`, `Film.eng.forced.ass`, `Film_Deutsch_forced.srt`). The
+language is a code of two or three letters, or `Deutsch`, `German`, `English` or `Englisch`; after it may come
+`forced`, `sdh` or `cc`. A file that is not UTF-8 is read as Western European. A video the
 browser plays itself gets the page's own controls when it has subtitles, so that the page can draw them; where a page
 cannot go full screen (iPhone) it keeps the browser's controls and has none. Picture subtitles (PGS, DVD) are not
 shown.
