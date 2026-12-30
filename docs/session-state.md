@@ -21,7 +21,7 @@ Then: software fallback for conversions that give nothing (HEVC in the service);
 radio list copies with logos in `artifacts/playlists` (`add-logos.py` beside them makes them again).
 Then: upload on the web page offered only when logged in; About shows processor, memory, size of the JSON files and
 free drive space. Checked with mocked server answers only (the installed service was running): not the values during a
-conversion, nor the real themes and the longer languages in the About window.
+conversion, nor the longer languages in the About window. The user confirmed its colours.
 Waiting for the user: publishing the packages; copying the lists into the media folder.
 
 ## Checked
