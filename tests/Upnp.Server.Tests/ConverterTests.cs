@@ -409,6 +409,19 @@ public sealed class ConverterTests : IDisposable
     }
 
     [Fact]
+    public void Subtitle_files_may_use_underscores_and_name_the_language_in_words()
+    {
+        foreach (var name in new[] { "Film 2 .mkv", "Film 2_Deutsch_forced.srt", "Film 2_English.ass", "Film 2_3.srt",
+            "Film 2_Director.srt", "Film 2_Deutsch.hdmv", "Film 22.srt" })
+            _folder.File(name, [1]);
+
+        var files = FFmpegConverter.SubtitleFiles(Path.Combine(_folder.Root, "Film 2 .mkv"));
+
+        Assert.Equal([("Film 2_Deutsch_forced.srt", "de", "forced"), ("Film 2_English.ass", "en", "")],
+            files.Select(f => (Path.GetFileName(f.Path), f.Track.Language, f.Track.Title)));
+    }
+
+    [Fact]
     public async Task A_subtitle_file_that_is_not_utf_8_is_read_when_ffmpeg_is_installed()
     {
         var converter = FFmpegConverter.TryFind(null, out _);

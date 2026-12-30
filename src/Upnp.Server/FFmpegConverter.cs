@@ -192,29 +192,39 @@ public sealed partial class FFmpegConverter
     // Subtitle files beside a film are numbered from here, apart from the tracks inside it.
     internal const int FirstFileTrack = 1000;
 
-    /// <summary>The subtitle files of a film: its name, then possibly a language: "film.srt", "film.de.forced.ass".
+    /// <summary>The subtitle files of a film: its name, then possibly a language: "film.srt", "film.de.forced.ass",
+    /// "film_Deutsch_forced.srt".
     /// </summary>
     internal static IReadOnlyList<(string Path, SubtitleTrack Track)> SubtitleFiles(string film)
     {
-        var name = System.IO.Path.GetFileNameWithoutExtension(film);
+        // "Film .mkv" comes with "Film_de.srt".
+        var name = System.IO.Path.GetFileNameWithoutExtension(film).TrimEnd();
         try
         {
             return [.. new DirectoryInfo(System.IO.Path.GetDirectoryName(film)!).EnumerateFiles()
                 // A link could lead out of the media folders.
                 .Where(f => f.LinkTarget is null && SubtitleFormat(f.Name) is not null
-                    && f.Name.StartsWith(name + ".", StringComparison.OrdinalIgnoreCase))
-                .Select(f => (File: f, Match: SubtitleName().Match(f.Name[name.Length..])))
+                    && f.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase))
+                .Select(f => (File: f, Match: SubtitleName().Match(f.Name[name.Length..].TrimStart())))
                 .Where(f => f.Match.Success)
                 .OrderBy(f => f.File.Name, StringComparer.OrdinalIgnoreCase)
                 .Take(10)
                 .Select((f, i) => (f.File.FullName, new SubtitleTrack(FirstFileTrack + i,
-                    f.Match.Groups["language"].Value.ToLowerInvariant(), f.Match.Groups["kind"].Value)))];
+                    Language(f.Match.Groups["language"].Value), f.Match.Groups["kind"].Value)))];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return [];
         }
     }
+
+    // A language written out is shown by its code.
+    private static string Language(string named) => named.ToLowerInvariant() switch
+    {
+        "deutsch" or "german" => "de",
+        "english" or "englisch" => "en",
+        var code => code,
+    };
 
     // Named to ffmpeg, never guessed: a file could pose as a list that leads it elsewhere.
     private static string? SubtitleFormat(string file) => System.IO.Path.GetExtension(file).ToLowerInvariant() switch
@@ -362,7 +372,8 @@ public sealed partial class FFmpegConverter
     private const string Scale = "scale=w='min(iw,if(gt(iw,ih),1920,1080))':h='min(ih,if(gt(iw,ih),1080,1920))'"
         + ":force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2";
 
-    [GeneratedRegex(@"^(\.(?<language>[a-z]{2,3}))?(\.(?<kind>forced|sdh|cc))?\.[a-z]+$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^([._](?<language>deutsch|german|english|englisch|[a-z]{2,3}))?([._](?<kind>forced|sdh|cc))?\.[a-z]+$",
+        RegexOptions.IgnoreCase)]
     private static partial Regex SubtitleName();
 
     private static string[] Input(string file) =>
