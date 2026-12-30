@@ -317,7 +317,7 @@ const trackName = (track, fallback) => (track.title || fallback) + (track.langua
 // A converted stream has no length and cannot be sought in: the page keeps the time and asks for a new
 // stream from wherever the viewer wants to be. It returns the controls for that. A file the browser plays
 // itself ("direct") gets them too when it has subtitles, which the page draws itself, and on phones.
-function converted(media, item, about, box, fail, direct = false) {
+function converted(media, item, about, box, fail, direct = false, channel = null) {
   // Null for radio, TV and a server that converts nothing.
   about ||= {};
   // What played it before may have something of its own to end, as hls.js has.
@@ -345,6 +345,11 @@ function converted(media, item, about, box, fail, direct = false) {
   // The page finds and draws the line itself: Firefox kept every line it had once shown, one below the other.
   const caption = element('div', { className: 'caption' });
   const draw = () => {
+    // A channel's lines keep coming: hls.js adds them to the track chosen there.
+    if (channel) {
+      const chosen = [...media.textTracks].find(t => t.kind === 'subtitles' && t.mode === 'hidden');
+      lines = [...chosen?.cues ?? []].sort((a, b) => a.startTime - b.startTime);
+    }
     const at = from + media.currentTime;
     // Only the newest line counts: what began earlier ends where it begins.
     let newest;
@@ -361,9 +366,11 @@ function converted(media, item, about, box, fail, direct = false) {
     lines = [];
     draw();
   };
-  const subtitles = box && about.subtitles?.length ? element('select', { ariaLabel: tr('Subtitles') },
+  const offered = channel ? channel.subtitleTracks.map((s, i) => ({ track: i, title: s.name, language: s.lang }))
+    : about.subtitles;
+  const subtitles = box && offered?.length ? element('select', { ariaLabel: tr('Subtitles') },
     element('option', { value: '', textContent: tr('No subtitles') }),
-    ...about.subtitles.map((s, i) => element('option', { value: s.track,
+    ...offered.map((s, i) => element('option', { value: s.track,
       textContent: trackName(s, tr('Subtitles {0}', i + 1)) }))) : null;
   if (subtitles) {
     controls.append(subtitles);
@@ -409,6 +416,13 @@ function converted(media, item, about, box, fail, direct = false) {
   if (tracks) tracks.onchange = () => { track = Number(tracks.value); go(position()); };
   if (subtitles) subtitles.onchange = () => {
     forget();
+    if (channel) {
+      channel.subtitleTrack = subtitles.value ? Number(subtitles.value) : -1;
+      if (subtitles.value) timer = setInterval(draw, 100);
+      // Now without the track: takes the last line off the picture.
+      draw();
+      return;
+    }
     if (!subtitles.value) return;
     text = element('track', { kind: 'subtitles', src: 'api/subtitles?id=' + encodeURIComponent(item.id)
       + '&track=' + subtitles.value });
@@ -648,10 +662,14 @@ async function playChannel(video, item) {
   hls.loadSource(link(item.url));
   hls.attachMedia(video);
   // hls.js tells of its own failures.
-  if (ownControls()) video.addEventListener('loadedmetadata', () => {
-    if (!endings.has(video)) return;
+  video.addEventListener('loadedmetadata', () => {
+    // Subtitles need the page's own controls, as for a film.
+    if (!endings.has(video) || !(ownControls() || (hls.subtitleTracks.length && document.fullscreenEnabled))) return;
     video.controls = false;
-    stage.append(converted(video, item, null, stage, () => {}, true));
+    // Off until chosen, as for a film, and never drawn by the browser.
+    hls.subtitleDisplay = false;
+    hls.subtitleTrack = -1;
+    stage.append(converted(video, item, null, stage, () => {}, true, hls));
   }, { once: true });
 }
 
