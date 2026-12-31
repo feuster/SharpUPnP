@@ -24,6 +24,7 @@
   <String Id="ConversionLight" Value="Ménager le processeur" />
   <String Id="ConversionBalanced" Value="Équilibrée" />
   <String Id="ConversionSmall" Value="Flux réduits" />
+  <String Id="SavePreviews" Value="Enregistrer les aperçus sur le serveur" />
   <String Id="PortLabel" Value="Port de la page web (vide : 8290, partagé avec l’appareil) :" />
   <String Id="ServiceNote" Value="Le service s’exécute sous LocalService : il doit pouvoir lire les dossiers multimédias et ne voit pas les lecteurs réseau connectés. Placez ffmpeg dans un dossier que seuls les administrateurs peuvent modifier, par exemple sous Program Files." />
   <String Id="AccessTitle" Value="Ajouter et supprimer des fichiers" />

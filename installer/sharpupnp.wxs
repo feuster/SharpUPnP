@@ -20,6 +20,13 @@
     <Property Id="FFMPEG" Secure="yes" />
     <Property Id="WEBPORT" Secure="yes" />
     <Property Id="CONVERSION" Secure="yes" />
+    <Property Id="SAVEPREVIEWS" Secure="yes" />
+    <Property Id="OLDSERVICESAVEPREVIEWS" Secure="yes">
+      <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="ServiceSavePreviews" Type="raw" />
+    </Property>
+    <Property Id="OLDSAVEPREVIEWS" Secure="yes">
+      <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="SavePreviews" Type="raw" />
+    </Property>
     <?foreach N in 2;3;4;5;6;7;8 ?>
     <Property Id="MEDIAFOLDER$(var.N)" Secure="yes" />
     <Property Id="OLDSERVICEFOLDER$(var.N)" Secure="yes">
@@ -107,6 +114,11 @@
                  Condition="NOT CONVERSION AND NOT OLDSERVICEFOLDER AND OLDCONVERSION" />
     <SetProperty Action="DefaultConversion" Id="CONVERSION" Value="light" After="ServerConversionBefore"
                  Sequence="first" Condition="NOT CONVERSION" />
+    <SetProperty Action="ServiceSavePreviewsBefore" Id="SAVEPREVIEWS" Value="[OLDSERVICESAVEPREVIEWS]"
+                 After="AppSearch" Sequence="first" Condition="NOT SAVEPREVIEWS AND OLDSERVICESAVEPREVIEWS" />
+    <SetProperty Action="ServerSavePreviewsBefore" Id="SAVEPREVIEWS" Value="[OLDSAVEPREVIEWS]"
+                 After="ServiceSavePreviewsBefore" Sequence="first"
+                 Condition="NOT SAVEPREVIEWS AND NOT OLDSERVICEFOLDER AND OLDSAVEPREVIEWS" />
     <SetProperty Action="ServiceWebPortBefore" Id="WEBPORT" Value="[OLDSERVICEWEBPORT]" After="AppSearch"
                  Sequence="first" Condition="NOT WEBPORT AND OLDSERVICEWEBPORT" />
     <SetProperty Action="ServerWebPortBefore" Id="WEBPORT" Value="[OLDWEBPORT]" After="ServiceWebPortBefore"
@@ -128,7 +140,7 @@
          property is empty: "\." alone would share the whole drive. The "\." after a folder keeps its trailing backslash
          from escaping the closing quote. -->
     <SetProperty Id="SERVERARGS" After="CostFinalize" Sequence="execute"
-                 Value="&quot;--MediaServer:Folders:0=[MEDIAFOLDER]\.&quot; &quot;--MediaServer:FFmpegPath=[FFMPEG]&quot;{ &quot;--MediaServer:Folders:1=[MEDIAFOLDER2]\.&quot;}{ &quot;--MediaServer:Folders:2=[MEDIAFOLDER3]\.&quot;}{ &quot;--MediaServer:Folders:3=[MEDIAFOLDER4]\.&quot;}{ &quot;--MediaServer:Folders:4=[MEDIAFOLDER5]\.&quot;}{ &quot;--MediaServer:Folders:5=[MEDIAFOLDER6]\.&quot;}{ &quot;--MediaServer:Folders:6=[MEDIAFOLDER7]\.&quot;}{ &quot;--MediaServer:Folders:7=[MEDIAFOLDER8]\.&quot;}{ &quot;--MediaServer:WebPort=[WEBPORT]&quot;}{ &quot;--MediaServer:Conversion=[CONVERSION]&quot;}" />
+                 Value="&quot;--MediaServer:Folders:0=[MEDIAFOLDER]\.&quot; &quot;--MediaServer:FFmpegPath=[FFMPEG]&quot;{ &quot;--MediaServer:Folders:1=[MEDIAFOLDER2]\.&quot;}{ &quot;--MediaServer:Folders:2=[MEDIAFOLDER3]\.&quot;}{ &quot;--MediaServer:Folders:3=[MEDIAFOLDER4]\.&quot;}{ &quot;--MediaServer:Folders:4=[MEDIAFOLDER5]\.&quot;}{ &quot;--MediaServer:Folders:5=[MEDIAFOLDER6]\.&quot;}{ &quot;--MediaServer:Folders:6=[MEDIAFOLDER7]\.&quot;}{ &quot;--MediaServer:Folders:7=[MEDIAFOLDER8]\.&quot;}{ &quot;--MediaServer:WebPort=[WEBPORT]&quot;}{ &quot;--MediaServer:Conversion=[CONVERSION]&quot;}{ &quot;--MediaServer:SavePreviews=[SAVEPREVIEWS]&quot;}" />
 
     <!-- Only holds what the folder dialog works on. -->
     <StandardDirectory Id="TARGETDIR">
@@ -157,6 +169,7 @@
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="FFmpegPath" Type="string" Value="[FFMPEG]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="WebPort" Type="string" Value="[WEBPORT]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="Conversion" Type="string" Value="[CONVERSION]" />
+        <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="SavePreviews" Type="string" Value="[SAVEPREVIEWS]" />
         <?foreach N in 2;3;4;5;6;7;8 ?>
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="MediaFolder$(var.N)" Type="string" Value="[MEDIAFOLDER$(var.N)]" />
         <?endforeach?>
@@ -195,6 +208,8 @@
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceWebPort" Type="string" Value="[WEBPORT]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceConversion" Type="string"
                        Value="[CONVERSION]" />
+        <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceSavePreviews" Type="string"
+                       Value="[SAVEPREVIEWS]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceWebUpload" Type="string" Value="[WEBUPLOAD]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceFtp" Type="string" Value="[FTP]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceFtpPlain" Type="string" Value="[FTPPLAIN]" />
@@ -463,7 +478,9 @@
             <ListItem Value="small" Text="!(loc.ConversionSmall)" />
           </ComboBox>
         </Control>
-        <Control Id="Note" Type="Text" X="20" Y="167" Width="330" Height="64" NoPrefix="yes"
+        <Control Id="SavePreviews" Type="CheckBox" X="20" Y="163" Width="330" Height="17" Property="SAVEPREVIEWS"
+                 CheckBoxValue="true" Text="!(loc.SavePreviews)" />
+        <Control Id="Note" Type="Text" X="20" Y="182" Width="330" Height="50" NoPrefix="yes"
                  Text="!(loc.ServiceNote)" />
         <Control Id="Line" Type="Line" X="0" Y="234" Width="370" Height="0" />
         <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
