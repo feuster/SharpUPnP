@@ -18,6 +18,8 @@ Release 1.1.0. Known limits and what was not tried are listed in [TODO.md](TODO.
   UPnP or DLNA player on the network
 - Folders, artists and albums, with tags and cover art; duration and resolution through MediaInfoLib
 - Shows what it has found while the first scan of a large drive still runs
+- [Keeps the preview pictures](apps/Upnp.App.MediaServer/README.md#saved-previews) of its web page if wanted (off by
+  default), outside the media folders, which stay unchanged
 - Runs as a program, Windows service or systemd unit
 
 **Web page** of the media server
@@ -29,7 +31,7 @@ Release 1.1.0. Known limits and what was not tried are listed in [TODO.md](TODO.
 - TV (HLS) also where the browser cannot play it itself, with [hls.js](THIRD-PARTY-NOTICES.md)
 - [Upload and delete files](apps/Upnp.App.MediaServer/README.md#adding-and-deleting-files) there or by FTP with TLS
   (both off by default, behind a login)
-- *About* shows what the server takes of processor and memory, the size of its data and the free space on its drives
+- *About* shows what the server takes of processor and memory, the size of its data and of the saved previews, and the free space on its drives
 
 **Media player** (Windows, Linux)
 - A UPnP renderer: controllers send it music, video and pictures

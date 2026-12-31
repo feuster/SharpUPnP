@@ -103,6 +103,11 @@ Without installing, start the programs straight from the unpacked folders media-
 To update, unpack the new archive and run its install.sh; settings are kept.
 
 
+Preview pictures of the web page can be saved on the server (the installed Windows service: C:\ProgramData\SharpUPnP,
+folder "previews"): off unless switched on in the setup, in the launcher or with --MediaServer:SavePreviews=true. It
+needs ffmpeg. The media folders stay unchanged.
+
+
 4. Upload and delete files (FTP, web page)
 ------------------------------------------
 

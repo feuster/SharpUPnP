@@ -25,6 +25,8 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 
 ### Web page
 
+- [ ] Saved previews not tried: the tray menu and its window, the launcher's checkbox, installing the new setup (rights
+      on `C:\ProgramData\SharpUPnP`, move of `metadata.json`), Linux systemd unit
 - [ ] Web page on the user's phone: video previews missing on the first visit and playback sometimes failing
       (torn-file icon). Fixed what WebKit showed (15 s wait for every film) and added time limits and a second try;
       to be confirmed on the phone after installing a new build. Playback failure never reproduced. Which phone and
@@ -85,6 +87,12 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [ ] Untested: the themes on a Linux desktop
 
 ## Done
+
+### Saved previews (2026-12-31)
+
+- [x] Preview pictures of the web page kept beside the tag cache (setting, off by default), deleted and measured on the
+      web page and by the tray icon; folder cover before embedded pictures; tags of the installed Windows service in
+      `ProgramData`
 
 ### Project and phases
 

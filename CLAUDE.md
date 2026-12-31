@@ -145,6 +145,11 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   go through it.
 - The renderer's services answer before a slow command has ended: in tests give a short limit only where a command is
   held back on purpose.
+- The server writes nothing into the media folders on its own: saved previews (`PreviewStore`) lie beside
+  `metadata.json`, for the installed Windows service in `C:\ProgramData\SharpUPnP`, which every local user can read, so
+  no key and no password go there. The device ID and the FTP key stay in the state folder.
+- A new server setting goes through the same places as `ConversionMode` (below), the web page only if it needs it;
+  `SavePreviews` also shows in `api/previews`.
 - What changes files (web upload, FTP) goes through `FileStore`; try writes and deletes in scratch folders only,
   never in the user's media folders.
 - A server setting for changing files is spread over `Program.cs`, `appsettings.json`, the launcher

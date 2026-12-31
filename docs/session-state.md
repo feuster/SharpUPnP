@@ -7,6 +7,20 @@ Where the work stands, for picking it up in a new session. Open items are in [TO
 - Branch `master`, one commit per area. The user pushes and tags.
 - Version 1.1.0 (`VERSION`). The user pushes and tags.
 
+## Saved previews (2026-12-31)
+
+The web page's video and photo previews can be kept in `previews` beside `metadata.json` (`SavePreviews`, off by
+default); the user wants the media folders unchanged, so an earlier version with a folder in each library was dropped
+before it was committed. Music gets none, and the folder cover now counts before an embedded picture. The installed
+Windows service moves `metadata.json` to `C:\ProgramData\SharpUPnP`.
+
+Checked: all tests without the network ones; a test server from the scratch folder with generated videos in
+Playwright's three browsers at 360 px (saved, shown, deleted after login, media folder unchanged, previews appear when
+`api/previews` never answers); deletion from this computer and refusal of a foreign origin; the setup builds with the
+new actions in order. Not checked: see [TODO.md](../TODO.md).
+
+Measured on the user's drive before: 25,891 videos at about 10 KB and 1,784 photos at about 23 KB, some 300 MB in all.
+
 ## Last tasks
 
 `Conversion` = `light` (default), `balanced` or `small`, for the server, launcher, setup and, per browser, the web page.

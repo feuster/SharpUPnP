@@ -213,7 +213,11 @@ with their format named to ffmpeg, never guessed), `api/stream`
 overrides the server's `ConversionMode` for this stream, by name only) and
 `api/thumb` (a small JPEG of a photo, or of a video the browser cannot read). Such a stream is a `WebContent` with `Open` instead of a
 body: not opened for HEAD, 503 when none is free. Seeking is a new stream; a viewer's new one replaces its old one.
-`MediaServerDevice.Dispose` ends what runs. Nothing converted is stored, thumbnails are kept in memory only.
+`MediaServerDevice.Dispose` ends what runs. Nothing converted is stored. Thumbnails are kept in memory;
+with `FolderLibraryOptions.SavePreviews` also in `FolderLibraryOptions.PreviewFolder`, one folder in it for each media folder (`PreviewStore`), named
+after path, size and time of the file, so that a changed file finds none. A complete scan removes the rest; the media
+folders are not written to. `GET api/previews` says what is saved, `DELETE api/previews` removes it, with a
+login token or from the same computer.
 UPnP devices always get the file as it is.
 Radio and TV go from their stations straight to the browser. Where it cannot play HLS itself, the media server's page
 does so with hls.js, a file of the page loaded on first use; the station then has to allow that (CORS). The server
