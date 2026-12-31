@@ -158,6 +158,24 @@ internal static class ServiceCommand
         return string.Join('\n', lines);
     }
 
+    /// <summary>Where the installed Windows service keeps what the user may read.</summary>
+    internal static string SharedDataFolder => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), ProductInfo.Name);
+
+    // Everyone may create folders there: whatever stands at the name gets the rights anew. The service writes,
+    // users only read, or they could slip in tags of their own.
+    private static void ShareData(string system)
+    {
+        var folder = new DirectoryInfo(SharedDataFolder);
+        if (folder.Exists && folder.LinkTarget is not null) folder.Delete();
+        folder.Create();
+        var icacls = Path.Combine(system, "icacls.exe");
+        Call(icacls, folder.FullName, "/setowner", "*S-1-5-32-544", "/t", "/l");
+        Call(icacls, folder.FullName, "/reset", "/t", "/l");
+        Call(icacls, folder.FullName, "/inheritance:r", "/grant:r", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F",
+            "*S-1-5-19:(OI)(CI)M", "*S-1-5-32-545:(OI)(CI)RX");
+    }
+
     private static void Windows(string verb, string[] settings)
     {
         var system = Environment.SystemDirectory;
@@ -192,6 +210,7 @@ internal static class ServiceCommand
                 // the shared temporary folder would let others slip in their own.
                 var unpack = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "extract")).FullName;
                 Call(Path.Combine(system, "icacls.exe"), unpack, "/grant", "*S-1-5-19:(OI)(CI)M");
+                ShareData(system);
                 Call(Path.Combine(system, "reg.exe"), "add",
                     $@"HKLM\SYSTEM\CurrentControlSet\Services\{WindowsName}", "/v", "Environment",
                     "/t", "REG_MULTI_SZ", "/d", $"DOTNET_BUNDLE_EXTRACT_BASE_DIR={unpack}", "/f");

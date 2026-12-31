@@ -242,5 +242,15 @@
  "Open web page": "Abrir la página web",
  "Copy address": "Copiar la dirección",
  "Settings...": "Configuración...",
- "Exit": "Salir"
+ "Exit": "Salir",
+  "Preview images": "Imágenes de vista previa",
+  "cannot be saved": "no se pueden guardar",
+  "Delete all previews": "Eliminar todas las vistas previas",
+  "Delete all previews...": "Eliminar todas las vistas previas...",
+  "Delete all preview pictures ({0})? They are made again when needed.": "¿Eliminar todas las imágenes de vista previa ({0})? Se volverán a crear cuando hagan falta.",
+  "Previews deleted": "Vistas previas eliminadas",
+  "Not all previews could be deleted": "No se pudieron eliminar todas las vistas previas",
+  "Open preview folder": "Abrir la carpeta de vistas previas",
+  "Open media data folder": "Abrir la carpeta de datos multimedia",
+  "Save preview pictures on the server": "Guardar las vistas previas en el servidor"
 }

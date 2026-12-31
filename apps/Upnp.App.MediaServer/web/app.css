@@ -78,6 +78,7 @@ dialog {
 #about-usage dd { margin: 0 0 .6rem; }
 #menu { display: flex; gap: .75rem; }
 #about button { margin-top: 1rem; }
+#previews-delete { margin-bottom: .5rem; }
 #settings { padding: 1.5rem; width: min(22rem, 92vw); }
 #settings label { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin: 1rem 0; }
 #settings select { min-width: 0; }

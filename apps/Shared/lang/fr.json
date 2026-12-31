@@ -242,5 +242,15 @@
  "Open web page": "Ouvrir la page web",
  "Copy address": "Copier l’adresse",
  "Settings...": "Paramètres...",
- "Exit": "Quitter"
+ "Exit": "Quitter",
+  "Preview images": "Images d'aperçu",
+  "cannot be saved": "enregistrement impossible",
+  "Delete all previews": "Supprimer tous les aperçus",
+  "Delete all previews...": "Supprimer tous les aperçus...",
+  "Delete all preview pictures ({0})? They are made again when needed.": "Supprimer toutes les images d'aperçu ({0}) ? Elles seront recréées au besoin.",
+  "Previews deleted": "Aperçus supprimés",
+  "Not all previews could be deleted": "Impossible de supprimer tous les aperçus",
+  "Open preview folder": "Ouvrir le dossier des aperçus",
+  "Open media data folder": "Ouvrir le dossier des données multimédias",
+  "Save preview pictures on the server": "Enregistrer les aperçus sur le serveur"
 }

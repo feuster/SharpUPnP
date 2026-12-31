@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.WindowsServices;
 using Microsoft.Extensions.Logging;
 using Upnp.App.MediaServer;
 using Upnp.Core;
@@ -119,7 +120,8 @@ if (web)
 // Changing files, by the web page or FTP: off unless switched on, and never without a password.
 var access = new FileAccessOptions { User = settings["User"] ?? "", PasswordHash = settings["PasswordHash"] ?? "" };
 foreach (var (name, set) in new (string, Action<bool>)[]
-    { ("WebUpload", v => access.WebUpload = v), ("Ftp", v => access.Ftp = v), ("FtpPlain", v => access.FtpPlain = v) })
+    { ("WebUpload", v => access.WebUpload = v), ("Ftp", v => access.Ftp = v), ("FtpPlain", v => access.FtpPlain = v),
+      ("SavePreviews", v => folders.SavePreviews = v) })
 {
     if (settings[name] is not { Length: > 0 } value) continue;
     if (!bool.TryParse(value, out var on))
@@ -181,7 +183,33 @@ if (only is null)
 var state = settings["StateDirectory"] is { Length: > 0 } directory
     ? directory
     : Environment.GetEnvironmentVariable("STATE_DIRECTORY") is { Length: > 0 } unit ? unit : DeviceIdentity.DefaultDirectory;
-folders.CacheFile = Path.Combine(state, "metadata.json");
+// The installed Windows service keeps the tags where the user can look at them; its own profile is closed to them.
+// The device ID and the FTP key stay there.
+var data = state;
+if (OperatingSystem.IsWindows() && WindowsServiceHelpers.IsWindowsService() && settings["StateDirectory"] is not { Length: > 0 })
+{
+    data = ServiceCommand.SharedDataFolder;
+    try
+    {
+        Directory.CreateDirectory(data);
+        var (old, moved) = (Path.Combine(state, "metadata.json"), Path.Combine(data, "metadata.json"));
+        // Everything would be read anew without the file of the installation before.
+        // Copied, not moved: a moved file would keep the rights of the profile it came from.
+        if (File.Exists(old) && !File.Exists(moved))
+        {
+            File.Copy(old, moved);
+            try { File.Delete(old); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+    }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+    {
+        Console.Error.WriteLine($"{data} cannot be used: {e.Message}");
+        data = state;
+    }
+}
+folders.CacheFile = Path.Combine(data, "metadata.json");
+folders.PreviewFolder = Path.Combine(data, "previews");
 var mediaInfo = MediaInfoProbe.TryLoad(out var mediaInfoProblem);
 folders.Probe = mediaInfo;
 
@@ -198,7 +226,7 @@ builder.Services.AddUpnpMediaServer<FolderLibrary>(o =>
 {
     if (settings["FriendlyName"] is { Length: > 0 } name) o.FriendlyName = name;
     o.StateDirectory = state;
-    if (web) o.WebPages = new WebPages(state, [.. folders.Folders]);
+    if (web) o.WebPages = new WebPages(data, [.. folders.Folders]);
     o.Converter = converter;
     o.FileAccess = access;
     o.Icons = AppIcons.Of(typeof(WebPages).Assembly);

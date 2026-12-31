@@ -242,5 +242,15 @@
  "Open web page": "Apri la pagina web",
  "Copy address": "Copia indirizzo",
  "Settings...": "Impostazioni...",
- "Exit": "Esci"
+ "Exit": "Esci",
+  "Preview images": "Immagini di anteprima",
+  "cannot be saved": "impossibile salvarle",
+  "Delete all previews": "Elimina tutte le anteprime",
+  "Delete all previews...": "Elimina tutte le anteprime...",
+  "Delete all preview pictures ({0})? They are made again when needed.": "Eliminare tutte le immagini di anteprima ({0})? Verranno ricreate quando servono.",
+  "Previews deleted": "Anteprime eliminate",
+  "Not all previews could be deleted": "Non è stato possibile eliminare tutte le anteprime",
+  "Open preview folder": "Apri la cartella delle anteprime",
+  "Open media data folder": "Apri la cartella dei dati multimediali",
+  "Save preview pictures on the server": "Salva le anteprime sul server"
 }

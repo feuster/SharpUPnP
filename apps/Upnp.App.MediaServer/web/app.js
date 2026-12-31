@@ -70,6 +70,11 @@ function fileName(item) {
 let frames = [], framing = null;   // framing lets go of the running one and puts it back in the queue
 // Formats the browser was silent about and the server had a picture of: not waited for again.
 const silentFormats = new Set();
+// Whether the server keeps preview pictures: then video pictures are asked of it first. Null until it has said.
+let saving = null;
+fetch('api/previews', { signal: AbortSignal.timeout(5000) }).then(response => response.json())
+  .then(told => told.save, () => false)
+  .then(save => { saving = save; nextFrame(); });
 const format = url => url.slice(url.lastIndexOf('.') + 1).toLowerCase();
 
 // A decoder that has no picture yet gives one colour all over, green on many phones.
@@ -82,10 +87,10 @@ function blank(context, width, height) {
 }
 
 function nextFrame() {
-  if (framing || viewer.open || frames.length === 0) return;
+  if (saving === null || framing || viewer.open || frames.length === 0) return;
   const job = frames.shift();
   const { url, image } = job;
-  if (job.server || silentFormats.has(format(url))) return serverFrame(job);
+  if (job.server || (!job.local && (saving || silentFormats.has(format(url))))) return serverFrame(job);
   // In the page and playing, if muted: phones load and decode nothing for a video that is neither.
   const video = element('video', { muted: true, playsInline: true, preload: 'auto', className: 'grabber' });
   video.setAttribute('aria-hidden', 'true');
@@ -163,8 +168,8 @@ function serverFrame(job) {
     job.server = true;
     // The server may only have been busy or out of reach: once more, behind the others.
     if (!job.asked) { job.asked = true; frames.push(job); }
-    // It has none, and the browser was only slow: one more try there.
-    else if (job.silent && !job.again) { job.again = true; job.server = false; frames.push(job); }
+    // It has none, and the browser was only slow or was not asked at all: one try there.
+    else if ((job.silent || saving) && !job.local) { job.local = true; job.server = false; frames.push(job); }
     nextFrame();
   };
   framing = stop;
@@ -1093,6 +1098,7 @@ $('about-open').onclick = async () => {
     $('about-version').textContent = tr('Version {0}', about.version);
     $('about-copyright').textContent = about.copyright;
   } catch { /* the name in the page stays */ }
+  $('previews-status').textContent = '';
   $('about').showModal();
   usage();
 };
@@ -1106,11 +1112,17 @@ async function usage() {
       : bytes < 2 ** 30 ? Math.round(bytes / 2 ** 20).toLocaleString(language) + ' MB'
       : (bytes / 2 ** 30).toLocaleString(language, { maximumFractionDigits: 1 }) + ' GB';
     const number = value => value.toLocaleString(language, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const kept = await fetch('api/previews').then(response => response.json()).catch(() => null);
+    const pictures = kept && size(kept.bytes) + ' (' + kept.count.toLocaleString(language) + ')';
+    $('previews-delete').hidden = !token || !kept?.count;
+    $('previews-delete').dataset.size = pictures || '';
     // Each value on a line of its own below its name: a longer number moves nothing.
     $('about-usage').replaceChildren(...[
       [tr('Processor'), number(used.processor) + ' %'],
       [tr('Memory'), tr('{0} of {1}', size(used.memory), size(used.total))],
       [tr('Server data (JSON files)'), size(used.data)],
+      ...(kept && (kept.save || kept.count) ? [[tr('Preview images'),
+        kept.failed ? pictures + ' - ' + tr('cannot be saved') : pictures]] : []),
       ...used.drives.map(d => [tr('Drive {0}', d.name), tr('{0} free of {1}', size(d.free), size(d.total))]),
     ].flatMap(([name, value]) => [element('dt', { textContent: name }), element('dd', { textContent: value })]));
     $('about-usage').hidden = false;
@@ -1119,6 +1131,18 @@ async function usage() {
   if ($('about').open) usageTimer = setTimeout(usage, 2000);
 }
 $('about-close').onclick = () => $('about').close();
+$('previews-delete').onclick = async () => {
+  const button = $('previews-delete');
+  if (!confirm(tr('Delete all preview pictures ({0})? They are made again when needed.', button.dataset.size))) return;
+  button.disabled = true;
+  const response = await fetch('api/previews', { method: 'DELETE', headers: { 'X-Token': token || '' } })
+    .catch(() => null);
+  button.disabled = false;
+  if (response?.status === 401) keep(null);
+  $('previews-status').textContent = tr(response?.ok ? 'Previews deleted'
+    : response?.status === 401 ? 'please log in again' : 'Not all previews could be deleted');
+  usage();
+};
 
 $('settings-open').onclick = async () => {
   const select = $('theme');

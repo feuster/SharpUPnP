@@ -98,6 +98,7 @@ Settings (`appsettings.json`, section `MediaServer`, or the command line):
 | `Conversion` | What a conversion spends: `light` (default), `balanced` or `small`. See [Conversion with ffmpeg](#conversion-with-ffmpeg). |
 | `StateDirectory` | Where the device ID and the tag cache (`metadata.json`) are kept. |
 | `RescanInterval` | `hh:mm:ss` between full rescans, default `01:00:00`; `00:00:00` for never. |
+| `SavePreviews` | `true` keeps the preview pictures of the web page on the server. Default `false`. See [Saved previews](#saved-previews). |
 | `WebUpload` | `true` lets a logged-in user upload and delete files on the web page. Default `false`. See [Adding and deleting files](#adding-and-deleting-files). |
 | `Ftp` | `true` serves the media folders by FTP. Default `false`. |
 | `FtpPort` | Port of FTP, default 21 on Windows and 2121 elsewhere, where ports below 1024 need special rights. |
@@ -203,6 +204,20 @@ cannot go full screen (iPhone) it keeps the browser's controls and has none. Pic
 shown.
 
 Everyone in the network who reaches the server can use the page, as with UPnP itself. Only changing files needs a login.
+
+## Saved previews
+
+With `SavePreviews` (in the launcher and the setup, too) and ffmpeg, the server makes the video and photo previews of
+the web page and keeps them in a folder `previews` of its own, beside `metadata.json`; the media folders stay as they
+are. They are made when a folder is opened; a changed file gets a new one, and a scan removes those whose file has
+gone. Music gets none: a `cover.jpg` or `folder.jpg` counts for all tracks of its folder, before a picture inside a
+track.
+
+Where the folder cannot be written or the drive is full, the previews are shown without being kept. *About* on the web
+page says what they take and, after a login, deletes them all; the tray icon of the installed service does the same and
+opens that folder and the one of `metadata.json`. The installed Windows service keeps both in
+`C:\ProgramData\SharpUPnP`, which every local user can read: the file holds the paths and tags of the media, the
+pictures show them.
 
 ## Adding and deleting files
 

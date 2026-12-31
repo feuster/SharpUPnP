@@ -242,5 +242,15 @@
  "Open web page": "Webseite öffnen",
  "Copy address": "Adresse kopieren",
  "Settings...": "Einstellungen...",
- "Exit": "Beenden"
+ "Exit": "Beenden",
+  "Preview images": "Vorschaubilder",
+  "cannot be saved": "Speichern nicht möglich",
+  "Delete all previews": "Alle Vorschaubilder löschen",
+  "Delete all previews...": "Alle Vorschaubilder löschen...",
+  "Delete all preview pictures ({0})? They are made again when needed.": "Alle Vorschaubilder löschen ({0})? Sie werden bei Bedarf neu erzeugt.",
+  "Previews deleted": "Vorschaubilder gelöscht",
+  "Not all previews could be deleted": "Nicht alle Vorschaubilder konnten gelöscht werden",
+  "Open preview folder": "Vorschaubild-Ordner öffnen",
+  "Open media data folder": "Ordner der Medien-JSON öffnen",
+  "Save preview pictures on the server": "Vorschaubilder auf dem Server speichern"
 }
