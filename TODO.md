@@ -25,6 +25,10 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 
 ### Web page
 
+- [ ] Web page on the user's phone: video previews missing on the first visit and playback sometimes failing
+      (torn-file icon). Fixed what WebKit showed (15 s wait for every film) and added time limits and a second try;
+      to be confirmed on the phone after installing a new build. Playback failure never reproduced. Which phone and
+      browser is it?
 - [ ] Player: a TV channel with redundant streams lists its subtitles twice, under the group's name (ZDFinfo)
 - [ ] Web page: no picture subtitles (PGS, DVD); reading subtitles from a very large file was not timed
 - [ ] app.js has no automated tests; the windows of launcher, controller and player and the media server's `Program.cs`

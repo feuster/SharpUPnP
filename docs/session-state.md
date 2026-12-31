@@ -1,4 +1,4 @@
-# Session state, 2026-12-30
+# Session state, 2026-12-31
 
 Where the work stands, for picking it up in a new session. Open items are in [TODO.md](../TODO.md).
 
@@ -26,7 +26,19 @@ conversion, nor the longer languages in the About window. The user confirmed its
 subtitle files with underscores or a language in words are found (checked against `Blade Runner 2049` in `C:\Media`,
 with the server's answers completed in the test: the installed service still has the old state). WebKit did not play the
 channel, so it is untried there.
+2026-12-31: video previews on the web page. In WebKit each MKV waited 15 s before the server was asked; now once per
+format. `info()` and server previews have a time limit and a second try, a failed picture is asked for again. Tested
+with the changed `app.js` put into the page of the server at `192.168.0.10` (Playwright WebKit, Firefox, Chromium; with
+one preview request failing and one never answered). The server itself still has the old page.
+
 Waiting for the user: publishing the packages; copying the lists into the media folder; rebuilding and installing.
+
+Open questions to the user:
+
+- Which phone and browser shows the fault? The cause on it is assumed, not seen.
+- Does playback still fail after the new build? It was never reproduced; then: which film, what the page shows.
+- The user saw the fault begin with the changes to the processor load of conversions; no link was found (server
+  previews took 0.3 s for the films tried, and the waiting code is older). Still the case after the new build?
 
 ## Checked
 

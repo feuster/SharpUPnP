@@ -115,6 +115,9 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   `http` or `https`; title pictures from ICY are not read (no station of the user's lists sends one).
 - A page test that mocks the server must send the Content-Security-Policy of `UpnpWebServer`, or it proves nothing about
   what the policy blocks.
+- Every request the web page waits for has a time limit, and a picture that fails is asked for once more: what never
+  answers must not hold up the queue of previews.
+- A browser may say nothing about a format (WebKit with MKV): wait for it once per format, not for every file.
 - Upload and delete controls of the web page show only after a login.
 - `usage.json` (`WebPages`, the About window) is open to everyone who reaches the page: put nothing there that needs a
   login. It counts ffmpeg through `FFmpegConverter.RunningProcesses`, so start ffmpeg only through `FFmpegConverter`.
