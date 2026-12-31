@@ -81,23 +81,45 @@ internal static class Tray
                 && hidden.Clipboard is { } clipboard)
                 await clipboard.SetTextAsync(address);
         });
+        var data = Item(L.T("Open media data folder"),
+            () => Open(TrayPreviews.DataFolder(InstalledService.Find())));
+        var folders = Item(L.T("Open preview folder"),
+            () => Open(TrayPreviews.Folder(InstalledService.Find())));
+        (Uri Address, long Bytes, int Count)? saved = null;
+        Window? asking = null;
+        var delete = Item(L.T("Delete all previews..."), () =>
+        {
+            if (saved is not { } now) return;
+            if (asking is null)
+            {
+                asking = TrayPreviews.Confirm(now.Address, now.Bytes, now.Count, icon.Icon);
+                asking.Closed += (_, _) => asking = null;
+            }
+            asking.Show();
+            asking.Activate();
+        });
         var start = Item(L.T("Start service"), () => Service("start"));
         var stop = Item(L.T("Stop service"), () => Service("stop"));
         icon.Menu = new NativeMenu
         {
-            page, copy, new NativeMenuItemSeparator(), Item(L.T("Settings..."), Settings), start, stop,
+            page, copy, new NativeMenuItemSeparator(), folders, data, delete, new NativeMenuItemSeparator(), Item(L.T("Settings..."), Settings), start, stop,
             new NativeMenuItemSeparator(), Item(L.T("Exit"), () => desktop.Shutdown()),
         };
         icon.Clicked += (_, _) => Settings();
 
-        void Refresh()
+        async void Refresh()
         {
             var service = InstalledService.Find();
+            folders.IsEnabled = TrayPreviews.Folder(service) is not null;
+            data.IsEnabled = TrayPreviews.DataFolder(service) is not null;
             var address = service?.Address(InstalledService.LanAddress());
             page.IsEnabled = service?.Page(InstalledService.LanAddress()) is not null;
             copy.IsEnabled = address is not null;
             // shortcut: elsewhere than on Windows a service is started with sudo in a terminal.
             start.IsEnabled = stop.IsEnabled = service is not null && OperatingSystem.IsWindows();
+            // A server that does not answer cannot delete.
+            saved = await TrayPreviews.AskAsync(service?.Page(InstalledService.LanAddress()));
+            delete.IsEnabled = saved is { Count: > 0 };
         }
 
         Refresh();

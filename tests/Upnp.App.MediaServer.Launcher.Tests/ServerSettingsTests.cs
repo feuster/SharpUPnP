@@ -6,7 +6,7 @@ namespace Upnp.App.MediaServer.Launcher.Tests;
 public class ServerSettingsTests
 {
     private static readonly string[] Off =
-        ["--MediaServer:Conversion=light", "--MediaServer:WebUpload=false", "--MediaServer:Ftp=false", "--MediaServer:FtpPlain=false"];
+        ["--MediaServer:Conversion=light", "--MediaServer:SavePreviews=false", "--MediaServer:WebUpload=false", "--MediaServer:Ftp=false", "--MediaServer:FtpPlain=false"];
 
     [Fact]
     public void Empty_fields_are_left_to_the_file()

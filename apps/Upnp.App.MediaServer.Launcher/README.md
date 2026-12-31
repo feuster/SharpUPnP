@@ -10,6 +10,8 @@ server program on its command line; `appsettings.json` is not changed.
 - **Conversion:** what the web page's [conversion](../Upnp.App.MediaServer/README.md#conversion-with-ffmpeg) spends:
   light on the processor (default), balanced or small streams. It is always passed, so it counts before
   `appsettings.json`.
+- **Save preview pictures on the server:** the web page's
+  [saved previews](../Upnp.App.MediaServer/README.md#saved-previews), off by default.
 - **Upload and FTP:** two ways to [add and delete files](../Upnp.App.MediaServer/README.md#adding-and-deleting-files),
   off by default, with one user name and password. Only a hash of the password is saved and passed on; an empty password
   field keeps the one that is set.
@@ -29,7 +31,8 @@ the network.
 
 `--tray` shows an icon beside the clock for the installed service, which cannot show one itself. Its menu opens the web
 page, copies its address for other devices, opens this window, and starts or stops the service (Windows asks for
-administrator rights). The address is taken from the installed service, not from the values of this window. Without a web
+administrator rights). It also opens the folder of the saved previews and the one of `metadata.json`, and deletes all
+previews after asking; an entry is greyed out while there is nothing for it. The address is taken from the installed service, not from the values of this window. Without a web
 port the page is opened by the computer's address in the network. On Linux start and stop are greyed out: use `sudo`.
 
 With an installed service the window shows the service's values (its command line and the `appsettings.json` beside the

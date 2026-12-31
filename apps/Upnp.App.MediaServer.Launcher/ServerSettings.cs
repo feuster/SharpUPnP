@@ -21,6 +21,8 @@ internal sealed record ServerSettings
     public string Conversion { get; init; } = "light";
     public string StateDirectory { get; init; } = "";
     public string RescanInterval { get; init; } = "";
+    /// <summary>Keeps preview pictures in the media folders.</summary>
+    public bool SavePreviews { get; init; }
     public bool WebUpload { get; init; }
     public bool Ftp { get; init; }
     public bool FtpPlain { get; init; }
@@ -75,6 +77,7 @@ internal sealed record ServerSettings
         Value("StateDirectory", StateDirectory);
         Value("RescanInterval", RescanInterval);
         // Always said, so that a box without a tick switches off what appsettings.json switches on.
+        Value("SavePreviews", SavePreviews ? "true" : "false");
         Value("WebUpload", WebUpload ? "true" : "false");
         Value("Ftp", Ftp ? "true" : "false");
         Value("FtpPlain", FtpPlain ? "true" : "false");
