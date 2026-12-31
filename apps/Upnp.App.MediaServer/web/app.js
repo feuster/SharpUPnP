@@ -68,6 +68,9 @@ function fileName(item) {
 // Video frames are taken one at a time and the file is let go: a browser has only a few connections,
 // and playing needs one of them.
 let frames = [], framing = null;   // framing lets go of the running one and puts it back in the queue
+// Formats the browser was silent about and the server had a picture of: not waited for again.
+const silentFormats = new Set();
+const format = url => url.slice(url.lastIndexOf('.') + 1).toLowerCase();
 
 // A decoder that has no picture yet gives one colour all over, green on many phones.
 function blank(context, width, height) {
@@ -82,7 +85,7 @@ function nextFrame() {
   if (framing || viewer.open || frames.length === 0) return;
   const job = frames.shift();
   const { url, image } = job;
-  if (job.server) return serverFrame(job);
+  if (job.server || silentFormats.has(format(url))) return serverFrame(job);
   // In the page and playing, if muted: phones load and decode nothing for a video that is neither.
   const video = element('video', { muted: true, playsInline: true, preload: 'auto', className: 'grabber' });
   video.setAttribute('aria-hidden', 'true');
@@ -148,20 +151,34 @@ function serverFrame(job) {
   const picture = element('img', { alt: '' });
   const release = () => {
     if (framing !== stop) return false;
+    clearTimeout(timer);
     picture.onload = picture.onerror = null;
     framing = null;
     return true;
   };
   const stop = () => { if (release()) { picture.removeAttribute('src'); frames.unshift(job); } };
-  framing = stop;
-  picture.onload = () => { if (release()) { job.image.replaceWith(picture); nextFrame(); } };
-  picture.onerror = () => {
+  const missed = () => {
     if (!release()) return;
-    // The server has none either, and the browser was only slow: one more try there.
-    if (job.silent && !job.again) { job.again = true; job.server = false; frames.push(job); }
+    picture.removeAttribute('src');
+    job.server = true;
+    // The server may only have been busy or out of reach: once more, behind the others.
+    if (!job.asked) { job.asked = true; frames.push(job); }
+    // It has none, and the browser was only slow: one more try there.
+    else if (job.silent && !job.again) { job.again = true; job.server = false; frames.push(job); }
     nextFrame();
   };
-  picture.src = 'api/thumb?id=' + encodeURIComponent(job.id);
+  framing = stop;
+  // No answer at all must not hold up the pictures behind this one.
+  const timer = setTimeout(missed, 45000);
+  picture.onload = () => {
+    if (!release()) return;
+    if (job.silent) silentFormats.add(format(job.url));
+    job.image.replaceWith(picture);
+    nextFrame();
+  };
+  picture.onerror = missed;
+  // An address of its own for the second try: a browser may tie it to the first one, which never answers.
+  picture.src = 'api/thumb?id=' + encodeURIComponent(job.id) + (job.asked ? '&again=1' : '');
 }
 
 const visible = new IntersectionObserver(entries => {
@@ -178,10 +195,13 @@ function preview(item) {
   const kind = item.up ? 'up' : kindOf(item);
   const image = element('img', { alt: '', loading: 'lazy', className: 'placeholder', src: placeholder(kind) });
   // One address after the other, the icon when none of them gives a picture.
+  let again = true;
   const show = (url, ...others) => {
     image.classList.remove('placeholder');
     image.onerror = () => {
       if (others.length) return show(...others);
+      // A picture that failed once may only have met a busy server or a sleeping network.
+      if (again) { again = false; return setTimeout(() => { image.src = url; }, 3000); }
       image.onerror = null;
       image.classList.add('placeholder');
       image.src = placeholder(kind);
@@ -249,10 +269,15 @@ const viewerId = Math.random().toString(36).slice(2);
 const endings = new Map();
 
 async function info(item) {
-  try {
-    const response = await fetch('api/info?id=' + encodeURIComponent(item.id) + '&viewer=' + viewerId);
-    return response.ok ? await response.json() : null;
-  } catch { return null; }
+  // Twice: a request that never gets an answer would leave the player empty for good.
+  for (let tries = 0; tries < 2; tries++) {
+    try {
+      const response = await fetch('api/info?id=' + encodeURIComponent(item.id) + '&viewer=' + viewerId,
+        { signal: AbortSignal.timeout?.(30000) });
+      return response.ok ? await response.json() : null;
+    } catch { /* no answer: once more */ }
+  }
+  return null;
 }
 
 function stopConverted(media) {
