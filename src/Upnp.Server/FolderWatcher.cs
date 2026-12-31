@@ -210,6 +210,8 @@ internal sealed class FolderWatcher(FolderLibrary library, ILogger logger) : IDi
         // A running upload grows all the time and is not shown; its final name is a change of its own.
         if (e.ChangeType != WatcherChangeTypes.Renamed
             && e.FullPath.EndsWith(FileStore.UploadSuffix, StringComparison.Ordinal)) return;
+        // A media folder may hold the server's data: saving a preview there changes nothing that is shown.
+        if (library.Previews.Holds(e.FullPath)) return;
         _changes.Writer.TryWrite(true);
     }
 }

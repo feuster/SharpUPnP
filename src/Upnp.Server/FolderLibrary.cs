@@ -19,6 +19,13 @@ public sealed class FolderLibraryOptions
     /// Holds paths and tags; null for no cache.</summary>
     public string? CacheFile { get; set; }
 
+    /// <summary>Whether the preview pictures the web page asks for are kept in <see cref="PreviewFolder"/>.</summary>
+    public bool SavePreviews { get; set; }
+
+    /// <summary>Where saved preview pictures are; null for nowhere. Saved ones can be removed there also while
+    /// <see cref="SavePreviews"/> is off.</summary>
+    public string? PreviewFolder { get; set; }
+
     /// <summary>Asked for the duration and resolution the built-in readers miss; null for none.</summary>
     public IMediaProbe? Probe { get; set; }
 
@@ -64,6 +71,7 @@ public sealed class FolderLibrary : IRefreshingLibrary, IScanProgress, IFileLibr
     {
         Options = options;
         _logger = logger ?? NullLogger<FolderLibrary>.Instance;
+        Previews = new(options.PreviewFolder, [.. options.Folders], options.SavePreviews, _logger);
         _cache = options.CacheFile is { Length: > 0 } file ? new(file, _logger, options.Probe?.Identity) : null;
         _scanner = new([.. options.Folders], _logger, _cache, options.CacheInterval, options.Probe);
         // Root and the three views exist before the first scan.
@@ -71,6 +79,8 @@ public sealed class FolderLibrary : IRefreshingLibrary, IScanProgress, IFileLibr
     }
 
     internal FolderLibraryOptions Options { get; }
+
+    internal PreviewStore Previews { get; }
 
     // The files that could not be read, to notice when they are others.
     internal string Unread => string.Join('\n', _current.Files.Where(f => f.Value.Metadata.Failed)
@@ -144,6 +154,7 @@ public sealed class FolderLibrary : IRefreshingLibrary, IScanProgress, IFileLibr
                     _logger.LogInformation("{Count} media files", next.Files.Count);
                 }
             }
+            await Task.Run(() => Previews.Clean(next), CancellationToken.None).ConfigureAwait(false);
             // Not cancellable: what is published must be announced.
             if (_cache is not null)
                 await Task.Run(() => _cache.Update(next, [.. Options.Folders]), CancellationToken.None)

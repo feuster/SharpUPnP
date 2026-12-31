@@ -62,7 +62,7 @@ internal sealed class WebFiles(IFileLibrary library, FileStore files, LoginGuard
         return new(200, buffer.WrittenMemory);
     }
 
-    private bool Known(string? token)
+    internal bool Known(string? token)
     {
         if (token is null) return false;
         lock (_tokens) return _tokens.TryGetValue(token, out var until) && until > _time.GetUtcNow();

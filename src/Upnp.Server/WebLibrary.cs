@@ -1,3 +1,6 @@
+using System.Net.NetworkInformation;
+using System.Net;
+using WebRequest = Upnp.WebServer.WebRequest;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -19,14 +22,52 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
     // Parents are followed for the breadcrumbs; a library of others might go in circles.
     private const int MaxDepth = 64;
 
+    private PreviewStore? Previews => (library as FolderLibrary)?.Previews;
+
     public ValueTask<WebReply?> HandleAsync(WebRequest request, CancellationToken ct) =>
-        files?.HandleAsync(request, ct) ?? ValueTask.FromResult<WebReply?>(null);
+        request is { Path: "api/previews", Method: "DELETE" } && Previews is { } previews
+            ? ValueTask.FromResult<WebReply?>(DeletePreviews(previews, request))
+            : files?.HandleAsync(request, ct) ?? ValueTask.FromResult<WebReply?>(null);
+
+    // A login, or this computer itself: its tray icon has no password.
+    private WebReply DeletePreviews(PreviewStore previews, WebRequest request)
+    {
+        if (files?.Known(request.Token) != true && !IsThisComputer(request.Source)) return new(401);
+        var all = previews.DeleteAll();
+        _thumbnails.Clear();
+        return new(all ? 204 : 500);
+    }
+
+    private static bool IsThisComputer(IPAddress source)
+    {
+        if (source.IsIPv4MappedToIPv6) source = source.MapToIPv4();
+        return IPAddress.IsLoopback(source) || NetworkInterface.GetAllNetworkInterfaces()
+            .SelectMany(a => a.GetIPProperties().UnicastAddresses).Any(a => a.Address.Equals(source));
+    }
+
+    // What the About window shows, and whether the page shall take video pictures from the server.
+    private WebContent PreviewState(PreviewStore previews)
+    {
+        var (bytes, count) = previews.Total();
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartObject();
+            json.WriteBoolean("save", previews.Saving && converter is not null);
+            json.WriteNumber("bytes", bytes);
+            json.WriteNumber("count", count);
+            json.WriteBoolean("failed", previews.Failed);
+            json.WriteEndObject();
+        }
+        return new(buffer.WrittenMemory, "application/json; charset=utf-8");
+    }
 
     public async ValueTask<WebContent?> GetAsync(string path, IReadOnlyDictionary<string, string> query,
         CancellationToken ct)
     {
         if (path is "api/info" or "api/stream" or "api/thumb" or "api/subtitles")
             return await ConvertAsync(path, query, ct).ConfigureAwait(false);
+        if (path == "api/previews") return Previews is { } previews ? PreviewState(previews) : null;
         if (path == "api/search") return await SearchAsync(query, ct).ConfigureAwait(false);
         if (path == "api/status") return library is IScanProgress scan ? Status(scan.Progress) : null;
         if (path != "api/browse") return await pages.GetAsync(path, query, ct).ConfigureAwait(false);
@@ -145,6 +186,10 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
         var version = $"{file}|{File.GetLastWriteTimeUtc(file).Ticks}";
         // A photo needs no description first.
         var photo = path == "api/thumb" && resource.ProtocolInfo.ContentFormat.StartsWith("image/", StringComparison.Ordinal);
+        // A saved preview needs neither ffmpeg nor its description of the file.
+        var kept = path == "api/thumb" && Previews is { Saving: true } store ? store.PathFor(file) : null;
+        if (kept is not null && Previews!.Find(kept) is { } saved) return new(saved, "image/jpeg");
+
         ConversionSource? source = null;
         if (!photo && !_sources.TryGetValue(version, out source))
         {
@@ -162,7 +207,7 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
                     .ConfigureAwait(false) ?? [];
                 Remember(version, small);
             }
-            return small.Length == 0 ? null : new(small, "image/jpeg");
+            return Preview(kept, small);
         }
 
         if (path == "api/thumb")
@@ -173,7 +218,7 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
                 picture = await converter.ThumbnailAsync(file, source!, until.Token).ConfigureAwait(false) ?? [];
                 Remember(version, picture);
             }
-            return picture.Length == 0 ? null : new(picture, "image/jpeg");
+            return Preview(kept, picture);
         }
 
         if (path == "api/subtitles")
@@ -254,6 +299,14 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
             Open = _ => ValueTask.FromResult(
                 _conversions.Start(viewer, Converting(plain), fallback, () => _plain[version] = 0)),
         };
+    }
+
+    // Also for one out of memory: writing it may work by now.
+    private WebContent? Preview(string? kept, byte[] picture)
+    {
+        if (picture.Length == 0) return null;
+        if (kept is not null) Previews!.Save(kept, picture);
+        return new(picture, "image/jpeg");
     }
 
     private void Remember(string version, byte[] picture)

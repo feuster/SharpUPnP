@@ -533,8 +533,9 @@ internal sealed partial class FolderScanner(IReadOnlyList<string> roots, ILogger
         _next.Media[resourceId] = new(root, file.FullName, mime);
 
         SharedFile? art = null;
-        if (metadata.HasPicture) art = new(root, file.FullName, mime) { Embedded = true };
-        else if (kind == MediaKind.Audio && cover is not null) art = new(root, cover.FullName, "image/jpeg");
+        // One cover for all music of a folder, whatever the files carry themselves.
+        if (kind == MediaKind.Audio && cover is not null) art = new(root, cover.FullName, "image/jpeg");
+        else if (metadata.HasPicture) art = new(root, file.FullName, mime) { Embedded = true };
         if (art is not null) _next.Art[key] = art;
 
         var resource = new DidlResource(new($"media/{resourceId}", UriKind.Relative),
