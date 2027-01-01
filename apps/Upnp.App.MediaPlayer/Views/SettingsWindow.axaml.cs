@@ -22,6 +22,10 @@ public sealed partial class SettingsWindow : Window
         var hide = this.FindControl<ComboBox>("HideChoice")!;
         hide.ItemsSource = Settings.HideChoices;
         hide.SelectedItem = Settings.HideSeconds;
+        var visualizer = this.FindControl<ComboBox>("VisualizerChoice")!;
+        // In the order of Settings.Visualizers.
+        visualizer.ItemsSource = new[] { L.T("Off"), L.T("Spectrum 3D"), L.T("Bars") };
+        visualizer.SelectedIndex = Settings.Visualizers.ToList().IndexOf(Settings.Visualizer);
         this.FindControl<CheckBox>("ChapterBarChoice")!.IsChecked = Settings.ChapterBar;
     }
 
@@ -34,6 +38,8 @@ public sealed partial class SettingsWindow : Window
             ?? ThemeWindows.Keep(_theme)
             ?? Settings.SaveSlideSeconds((int)this.FindControl<ComboBox>("SlideChoice")!.SelectedItem!)
             ?? Settings.SaveHideSeconds((int)this.FindControl<ComboBox>("HideChoice")!.SelectedItem!)
+            ?? Settings.SaveVisualizer(
+                Settings.Visualizers[Math.Max(0, this.FindControl<ComboBox>("VisualizerChoice")!.SelectedIndex)])
             ?? Settings.SaveChapterBar(this.FindControl<CheckBox>("ChapterBarChoice")!.IsChecked == true)) is { } error)
             this.FindControl<TextBlock>("Error")!.Text = error;
         else Close();

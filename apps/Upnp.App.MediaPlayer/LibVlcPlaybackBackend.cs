@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using LibVLCSharp.Shared;
@@ -14,7 +15,7 @@ public sealed class LibVlcMissingException(Exception inner) : Exception(
         : "LibVLC is missing. Install libvlc5, vlc-plugin-base and vlc-plugin-video-output.", inner);
 
 /// <summary>Plays through LibVLC. <see cref="Player"/> is what a video view shows.</summary>
-public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, IChapters
+public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, IChapters, ISound
 {
     private readonly LibVLC _vlc;
     private readonly Lock _lock = new();
@@ -30,6 +31,13 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, ICha
     // Cancelled with every end of what is played.
     private CancellationTokenSource _film = new();
     private volatile bool _buffering;
+    // The levels of what is played, for the visualizer.
+    private volatile SoundAnalysis? _sound;
+    private bool _analyse, _soundStarting;
+    private long _soundTried;
+    // When LibVLC last told the time, and whether it runs on from there.
+    private long _told;
+    private volatile bool _running;
     // Read without the lock, which is held while LibVLC stops.
     private long _time;
     private long _length;
@@ -98,8 +106,13 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, ICha
             if (_starting?.TrySetException(new IOException("The media ended before it played.")) != true)
                 Later(() => StateChanged?.Invoke(this, new(state)));
         };
+        Player.Playing += (_, _) => _running = true;
+        Player.Paused += (_, _) => _running = false;
+        Player.Stopped += (_, _) => _running = false;
+        Player.EndReached += (_, _) => _running = false;
         Player.TimeChanged += (_, e) =>
         {
+            Volatile.Write(ref _told, Stopwatch.GetTimestamp());
             Volatile.Write(ref _time, e.Time);
             Later(() => PositionChanged?.Invoke(this, new(Position)));
         };
@@ -204,6 +217,98 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, ICha
         MarksChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    public bool Analyse
+    {
+        set
+        {
+            lock (_lock)
+            {
+                if (_disposed || _analyse == value) return;
+                _analyse = value;
+                if (!value) DropSound();
+                else if (_input is { CanSeek: false } && !_started) CopySound(0);
+                _soundTried = 0;
+            }
+        }
+    }
+
+    public bool TryLevels(Span<float> levels)
+    {
+        // LibVLC tells the time a few times a second only.
+        var now = Volatile.Read(ref _time) / 1000.0
+            + (_running ? Math.Min(.5, Stopwatch.GetElapsedTime(Volatile.Read(ref _told)).TotalSeconds) : 0);
+        var sound = _sound;
+        if (sound?.TryAt(now, levels) == true) return true;
+        // Nothing for this place: started anew after a jump, or not started yet. Not all the time.
+        if (_running && Stopwatch.GetElapsedTime(Volatile.Read(ref _soundTried)).TotalSeconds > 3) StartSound(now);
+        return false;
+    }
+
+    // Off the caller's thread: it waits for the server, and for LibVLC.
+    private void StartSound(double now)
+    {
+        Uri uri;
+        CancellationToken film;
+        lock (_lock)
+        {
+            // HLS has no input of its own to read beside.
+            if (_disposed || !_analyse || _soundStarting || !_started || _input is null || _uri is null) return;
+            _soundTried = Stopwatch.GetTimestamp();
+            if (!_input.CanSeek)
+            {
+                // Switched on while the station plays. shortcut: where the copy begins is not known, so the newest
+                // levels are shown, as near as the two players run; exact from the next station on.
+                if (_sound is null) CopySound(double.NaN);
+                return;
+            }
+            (uri, film) = (_uri, _film.Token);
+            _soundStarting = true;
+        }
+        _ = Task.Run(async () =>
+        {
+            HttpInput? own = null;
+            try
+            {
+                own = await HttpInput.OpenAsync(uri, film).ConfigureAwait(false);
+                lock (_lock)
+                {
+                    if (_disposed || !_analyse || film.IsCancellationRequested) return;
+                    DropSound();
+                    // A little ahead: its own start takes a moment.
+                    var from = Position.TotalSeconds;
+                    _sound = new(_vlc, own, own.Demux, from < 1 ? 0 : from + .5);
+                    own = null;
+                }
+            }
+            catch (Exception e) when (e is IOException or OperationCanceledException)
+            {
+                if (e is IOException) UpnpDiagnostics.Report(e);
+            }
+            finally
+            {
+                own?.Dispose();
+                lock (_lock) _soundStarting = false;
+            }
+        });
+    }
+
+    // While holding _lock. A stream cannot be asked for twice: what arrives is copied, once.
+    private void CopySound(double from)
+    {
+        var middle = double.IsNaN(from) ? _input!.MiddleDemux : null;
+        var copy = new CopiedInput(middle);
+        _input!.Copy = copy;
+        _sound = new(_vlc, copy, middle ?? _input.Demux, from);
+    }
+
+    // While holding _lock.
+    private void DropSound()
+    {
+        if (_input is not null) _input.Copy = null;
+        _sound?.Dispose();
+        _sound = null;
+    }
+
     public async Task<Frame?> PictureAsync(double second, CancellationToken ct)
     {
         // A film that waits for its own bytes is not asked to share the line.
@@ -282,6 +387,7 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, ICha
             return;
         }
         var input = await HttpInput.OpenAsync(uri, ct).ConfigureAwait(false);
+        var film = metadata?.UpnpClass.StartsWith("object.item.videoItem", StringComparison.Ordinal) == true;
         lock (_lock)
         {
             if (_disposed || ct.IsCancellationRequested)
@@ -295,6 +401,8 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, ICha
             _uri = uri;
             _media = new(_vlc, input);
             if (input.Demux is { } demux) _media.AddOption(":demux=" + demux);
+            // Before a stream is read: the copy then begins where the player does.
+            if (_analyse && !film && !input.CanSeek) CopySound(0);
         }
     }
 
@@ -333,6 +441,7 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, ICha
             if (_started && Player.State is not (VLCState.Ended or VLCState.Stopped or VLCState.Error))
             {
                 Player.SetPause(false);
+                _sound?.Pause(false);
                 return;
             }
             // After its end the player has to be stopped before it plays again.
@@ -349,6 +458,7 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, ICha
         lock (_lock)
         {
             if (!_disposed) Player.SetPause(true);
+            if (!_disposed) _sound?.Pause(true);
         }
         return Task.CompletedTask;
     }
@@ -430,6 +540,8 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, ICha
     // Under the lock. The order matters: Stop waits for LibVLC's reader, which may be waiting for the server.
     private void End()
     {
+        DropSound();
+        _soundTried = 0;
         _starting?.TrySetCanceled();
         _starting = null;
         _input?.Cancel();

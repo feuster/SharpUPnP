@@ -120,8 +120,11 @@ public sealed partial class MainWindow : Window
             // Only now can a picture be shown.
             if (open.Count > 0) _ = PlayPathsAsync(open);
             overlay.DataContext = screen;
+            Part<Visualizer>("Field").Sound = screen.Sound;
+            ApplyVisualizer();
             screen.NowPlaying.PropertyChanged += (_, e) =>
             {
+                if (e.PropertyName == nameof(screen.NowPlaying.ShowsCover)) ApplyVisualizer();
                 if (e.PropertyName == nameof(screen.NowPlaying.Art)) _ = ShowArtAsync(screen.NowPlaying.Art);
                 if (e.PropertyName == nameof(screen.NowPlaying.IsIdle)) _ = LeaveWhenIdleAsync(screen);
                 if (e.PropertyName == nameof(screen.NowPlaying.ShowsVideo) && _idle.IsEnabled) Wake();
@@ -181,10 +184,29 @@ public sealed partial class MainWindow : Window
         foreach (var part in new[] { "Header", "Dock", "LibraryPane", "LogPane" })
             Part<Control>(part).IsVisible = !full;
         ShowControls(false);
+        ApplyVisualizer();
         if (!full) return;
         // Keys keep arriving: what had the focus may be hidden now.
         Part<Panel>(Screen?.NowPlaying.ShowsVideo == true ? "Overlay" : "Stage").Focus();
         Wake();
+    }
+
+    // The visualizer in place of the cover, as the settings say.
+    private void ApplyVisualizer()
+    {
+        if (Screen is not { } screen) return;
+        var on = Settings.Visualizer != "off";
+        // Also while a film plays: a station's copy begins before it is shown.
+        if (screen.Sound is { } sound) sound.Analyse = on;
+        var show = on && screen.NowPlaying.ShowsCover;
+        var field = Part<Visualizer>("Field");
+        field.Bars = Settings.Visualizer == "bars";
+        field.IsVisible = show;
+        field.Margin = new(0, 0, 0, show && IsFullScreen ? 100 : 0);
+        Part<Image>("Cover").Opacity = show ? 0 : 1;
+        Part<Border>("NoCover").Opacity = show ? 0 : 1;
+        Part<Image>("SmallCover").IsVisible = show && !IsFullScreen;
+        Part<Border>("SoundBanner").IsVisible = show && IsFullScreen;
     }
 
     // A list of the controls is open: they stay under it.
@@ -302,14 +324,19 @@ public sealed partial class MainWindow : Window
     {
         _art = art;
         var cover = this.FindControl<Image>("Cover")!;
+        // The visualizer shows it small: in a corner, and in the banner.
+        var copies = new[] { Part<Image>("SmallCover"), Part<Image>("BannerCover") };
         cover.Source = null;
+        foreach (var copy in copies) copy.Source = null;
         if (art is null) return;
         try
         {
             var bytes = await Client.GetByteArrayAsync(art);
             var picture = await Task.Run(() => Decode(bytes));
             // Another track may have come meanwhile.
-            if (_art == art) cover.Source = picture;
+            if (_art != art) return;
+            cover.Source = picture;
+            foreach (var copy in copies) copy.Source = picture;
         }
         catch (Exception e)
         {
@@ -364,5 +391,6 @@ public sealed partial class MainWindow : Window
     {
         await new SettingsWindow(Screen?.Network.Name ?? "").ShowDialog(this);
         Screen?.Chapters.Refresh();
+        ApplyVisualizer();
     }
 }

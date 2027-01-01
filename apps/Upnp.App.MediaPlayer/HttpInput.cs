@@ -61,6 +61,12 @@ internal sealed class HttpInput : MediaInput
     /// <summary>The reader LibVLC has to use; null when it may choose by the content.</summary>
     public string? Demux { get; private set; }
 
+    /// <summary>The reader for a copy begun in the middle, where LibVLC cannot tell the format by itself.</summary>
+    public string? MiddleDemux { get; private set; }
+
+    /// <summary>Gets all that LibVLC reads from now on.</summary>
+    public CopiedInput? Copy { get; set; }
+
     /// <summary>The bytes stopped coming before the end.</summary>
     public bool Broken { get; private set; }
 
@@ -80,6 +86,7 @@ internal sealed class HttpInput : MediaInput
         {
             var count = Math.Min(wanted, _head.Length);
             Marshal.Copy(_head[..count].ToArray(), 0, buf, count);
+            Copy?.Add(_head.Span[..count]);
             _head = _head[count..];
             _offset += count;
             return count;
@@ -99,6 +106,7 @@ internal sealed class HttpInput : MediaInput
                 if (read > 0)
                 {
                     Marshal.Copy(_buffer, 0, buf, read);
+                    Copy?.Add(_buffer.AsSpan(0, read));
                     _offset += read;
                     return read;
                 }
@@ -192,6 +200,8 @@ internal sealed class HttpInput : MediaInput
                 throw new IOException("The content is not a known media format.");
             }
         }
+        MiddleDemux = type is "audio/mpeg" or "audio/mp3" ? "es"
+            : type is "audio/aac" or "audio/aacp" or "audio/x-aac" ? "aac" : null;
         _skip = Math.Max(0, radio);
         _length -= _skip;
         Take(response, stream, 0);
@@ -218,12 +228,25 @@ internal sealed class HttpInput : MediaInput
     private const int RadioHeadLength = 6000;
 
     // Where two MPEG audio frames (layer III) follow each other, each where the header before says; -1 if nowhere.
-    private static int FirstMpegFrame(ReadOnlySpan<byte> data)
+    internal static int FirstMpegFrame(ReadOnlySpan<byte> data)
     {
         for (var start = 0; start < data.Length - 4; start++)
         {
             var length = FrameLength(data[start..]);
             if (length > 0 && start + length + 4 <= data.Length && FrameLength(data[(start + length)..]) > 0)
+                return start;
+        }
+        return -1;
+    }
+
+    // The same for AAC frames with their own headers (ADTS).
+    internal static int FirstAacFrame(ReadOnlySpan<byte> data)
+    {
+        for (var start = 0; start + 6 <= data.Length; start++)
+        {
+            if (data[start] != 0xFF || (data[start + 1] & 0xF6) != 0xF0) continue;
+            var next = start + ((data[start + 3] & 3) << 11 | data[start + 4] << 3 | data[start + 5] >> 5);
+            if (next > start + 6 && next + 2 <= data.Length && data[next] == 0xFF && (data[next + 1] & 0xF6) == 0xF0)
                 return start;
         }
         return -1;

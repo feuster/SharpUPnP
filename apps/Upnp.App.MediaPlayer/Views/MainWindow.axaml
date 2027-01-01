@@ -78,7 +78,7 @@
         </Panel>
       </vlc:VideoView>
       <!-- Behind the cover, for sound that has none. -->
-      <Border IsVisible="{Binding NowPlaying.ShowsCover}" IsHitTestVisible="False" Width="160" Height="160"
+      <Border Name="NoCover" IsVisible="{Binding NowPlaying.ShowsCover}" IsHitTestVisible="False" Width="160" Height="160"
               CornerRadius="4" Background="{StaticResource AudioBrush}">
         <Viewbox Margin="32">
           <Canvas Width="64" Height="64">
@@ -89,6 +89,10 @@
       </Border>
       <Image Name="Cover" Margin="16" IsVisible="{Binding NowPlaying.ShowsCover}"
              AutomationProperties.Name="{l:Tr 'Album art'}" />
+      <!-- For sound, in place of the cover, which gets small. -->
+      <views:Visualizer x:Name="Field" IsVisible="False" IsHitTestVisible="False" />
+      <Image Name="SmallCover" Width="96" Height="96" Margin="16" HorizontalAlignment="Left" VerticalAlignment="Top"
+             IsVisible="False" IsHitTestVisible="False" />
       <!-- The stage is black in every theme; a dark theme gives it its colours. -->
       <ThemeVariantScope Name="IdleScope" RequestedThemeVariant="Dark" IsVisible="{Binding NowPlaying.IsIdle}">
         <ScrollViewer>
@@ -106,13 +110,31 @@
           </StackPanel>
         </ScrollViewer>
       </ThemeVariantScope>
-      <Border Name="CoverControls" Classes="bar" VerticalAlignment="Bottom" IsVisible="False">
-        <DockPanel>
-          <Button DockPanel.Dock="Right" Content="{l:Tr 'Exit full screen'}" Classes="accent" Click="OnFullScreen"
-                        VerticalAlignment="Bottom" Margin="4,0,12,36" />
-          <views:TransportBar />
-        </DockPanel>
-      </Border>
+      <StackPanel VerticalAlignment="Bottom">
+        <Border Name="CoverControls" Classes="bar" IsVisible="False">
+          <DockPanel>
+            <Button DockPanel.Dock="Right" Content="{l:Tr 'Exit full screen'}" Classes="accent" Click="OnFullScreen"
+                          VerticalAlignment="Bottom" Margin="4,0,12,36" />
+            <views:TransportBar />
+          </DockPanel>
+        </Border>
+        <!-- In full screen with the visualizer: what plays and how far it is, all the time. -->
+        <Border Name="SoundBanner" Classes="bar" IsVisible="False" IsHitTestVisible="False">
+          <DockPanel Margin="16,10">
+            <Image Name="BannerCover" DockPanel.Dock="Left" Width="72" Height="72" Margin="0,0,16,0" />
+            <StackPanel VerticalAlignment="Center" Spacing="4">
+              <TextBlock Text="{Binding NowPlaying.Title}" Classes="title" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding NowPlaying.Details}" TextTrimming="CharacterEllipsis" />
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Transport.Time}" Classes="muted" Margin="12,0,0,0" />
+                <ProgressBar Maximum="{Binding Transport.SeekMaximum}" Value="{Binding Transport.Position}"
+                             IsVisible="{Binding Transport.CanSeek}" VerticalAlignment="Center"
+                             AutomationProperties.Name="{l:Tr 'Position'}" />
+              </DockPanel>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+      </StackPanel>
     </Panel>
   </DockPanel>
 </Window>

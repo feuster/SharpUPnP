@@ -16,6 +16,8 @@
     <TextBlock Text="{l:Tr 'Seconds the controls stay in full screen'}" TextWrapping="Wrap" />
     <ComboBox Name="HideChoice" MinWidth="200"
               AutomationProperties.Name="{l:Tr 'Seconds the controls stay in full screen'}" />
+    <TextBlock Text="{l:Tr 'Visualization for sound'}" />
+    <ComboBox Name="VisualizerChoice" MinWidth="200" AutomationProperties.Name="{l:Tr 'Visualization for sound'}" />
     <CheckBox Name="ChapterBarChoice" Content="{l:Tr 'Chapter bar in full screen'}" />
     <TextBlock Name="Error" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                AutomationProperties.LiveSetting="Polite" />

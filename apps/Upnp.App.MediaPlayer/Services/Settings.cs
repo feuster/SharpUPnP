@@ -53,6 +53,45 @@ public static class Settings
         }
     }
 
+    private static string VisualizerFile => Path.Combine(Folder, "mediaplayer-visualizer.txt");
+    private static string? _visualizer;
+
+    /// <summary>What can be shown for sound; the second, the field of bars, unless set otherwise.</summary>
+    public static IReadOnlyList<string> Visualizers { get; } = ["off", "spectrum", "bars"];
+
+    public static string Visualizer => _visualizer ??= LoadVisualizer();
+
+    private static string LoadVisualizer()
+    {
+        try
+        {
+            if (System.IO.File.Exists(VisualizerFile)
+                && System.IO.File.ReadAllText(VisualizerFile) is var kind && Visualizers.Contains(kind)) return kind;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            UpnpDiagnostics.Report(e);
+        }
+        return "spectrum";
+    }
+
+    /// <summary>Returns why it could not be saved, else null.</summary>
+    public static string? SaveVisualizer(string kind)
+    {
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            System.IO.File.WriteAllText(VisualizerFile, kind);
+            _visualizer = kind;
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            UpnpDiagnostics.Report(e);
+            return e.Message;
+        }
+    }
+
     private static int? _slideSeconds;
 
     public static int SlideSeconds => _slideSeconds ??= LoadSeconds(SlideFile, SlideChoices, 5);
