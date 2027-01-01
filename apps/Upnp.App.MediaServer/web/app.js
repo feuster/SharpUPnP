@@ -1088,6 +1088,24 @@ previews.onchange = () => {
   show();
 };
 more.onclick = load;
+
+// A try to scroll on past the button is a press of it. It is hidden while a page is loading: no second request.
+const past = () => !more.hidden && !document.querySelector('dialog[open]')
+  && more.getBoundingClientRect().bottom <= innerHeight - $('dock').offsetHeight;
+addEventListener('wheel', event => { if (event.deltaY > 0 && !event.ctrlKey && past()) load(); }, { passive: true });
+// Of a swipe only one that began with the button already in sight.
+let swiped = null;
+addEventListener('touchstart', event => {
+  swiped = event.touches.length === 1 && past() ? event.touches[0].clientY : null;
+}, { passive: true });
+addEventListener('touchend', event => {
+  if (swiped !== null && swiped - event.changedTouches[0].clientY > 30 && past()) load();
+  swiped = null;
+}, { passive: true });
+addEventListener('keydown', event => {
+  if (['ArrowDown', 'PageDown', 'End', ' '].includes(event.key) && !event.shiftKey
+    && !event.target.closest?.('input, select, button, audio') && past()) load();
+});
 // The tab says which version it shows.
 fetch('about.json').then(response => response.json())
   .then(about => { document.title += ' - ' + about.name + ' ' + about.version; }).catch(() => {});
