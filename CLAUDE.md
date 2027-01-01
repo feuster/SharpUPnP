@@ -130,6 +130,9 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   page, and Chrome plays HLS itself, so hls.js does not run there.
 - Playwright's Chromium, Firefox and WebKit are installed (`playwright-core` of the global `@playwright/cli`): try a
   change to the page in all three, also at 360 px and in the longer languages.
+- That `playwright-core` may not match the installed browsers: install the matching version in the scratchpad
+  (1.66.1 on 2027-01-01). Headless WebKit and Firefox draw no `backdrop-filter`: check blur in Chromium.
+- A folder tile's round corners are points of its `clip-path`: a phone showed coloured corners with `border-radius`.
 - The look of the web page (`web/app.css`) and of the windows (`apps/Shared/Theme.axaml`) is one: change both
   together, and `docs/style-guide.md` with them.
 - Theme colours are only in `apps/Shared/Themes.cs` (the page's `themes.css` is made from it). A brush that Fluent

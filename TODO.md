@@ -210,6 +210,9 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [x] Web page: play what browsers cannot with an installed ffmpeg, converted while playing, two at most
 - [x] Web page: previews from the server, full screen by double click, controls that hide, rotation with the phone
       (checked by the user on Android)
+- [x] Web page: glass themes on a phone, round folder corners and a glow sized to the screen (checked by the user)
+- [x] Web page: scrolling on past *Show more* loads the next part of a long list (tried with Playwright in Chromium,
+      Firefox and WebKit with made swipe events; not on a real phone)
 - [x] Web page: double click on music or internet radio starts and stops it; on the message "cannot play TV streams"
       it leaves full screen
 - [x] Logos of stations and channels from `tvg-logo` in playlists (web page; player: not tried; 35 of 35 of the user's TV list

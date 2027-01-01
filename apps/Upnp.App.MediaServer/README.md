@@ -165,6 +165,7 @@ are refused, so that web pages of others cannot reach the server through your br
 port, the server logs a warning and tries again every few seconds; it is not on the network until the port is free.
 
 The page lists the folders, searches the titles, plays or shows what the browser can, and downloads every file.
+A long list comes in parts: *Show more*, or scrolling on past that button, loads the next one.
 *About* shows the version. Inside a shared folder the first entry, *..* with an arrow, leads one folder up (back to the place the folder was left at), never above the
 shared folder. Previews can be switched off on the page. With ffmpeg (below) a picture's preview is a small copy; without it, it is the
 picture itself, so large photo folders load slowly. Video previews are taken by the browser, or by ffmpeg where it
