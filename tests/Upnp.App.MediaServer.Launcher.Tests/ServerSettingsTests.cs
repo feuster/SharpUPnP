@@ -83,6 +83,12 @@ public class ServerSettingsTests
         Directory.Delete(folder, recursive: true);
     }
 
+    [Theory]
+    [InlineData(49, true)]
+    [InlineData(50, false)]
+    public void Less_than_five_percent_free_is_little(long free, bool low) =>
+        Assert.Equal(low, TrayPreviews.IsLow(free, 1000));
+
     [Fact]
     public void Upload_and_ftp_need_a_login_and_pass_the_hash_on()
     {

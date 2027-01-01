@@ -36,7 +36,8 @@ the network.
 `--tray` shows an icon beside the clock for the installed service, which cannot show one itself. Its menu opens the web
 page, copies its address for other devices, opens this window, and starts or stops the service (Windows asks for
 administrator rights). It also opens the folder of the saved previews and the one of `metadata.json`, and deletes all
-previews after asking; an entry is greyed out while there is nothing for it. The address is taken from the installed service, not from the values of this window. Without a web
+previews after asking; an entry is greyed out while there is nothing for it. With saved previews switched on it also
+creates the missing ones (while that runs, the entry is replaced by one that stops it), and asks first when less than 5 % of the drive of the data folder are free. The address is taken from the installed service, not from the values of this window. Without a web
 port the page is opened by the computer's address in the network. On Linux start and stop are greyed out: use `sudo`.
 
 With an installed service the window shows the service's values (its command line and the `appsettings.json` beside the

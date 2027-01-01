@@ -85,7 +85,7 @@ internal static class Tray
             () => Open(TrayPreviews.DataFolder(InstalledService.Find())));
         var folders = Item(L.T("Open preview folder"),
             () => Open(TrayPreviews.Folder(InstalledService.Find())));
-        (Uri Address, long Bytes, int Count)? saved = null;
+        (Uri Address, long Bytes, int Count, bool CanMake, bool Running)? saved = null;
         Window? asking = null;
         var delete = Item(L.T("Delete all previews..."), () =>
         {
@@ -98,11 +98,53 @@ internal static class Tray
             asking.Show();
             asking.Activate();
         });
+        var make = new NativeMenuItem(L.T("Create missing previews"));
+        Window? warning = null;
+        // One of the two is shown: to start a run, or to stop the one that runs.
+        var halt = new NativeMenuItem(L.T("Stop creating previews")) { IsVisible = false };
+        void Running(bool running)
+        {
+            make.IsVisible = !running;
+            halt.IsVisible = running;
+        }
+        async void Make(Uri address)
+        {
+            make.IsEnabled = false;
+            var done = await TrayPreviews.MakeAsync(address);
+            icon.ToolTipText = done ? Title : $"{Title}: {L.T("The previews cannot be created")}";
+            if (done) Running(true);
+            halt.IsEnabled = true;
+        }
+        halt.Click += async (_, _) =>
+        {
+            if (saved is not { } now) return;
+            halt.IsEnabled = false;
+            var done = await TrayPreviews.HaltAsync(now.Address);
+            icon.ToolTipText = done ? Title : $"{Title}: {L.T("The previews cannot be stopped")}";
+            if (done) Running(false);
+            make.IsEnabled = halt.IsEnabled = true;
+        };
+        make.Click += (_, _) =>
+        {
+            if (saved is not { } now) return;
+            if (TrayPreviews.LowSpace(TrayPreviews.DataFolder(InstalledService.Find())) is not { } free)
+            {
+                Make(now.Address);
+                return;
+            }
+            if (warning is null)
+            {
+                warning = TrayPreviews.Warn(free, () => Make(now.Address), icon.Icon);
+                warning.Closed += (_, _) => warning = null;
+            }
+            warning.Show();
+            warning.Activate();
+        };
         var start = Item(L.T("Start service"), () => Service("start"));
         var stop = Item(L.T("Stop service"), () => Service("stop"));
         icon.Menu = new NativeMenu
         {
-            page, copy, new NativeMenuItemSeparator(), folders, data, delete, new NativeMenuItemSeparator(), Item(L.T("Settings..."), Settings), start, stop,
+            page, copy, new NativeMenuItemSeparator(), folders, data, make, halt, delete, new NativeMenuItemSeparator(), Item(L.T("Settings..."), Settings), start, stop,
             new NativeMenuItemSeparator(), Item(L.T("Exit"), () => desktop.Shutdown()),
         };
         icon.Clicked += (_, _) => Settings();
@@ -120,6 +162,9 @@ internal static class Tray
             // A server that does not answer cannot delete.
             saved = await TrayPreviews.AskAsync(service?.Page(InstalledService.LanAddress()));
             delete.IsEnabled = saved is { Count: > 0 };
+            make.IsEnabled = saved is { CanMake: true };
+            halt.IsEnabled = true;
+            Running(saved is { Running: true });
         }
 
         Refresh();

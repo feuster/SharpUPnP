@@ -7,7 +7,8 @@ using Avalonia.Media;
 
 namespace Upnp.App.MediaServer.Launcher;
 
-/// <summary>The saved preview pictures of the installed service, as the tray icon shows and removes them.</summary>
+/// <summary>The saved preview pictures of the installed service, as the tray icon shows, makes and removes
+/// them.</summary>
 internal static class TrayPreviews
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
@@ -32,7 +33,7 @@ internal static class TrayPreviews
     }
 
     /// <summary>What the running server says it has saved; null when it does not answer.</summary>
-    public static async Task<(Uri Address, long Bytes, int Count)?> AskAsync(string? page)
+    public static async Task<(Uri Address, long Bytes, int Count, bool CanMake, bool Running)?> AskAsync(string? page)
     {
         if (page is null) return null;
         try
@@ -41,8 +42,12 @@ internal static class TrayPreviews
             using var redirected = await Http.GetAsync(page, HttpCompletionOption.ResponseHeadersRead);
             var address = new Uri(redirected.RequestMessage!.RequestUri!, "api/previews");
             using var told = JsonDocument.Parse(await Http.GetStringAsync(address));
+            // An older server says nothing of "running" and cannot make them.
+            var running = told.RootElement.TryGetProperty("running", out var run) && run.GetBoolean();
+            var canMake = !running && told.RootElement.TryGetProperty("running", out _)
+                && told.RootElement.GetProperty("save").GetBoolean();
             return (address, told.RootElement.GetProperty("bytes").GetInt64(),
-                told.RootElement.GetProperty("count").GetInt32());
+                told.RootElement.GetProperty("count").GetInt32(), canMake, running);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException
             or KeyNotFoundException or InvalidOperationException)
@@ -54,16 +59,88 @@ internal static class TrayPreviews
     public static string Size(long bytes) => bytes < 1L << 20 ? $"{Math.Ceiling(bytes / 1024.0):N0} KB"
         : bytes < 1L << 30 ? $"{bytes / 1048576.0:N0} MB" : $"{bytes / 1073741824.0:N1} GB";
 
-    /// <summary>Asks before the server deletes; "Cancel" is the answer of Enter and Escape.</summary>
+    /// <summary>Has the running server make the missing previews; false when it does not.</summary>
+    public static async Task<bool> MakeAsync(Uri address)
+    {
+        try
+        {
+            using var reply = await Http.PostAsync(address, null);
+            return reply.IsSuccessStatusCode;
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Has the running server stop making them; false when it does not.</summary>
+    public static async Task<bool> HaltAsync(Uri address)
+    {
+        try
+        {
+            using var reply = await Http.DeleteAsync(new Uri(address + "/run"));
+            return reply.IsSuccessStatusCode;
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Less than 5 % are free.</summary>
+    public static bool IsLow(long free, long total) => free < total / 20;
+
+    /// <summary>What is free on the drive of a folder, if that is little; null otherwise, and where it cannot be
+    /// told, as for a network share.</summary>
+    public static long? LowSpace(string? folder)
+    {
+        if (folder is null) return null;
+        try
+        {
+            var drive = new DriveInfo(folder);
+            return IsLow(drive.AvailableFreeSpace, drive.TotalSize) ? drive.AvailableFreeSpace : null;
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Warns that the drive is nearly full before previews are made.</summary>
+    public static Window Warn(long free, Action make, WindowIcon? icon) => Question(
+        L.F("Less than 5 % of the drive is free ({0}). Create the missing previews anyway?", Size(free)),
+        L.T("Create anyway"), icon, (window, _, _) =>
+        {
+            window.Close();
+            make();
+        });
+
+    /// <summary>Asks before the server deletes.</summary>
     public static Window Confirm(Uri address, long bytes, int count, WindowIcon? icon)
     {
         var size = string.Create(CultureInfo.CurrentCulture, $"{Size(bytes)} ({count:N0})");
-        var text = new TextBlock
-        {
-            Text = L.F("Delete all preview pictures ({0})? They are made again when needed.", size),
-            TextWrapping = TextWrapping.Wrap,
-        };
-        var delete = new Button { Content = L.T("Delete all previews") };
+        return Question(L.F("Delete all preview pictures ({0})? They are made again when needed.", size),
+            L.T("Delete all previews"), icon, async (_, delete, text) =>
+            {
+                delete.IsEnabled = false;
+                var done = false;
+                try
+                {
+                    using var reply = await Deleting.DeleteAsync(address);
+                    done = reply.IsSuccessStatusCode;
+                }
+                catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
+                text.Text = L.T(done ? "Previews deleted" : "Not all previews could be deleted");
+                delete.IsVisible = false;
+            });
+    }
+
+    // "Cancel" is the answer of Enter and Escape.
+    private static Window Question(string question, string yes, WindowIcon? icon,
+        Action<Window, Button, TextBlock> accept)
+    {
+        var text = new TextBlock { Text = question, TextWrapping = TextWrapping.Wrap };
+        var confirm = new Button { Content = yes };
         var cancel = new Button { Content = L.T("Cancel"), IsCancel = true, IsDefault = true };
         var window = new Window
         {
@@ -85,25 +162,13 @@ internal static class TrayPreviews
                         Orientation = Orientation.Horizontal,
                         Spacing = 12,
                         HorizontalAlignment = HorizontalAlignment.Right,
-                        Children = { delete, cancel },
+                        Children = { confirm, cancel },
                     },
                 },
             },
         };
         cancel.Click += (_, _) => window.Close();
-        delete.Click += async (_, _) =>
-        {
-            delete.IsEnabled = false;
-            var done = false;
-            try
-            {
-                using var reply = await Deleting.DeleteAsync(address);
-                done = reply.IsSuccessStatusCode;
-            }
-            catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
-            text.Text = L.T(done ? "Previews deleted" : "Not all previews could be deleted");
-            delete.IsVisible = false;
-        };
+        confirm.Click += (_, _) => accept(window, confirm, text);
         window.Opened += (_, _) => cancel.Focus();
         return window;
     }
