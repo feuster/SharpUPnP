@@ -206,12 +206,14 @@ description names the page as `presentationURL` (with a web port of its own as a
 IPv6 link-local). With `WebPageEntry` the host announces a second root device `Basic:1` that leads to the same page,
 for Windows' double-click. The library
 serves the data, the application the page: `api/browse` lists a folder as JSON and `api/search` what has the text
-in its title. With a `Converter` there are also `api/info` (length, whether to convert, sound and subtitle tracks),
+in its title. With a `Converter` there are also `api/info` (length, whether to convert, sound and subtitle tracks, chapters),
 `api/subtitles` (one subtitle track of text as WebVTT; tracks from 1000 on are subtitle files beside the film, read
 with their format named to ffmpeg, never guessed), `api/stream`
 (MP4 in fragments from a start time and with a chosen sound track, 1080p at most, made while it is sent; `conversion=`
 overrides the server's `ConversionMode` for this stream, by name only) and
-`api/thumb` (a small JPEG of a photo, or of a video the browser cannot read). Such a stream is a `WebContent` with `Open` instead of a
+`api/thumb` (a small JPEG of a photo, or of a video the browser cannot read; with `at=` of one second of a video, for
+the chapter bar: the key frame before it, one ffmpeg at a time at idle priority, clamped to the length, the last 300 in
+memory, never saved). Such a stream is a `WebContent` with `Open` instead of a
 body: not opened for HEAD, 503 when none is free. Seeking is a new stream; a viewer's new one replaces its old one.
 `MediaServerDevice.Dispose` ends what runs. Nothing converted is stored. Thumbnails are kept in memory;
 with `FolderLibraryOptions.SavePreviews` also in `FolderLibraryOptions.PreviewFolder`, one folder in it for each media folder (`PreviewStore`), named
@@ -521,6 +523,11 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
   page take the language the Windows setup was run in (`HKLM\Software\SharpUPnP`, `Language`).
   The Windows setup has its texts in `installer/lang/*.wxl`; `build-msi.ps1` builds it once per language and stores
   the differences in the one `.msi` as transforms, of which Windows Installer applies that of the display language.
+- **Chapter bar:** `IChapters` of the backend gives the places (LibVLC's chapters, else every five minutes; the page
+  has the same rule) and their pictures. These come from a second `MediaPlayer` without sound and window
+  (`ChapterPictures`), which draws into memory through video callbacks and reads through an `HttpInput` of its own, so
+  LibVLC still opens no address. A picture counts only once that player has reached the place: the first ones come
+  from the start of the film. One at a time, cancelled with the film, disposed before LibVLC.
 - **Sound and subtitle tracks** are chosen through `ITracks` of the backend; subtitles are off until chosen. This is a
   matter of the window: UPnP has no action for it, so it does not go through `IMediaRendererControl`.
 - Data flow: `UI command → IMediaRendererControl → backend → state change → { GENA LastChange, UI }`.

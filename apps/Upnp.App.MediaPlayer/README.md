@@ -32,6 +32,13 @@ restart. The log, and messages that come from a device or from VLC, stay in Engl
 **Full screen:** the button, F11 or a double click on the picture; the same or Esc leads back. A click or a key brings
 the controls up, and they go two seconds after the last action. The player leaves full screen when nothing plays.
 
+**Chapter bar:** in full screen a film shows a bar of places above the controls: its chapters, else one every five
+minutes (films up to five minutes without chapters have none). A press jumps there. The pictures are made while the film
+plays, by a second connection to the same address, and are kept in memory only. On a small screen (640 wide or 512 high
+at most) a button *Chapters* brings the bar. **Settings** switches it off, from the next film on. Not for TV streams
+(HLS) or a server that tells no length. Where two pictures in a row fail to come, for example from a server that cannot
+deliver parts of a file, the rest of the bar stays without.
+
 **Sound and subtitles:** a film with several sound tracks or with subtitle tracks gets a list for each beside the
 volume. Subtitles are off until chosen, also forced ones; a chosen track shows from its next line on. Controllers cannot
 choose either.

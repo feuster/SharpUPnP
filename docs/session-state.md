@@ -28,6 +28,16 @@ The tray icon creates the previews that are missing (`POST api/previews`) and st
 the drive of the data folder it asks first. Checked: all tests without the network ones. Not checked: the menu and the
 dialog on screen, and a run of the installed service, which needs the new build.
 
+## Chapter bar (2027-01-01)
+
+Web page and player show a bar of places in full screen (chapters, else every five minutes) with pictures that are only
+held in memory; switched in the settings, on by default. Chapters come from ffmpeg (server) and LibVLC (player);
+MediaInfo was tried and dropped, it lost chapters of MP4. Checked: all tests; the page in Playwright's three browsers
+(WebKit with MP4, it loads no WebM on Windows, and no converted stream); the player on screen in full screen on a large
+display. A two hour 1080p HEVC film on the development machine: about 0.3 s for each of the player's 24 pictures while
+the film kept time; the page had all 24 after some 3 s. Not checked: see
+[TODO.md](../TODO.md).
+
 ## Last tasks
 
 `Conversion` = `light` (default), `balanced` or `small`, for the server, launcher, setup and, per browser, the web page.

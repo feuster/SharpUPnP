@@ -115,6 +115,9 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - `ci.yml` keeps the packages with the run; publishing them to a feed is the user's decision.
 - The server never fetches an address a playlist names, neither stream nor logo: it passes it on. A logo counts only as
   `http` or `https`; title pictures from ICY are not read (no station of the user's lists sends one).
+- The chapter bar's places follow one rule in two places (`marks` in `app.js`, `ChapterMarks.From` in the player):
+  change both. Its pictures are never saved; in the page scroll events of the bar do not bubble, and Playwright's
+  Firefox ignores the viewport in full screen (try small screens in Chromium and WebKit).
 - A page test that mocks the server must send the Content-Security-Policy of `UpnpWebServer`, or it proves nothing about
   what the policy blocks.
 - `api/info` and server-made previews have a time limit and a second try: what never answers must not hold up the queue

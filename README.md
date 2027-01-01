@@ -26,6 +26,8 @@ Release 1.2.0. Known limits and what was not tried are listed in [TODO.md](TODO.
 **Web page** of the media server
 - Browse, search, play and download in any browser, also on a phone; previews, full screen, repeat, slideshow of pictures
 - Long folders come in parts: *Show more*, or just scroll on past it
+- A [chapter bar in full screen](apps/Upnp.App.MediaServer/README.md#chapter-bar): the chapters of a film, else a
+  place every five minutes, each with a picture (needs ffmpeg)
 - Reached by the computer's address or name, also as `name.local`, `name.fritz` and `name.fritz.box`; names of your own domain can be added
 - With an installed [ffmpeg](apps/Upnp.App.MediaServer/README.md#conversion-with-ffmpeg) it plays files the browser
   cannot, with a choice of sound and subtitle tracks; subtitle files beside a film are offered too
@@ -40,6 +42,7 @@ Release 1.2.0. Known limits and what was not tried are listed in [TODO.md](TODO.
 - A UPnP renderer: controllers send it music, video and pictures
 - Also plays on its own: from media servers, or files and folders of the computer
 - Queue with repeat, sound and subtitle tracks, full screen, mini player, keyboard control
+- A chapter bar with pictures in full screen, which can be switched off
 
 **Controller**
 - Finds servers and renderers, browses and searches, plays one file after the other

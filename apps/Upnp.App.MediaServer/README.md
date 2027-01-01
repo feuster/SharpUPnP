@@ -195,6 +195,18 @@ listed so far, and a phone may dim its screen meanwhile. On phones and touch scr
 page's own controls, with a volume slider among them, in place of the browser's; an iPhone and iPad keep the browser's,
 as they take their volume only from their buttons.
 
+### Chapter bar
+
+In full screen a film has a bar of places above the controls: its chapters when it has more than one, else a place
+every five minutes; a film of up to five minutes without chapters has none. Each place shows a picture, and a press
+jumps there. Small screens (up to 40 rem wide or 32 rem high) show it with the button *Chapters*. It needs ffmpeg on the
+server and, as subtitles do, gives the film the page's own controls; an iPhone, which can put no part of a page in full
+screen, has none, and an iPad gets the page's own controls for such a film. **Settings** switches it off for this browser, from the next film on.
+
+The pictures are made while the film plays, one at a time at idle priority, those around the current place first, and
+none while the film waits for data. They are never saved: the server holds the last 300 in memory, also when saved
+previews are on.
+
 A film the page converts offers the subtitle tracks of text inside it (SRT, ASS, MP4 text), by the titles the file gives
 them, as the sound tracks are. They are off until chosen; a line ends where the next begins. With subtitles on, a jump
 always encodes the picture anew.

@@ -25,6 +25,8 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 
 ### Web page
 
+- [ ] Chapter bar not tried: on a phone (touch scrolling), with films on the user's drive, on an Intel N100 (do the
+      pictures disturb a film on the slow disk?), screen reader, Safari with a converted film
 - [ ] Tray *Create missing previews* / *Stop creating previews* not tried by hand: the two entries taking each other's
       place, the warning under 5 % free space, a run of the installed service over the whole library
 - [ ] Saved previews not tried: the tray menu and its window, the launcher's checkbox, installing the new setup (rights
@@ -53,6 +55,8 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 
 ### Player
 
+- [ ] Chapter bar of the player not seen on a small screen, with a mouse, or on Linux; a film from another make of
+      media server not tried
 - [ ] Player for macOS (LibVLC is set up for Windows and Linux only)
 - [ ] Playlists: other UPnP devices not tried with them
 - [ ] Player: station logos not looked at; dark transparent ones may be hard to see on the stage
@@ -89,6 +93,11 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [ ] Untested: the themes on a Linux desktop
 
 ## Done
+
+### Chapter bar (2027-01-01)
+
+- [x] Web page and player: chapters, else every five minutes, with pictures, in full screen; a button on small screens;
+      a switch in the settings; pictures in memory only
 
 ### Saved previews (2026-12-31)
 
