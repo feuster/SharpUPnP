@@ -25,6 +25,7 @@
   <String Id="ConversionBalanced" Value="Equilibrada" />
   <String Id="ConversionSmall" Value="Flujos pequeños" />
   <String Id="SavePreviews" Value="Guardar las vistas previas en el servidor" />
+  <String Id="SoftwareDecoding" Value="Decodificar solo por software" />
   <String Id="PortLabel" Value="Puerto de la página web (vacío: 8290, compartido con el dispositivo):" />
   <String Id="ServiceNote" Value="El servicio se ejecuta como LocalService: debe poder leer las carpetas multimedia y no ve las unidades de red asignadas. Guarde ffmpeg en una carpeta que solo los administradores puedan modificar, por ejemplo en Archivos de programa." />
   <String Id="AccessTitle" Value="Añadir y eliminar archivos" />

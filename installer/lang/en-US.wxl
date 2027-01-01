@@ -25,6 +25,7 @@
   <String Id="ConversionBalanced" Value="Balanced" />
   <String Id="ConversionSmall" Value="Small streams" />
   <String Id="SavePreviews" Value="Save preview pictures on the server" />
+  <String Id="SoftwareDecoding" Value="Decode in software only" />
   <String Id="PortLabel" Value="Port of the web page (empty: 8290, shared with the device):" />
   <String Id="ServiceNote" Value="The service runs as LocalService: it must be able to read the media folders, and it cannot see mapped drives. Keep ffmpeg in a folder only administrators can change, such as one under Program Files." />
   <String Id="AccessTitle" Value="Adding and deleting files" />

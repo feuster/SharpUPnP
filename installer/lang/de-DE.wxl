@@ -25,6 +25,7 @@
   <String Id="ConversionBalanced" Value="Ausgewogen" />
   <String Id="ConversionSmall" Value="Kleine Datenströme" />
   <String Id="SavePreviews" Value="Vorschaubilder auf dem Server speichern" />
+  <String Id="SoftwareDecoding" Value="Nur in Software dekodieren" />
   <String Id="PortLabel" Value="Port der Webseite (leer: 8290, gemeinsam mit dem Gerät):" />
   <String Id="ServiceNote" Value="Der Dienst läuft als LocalService: Er muss die Medienordner lesen können und sieht keine verbundenen Netzlaufwerke. Legen Sie ffmpeg in einen Ordner, den nur Administratoren ändern können, etwa unter „Programme“." />
   <String Id="AccessTitle" Value="Dateien hinzufügen und löschen" />
