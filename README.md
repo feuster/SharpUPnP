@@ -29,7 +29,7 @@ Release 1.1.0. Known limits and what was not tried are listed in [TODO.md](TODO.
 - With an installed [ffmpeg](apps/Upnp.App.MediaServer/README.md#conversion-with-ffmpeg) it plays files the browser
   cannot, with a choice of sound and subtitle tracks; subtitle files beside a film are offered too
 - Conversion [light on the processor, balanced or with small streams](apps/Upnp.App.MediaServer/README.md#conversion-with-ffmpeg),
-  set for the server and, if wanted, per browser; uses Quick Sync or VA-API where it runs, no graphics card is needed
+  set for the server and, if wanted, per browser; uses Quick Sync or VA-API where it runs, no graphics card is needed; decoding by the graphics unit can be switched off
 - TV (HLS) also where the browser cannot play it itself, with [hls.js](THIRD-PARTY-NOTICES.md)
 - [Upload and delete files](apps/Upnp.App.MediaServer/README.md#adding-and-deleting-files) there or by FTP with TLS
   (both off by default, behind a login)

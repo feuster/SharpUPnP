@@ -384,8 +384,10 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [x] Without ffmpeg the web page offers no conversion choice, the launcher neither that nor saving previews
 - [x] The setup offers conversion and saved previews only where `ffmpeg.exe` is named (dialog not seen on screen)
 - [ ] Try on an Intel N100 (Windows and Linux): load, `-hwaccel auto`, also as a service
+- [x] `-hwaccel auto` can be switched off (`SoftwareDecoding`: launcher and setup)
+- [x] Checked by the user on an Intel N100 (2027-01-01)
 - [x] Hardware encoding (Quick Sync, VA-API): tried once, kept in `encoder.txt`, software as fallback
-- [ ] Hardware encoding not seen working: the development machine has no Quick Sync. Try on an N100, Windows and
+- [ ] Hardware encoding: the development machine has no Quick Sync; not yet reported for Linux (VA-API). Windows and
       Linux, as a service too (systemd unit with `SupplementaryGroups=render`), and a conversion from a browser; if
       VA-API fails there, try `-low_power 1`
 

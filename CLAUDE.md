@@ -157,6 +157,8 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   The setup shows it only where `FFMPEG` is set: it cannot search the PATH.
 - `upnp-mediaserver.service` names the group `render` only as a comment: a unit with a missing group does not start.
   `ServiceCommand.Unit` switches it on.
+- `SoftwareDecoding` (no `-hwaccel auto`) is named in the negative on purpose: an unticked box of the setup is an empty
+  property, which the server takes as its default. Keep a default-off name for every new box there.
 - A new server setting goes through the same places as `ConversionMode` (below), the web page only if it needs it;
   `SavePreviews` also shows in `api/previews`.
 - What changes files (web upload, FTP) goes through `FileStore`; try writes and deletes in scratch folders only,

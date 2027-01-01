@@ -271,6 +271,9 @@ file after changing the graphics hardware, its driver or ffmpeg, and once after 
 Linux, which lets the unit use the graphics unit (group `render`). No dedicated graphics card is needed; NVENC and AMF
 are not used.
 
+Films are read with `-hwaccel auto`, except with `small`. `MediaServer:SoftwareDecoding=true` (a box in the launcher and
+the setup) leaves that out, for a graphics unit whose decoder gives a broken picture; encoding is not changed.
+
 | Value | x264 (without the hardware encoder) | Decoding | For |
 |---|---|---|---|
 | `light` (default) | `ultrafast`, CRF 23 | graphics unit where ffmpeg can (`-hwaccel auto`), else software | small computers such as an Intel N100; large streams |
