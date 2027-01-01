@@ -253,5 +253,6 @@
   "Open preview folder": "Abrir la carpeta de vistas previas",
   "Open media data folder": "Abrir la carpeta de datos multimedia",
   "Save preview pictures on the server": "Guardar las vistas previas en el servidor",
-  "Decode in software only (without -hwaccel auto)": "Decodificar solo por software (sin -hwaccel auto)"
+  "Decode in software only (without -hwaccel auto)": "Decodificar solo por software (sin -hwaccel auto)",
+  "Further names": "Otros nombres"
 }

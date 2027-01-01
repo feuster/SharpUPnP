@@ -109,6 +109,7 @@ internal sealed record InstalledService(string Program, bool WebPage, int Port, 
             Port = Value("Port"),
             WebPage = WebPage,
             WebPort = Value("WebPort"),
+            AllowedNames = Value("AllowedNames"),
             FFmpegPath = Value("FFmpegPath"),
             Conversion = ServerSettings.Conversions.FirstOrDefault(
                 c => c.Equals(Value("Conversion"), StringComparison.OrdinalIgnoreCase)) ?? "light",

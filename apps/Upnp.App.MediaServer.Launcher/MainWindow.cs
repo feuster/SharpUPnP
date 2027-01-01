@@ -27,6 +27,7 @@ internal sealed class MainWindow : Window
     private readonly StackPanel _interfaces = new();
     private readonly TextBox _name = Box(L.T("Name"), L.T("SharpUPnP's default"));
     private readonly TextBox _port = Box(L.T("Port"), "8290");
+    private readonly TextBox _allowedNames = Box(L.T("Further names"), "nas.example.org");
     private readonly CheckBox _webPage = new() { Content = L.T("Serve the web page") };
     private readonly TextBox _webPort = Box(L.T("Web page port"), L.T("same as Port"));
     private readonly TextBox _ffmpeg = Box(L.T("ffmpeg program"), L.T("searched for"));
@@ -100,6 +101,7 @@ internal sealed class MainWindow : Window
         Row(L.T("Network interfaces (none ticked: all)"), _interfaces);
         Row(L.T("Name"), _name);
         Row(L.T("Port"), _port);
+        Row(L.T("Further names"), _allowedNames);
         rows.Children.Add(_webPage);
         Row(L.T("Web page port"), _webPort);
         Row(L.T("ffmpeg program"), _ffmpeg, Button(L.T("Browse for ffmpeg"), () => PickFile(_ffmpeg)));
@@ -136,7 +138,7 @@ internal sealed class MainWindow : Window
         Content = new ScrollViewer { Content = rows };
 
         Show(LoadSettings());
-        foreach (var box in new[] { _program, _folders, _name, _port, _webPort, _ffmpeg, _state, _rescan,
+        foreach (var box in new[] { _program, _folders, _name, _port, _allowedNames,_webPort, _ffmpeg, _state, _rescan,
             _ftpPort, _user, _password })
             box.TextChanged += (_, _) => Preview();
         foreach (var check in new[] { _webPage, _savePreviews, _softwareDecoding, _webUpload, _ftp, _ftpPlain })
@@ -203,6 +205,7 @@ internal sealed class MainWindow : Window
         _folders.Text = string.Join(Environment.NewLine, settings.Folders);
         _name.Text = settings.FriendlyName;
         _port.Text = settings.Port;
+        _allowedNames.Text = settings.AllowedNames;
         _webPage.IsChecked = settings.WebPage;
         _webPort.Text = settings.WebPort;
         _ffmpeg.Text = settings.FFmpegPath;
@@ -242,6 +245,7 @@ internal sealed class MainWindow : Window
             .Select(c => (string)c.Tag!)],
         FriendlyName = Text(_name),
         Port = Text(_port),
+        AllowedNames = Text(_allowedNames),
         WebPage = _webPage.IsChecked == true,
         WebPort = Text(_webPort),
         FFmpegPath = Text(_ffmpeg),

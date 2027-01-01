@@ -13,6 +13,8 @@ internal sealed record ServerSettings
     /// <summary>Empty for all.</summary>
     public IReadOnlyList<string> Interfaces { get; init; } = [];
     public string FriendlyName { get; init; } = "";
+    /// <summary>Further host names the web page answers to, separated by commas.</summary>
+    public string AllowedNames { get; init; } = "";
     public string Port { get; init; } = "";
     public bool WebPage { get; init; } = true;
     public string WebPort { get; init; } = "";
@@ -85,6 +87,7 @@ internal sealed record ServerSettings
         Value("Port", Port);
         Value("WebPage", WebPage ? "true" : "false");
         Value("WebPort", WebPort);
+        Value("AllowedNames", AllowedNames);
         Value("FFmpegPath", FFmpegPath);        Value("Conversion", Conversion);
         Value("StateDirectory", StateDirectory);
         Value("RescanInterval", RescanInterval);
