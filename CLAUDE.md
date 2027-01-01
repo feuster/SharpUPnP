@@ -110,6 +110,8 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   software (`Conversions`). A new ffmpeg option that can fail goes under `plain` in `FFmpegConverter.Arguments`.
 - The installed service runs as LocalService: what ffmpeg does in your session does not show what it does there. To
   compare, ask the running server's `api/stream` (reading only).
+- `publish-release.ps1` keeps only the archives and setups of its last run: old releases go at the start, each target's
+  staged folder and publish output right after it. To compile the setup alone, stage a target again first.
 - `ci.yml` keeps the packages with the run; publishing them to a feed is the user's decision.
 - The server never fetches an address a playlist names, neither stream nor logo: it passes it on. A logo counts only as
   `http` or `https`; title pictures from ICY are not read (no station of the user's lists sends one).

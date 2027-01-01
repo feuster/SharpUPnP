@@ -365,7 +365,9 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [ ] Try the double-click from a second Windows computer
 - [x] The web page answers to the computer's name, alone and in the network's domain, `.local`, `.fritz` and
       `.fritz.box`
-- [ ] A setting for further allowed names, if someone uses a domain of their own
+- [x] A release build keeps only its archives and setups (`publish-release.ps1`)
+- [x] A setting for further allowed names (`AllowedNames`: launcher and setup, neither seen on screen; not tried with a
+      real domain)
 - [x] Every theme also as glass; *As the system* stays the default
 - [ ] Glass themes on screen in the player and the launcher; open drop-downs in the windows
 - [ ] A screenshot of the glass themes for the README

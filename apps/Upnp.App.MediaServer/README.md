@@ -162,7 +162,9 @@ The server sets no limit on the number of folders. The system does:
 Open `http://localhost:8290/` on the server itself, or `http://<server-address>:8290/` from another device in the
 network; with `WebPort` set, use that port. The server logs the addresses at start. The address has to be an IP address, `localhost` or the computer's
 name, alone or in the network's domain, `.local`, `.fritz` or `.fritz.box`: other host names are refused, so that web
-pages of others cannot reach the server through your browser. If another program holds the
+pages of others cannot reach the server through your browser. A name in a domain of your own is added with
+`MediaServer:AllowedNames=nas.example.org` (several separated by commas; a field in the launcher and the setup). Give
+full names, without port, and only ones whose address you control. If another program holds the
 port, the server logs a warning and tries again every few seconds; it is not on the network until the port is free.
 
 The page lists the folders, searches the titles, plays or shows what the browser can, and downloads every file.

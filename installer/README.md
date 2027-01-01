@@ -42,7 +42,7 @@ service get the same:
   `MEDIAFOLDER=`, `MEDIAFOLDER2=` to `MEDIAFOLDER8=`, `FFMPEG=` and `CONVERSION=` (`light`, `balanced` or `small`;
   [conversion](../apps/Upnp.App.MediaServer/README.md#conversion-with-ffmpeg)). The page shows the choice of the
   conversion, of decoding in software only (`SOFTWAREDECODING=true`) and of saved previews only while an `ffmpeg.exe`
-  is named.
+  is named. Beside the port, *Further names* takes host names of your own domain (`ALLOWEDNAMES=`).
 
 With the *Windows service* feature a third page switches on
 [uploading and deleting files](../apps/Upnp.App.MediaServer/README.md#adding-and-deleting-files): web page, FTP, FTP

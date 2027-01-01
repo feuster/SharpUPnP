@@ -555,7 +555,8 @@ the next one of the list; its search uses `Search` of the whole server.
 - GENA `CALLBACK` must be HTTP and resolve to the subscriber's own address
   ([CVE-2020-12695, CallStranger](https://nvd.nist.gov/vuln/detail/CVE-2020-12695)). Cap subscriptions.
 - Validate the `Host` header against own addresses and names (DNS rebinding): the host name, alone and in the
-  network's domains, `.local`, `.fritz` and `.fritz.box`, never a lookup of what was sent; `localhost` only on loopback.
+  network's domains, `.local`, `.fritz` and `.fritz.box`, never a lookup of what was sent; `localhost` only on loopback. Further names only as
+  configured (`AllowedNames`).
 - Web page (media server, on unless switched off): reading is open to the local network like UPnP itself; changing
   files is off unless switched on and needs a login (below). Pages and
   `api/browse` and `api/search` below `web/`, with a Content-Security-Policy of `'self'`; for the stations and channels
