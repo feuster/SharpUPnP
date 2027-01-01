@@ -528,6 +528,11 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
   (`ChapterPictures`), which draws into memory through video callbacks and reads through an `HttpInput` of its own, so
   LibVLC still opens no address. A picture counts only once that player has reached the place: the first ones come
   from the start of the film. One at a time, cancelled with the film, disposed before LibVLC.
+- **Visualizer:** `ISound` of the backend gives the levels of what is heard. LibVLC has no tap on a player's sound, so
+  `SoundAnalysis` is a second `MediaPlayer` whose audio goes into callbacks: a file through an `HttpInput` of its own, a
+  live stream as a copy of the bytes the first one reads (no second connection to the station). `Spectrum` turns the
+  samples into 16 bands and `Visualizer` draws them; the page does the same with Web Audio, on a second audio element
+  with `crossOrigin`, as an element once connected stays so and is silent for a station without CORS.
 - **Sound and subtitle tracks** are chosen through `ITracks` of the backend; subtitles are off until chosen. This is a
   matter of the window: UPnP has no action for it, so it does not go through `IMediaRendererControl`.
 - Data flow: `UI command → IMediaRendererControl → backend → state change → { GENA LastChange, UI }`.

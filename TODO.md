@@ -23,6 +23,18 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [ ] Link swapped in between the check and the open of a file (needs write access to a media folder); left open:
       there is no portable way to close the race
 
+### Visualizer
+
+- [ ] Not tried: real radio stations, Intel N100 (processor load, player and page), Linux, Safari, Edge, a phone,
+      HLS radio (keeps the cover in the player)
+- [ ] Player: the choice in Settings not seen on screen; a file opened from the computer has no cover (only media of a
+      server have one)
+- [ ] Processor load on the development machine, window: 27 % of one core with the 3D field, 7 % without; lower it
+      if an N100 struggles
+- [ ] Player full screen: while the controls show, they cover the front of the field
+- [ ] Player: after a jump in an MP3 the field is about 0.2 s off
+- [ ] Further kinds (waveform, MilkDrop-like presets): not planned for now
+
 ### Web page
 
 - [ ] Chapter bar not tried: on a phone (touch scrolling), with films on the user's drive, on an Intel N100 (do the
@@ -96,6 +108,11 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [ ] Untested: the themes on a Linux desktop
 
 ## Done
+
+### Visualizer and arrows (2027-01-01)
+
+- [x] Visualizer for music and radio in player and web page: Spectrum 3D (default), bars or off, with a banner
+- [x] Arrows at both ends of the chapter bar
 
 ### Chapter bar (2027-01-01)
 

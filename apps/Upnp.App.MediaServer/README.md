@@ -212,13 +212,26 @@ Downloading stays in the window's top bar. An iPhone keeps the browser's control
 
 In full screen a film has a bar of places above the controls: its chapters when it has more than one, else a place
 every five minutes; a film of up to five minutes without chapters has none. Each place shows a picture, and a press
-jumps there. Small screens (up to 40 rem wide or 32 rem high) show it with the button *Chapters*. It needs ffmpeg on the
+jumps there. Arrows at both ends move the bar when not all places fit. Small screens (up to 40 rem wide or 32 rem high) show it with the button *Chapters*. It needs ffmpeg on the
 server and, as subtitles do, gives the film the page's own controls; an iPhone, which can put no part of a page in full
 screen, has none, and an iPad gets the page's own controls for such a film. It is off by default; **Settings** switches it on for this browser, from the next film on.
 
 The pictures are made while the film plays, one at a time at idle priority, those around the current place first, and
 none while the film waits for data. They are never saved: the server holds the last 300 in memory, also when saved
 previews are on.
+
+### Visualizer
+
+While the dock plays music or radio, its button *Visualization* opens a spectrum of 16 bands above a banner with cover,
+title and position, also in full screen, where the buttons go after the set time and the banner stays. **Settings**
+chooses *Spectrum 3D* (default), *Bars* or *Off*, per browser; switched on while something plays, it is there from the next
+title on. It is computed in the browser; the server does nothing for
+it.
+
+- A station must allow other pages to read its stream (CORS). One that does not plays as before, without a picture.
+- Not on an iPhone or iPad, where sound that takes that way may stop when the screen locks, and not in a browser
+  without Web Audio.
+- It does not turn where reduced motion is asked for.
 
 A film the page converts offers the subtitle tracks of text inside it (SRT, ASS, MP4 text), by the titles the file gives
 them, as the sound tracks are. They are off until chosen; a line ends where the next begins. With subtitles on, a jump

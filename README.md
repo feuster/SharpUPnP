@@ -29,6 +29,8 @@ Release 1.2.0. Known limits and what was not tried are listed in [TODO.md](TODO.
 - A [chapter bar in full screen](apps/Upnp.App.MediaServer/README.md#chapter-bar): the chapters of a film, else a
   place every five minutes, each with a picture (needs ffmpeg; off by default). Where the page has its own video
   controls, they offer speed, picture-in-picture and playing on a device as far as the browser can
+- A [visualizer for music and radio](apps/Upnp.App.MediaServer/README.md#visualizer): a 3D spectrum or bars, with a
+  banner of cover, title and position
 - Reached by the computer's address or name, also as `name.local`, `name.fritz` and `name.fritz.box`; names of your own domain can be added
 - With an installed [ffmpeg](apps/Upnp.App.MediaServer/README.md#conversion-with-ffmpeg) it plays files the browser
   cannot, with a choice of sound and subtitle tracks; subtitle files beside a film are offered too
@@ -44,6 +46,7 @@ Release 1.2.0. Known limits and what was not tried are listed in [TODO.md](TODO.
 - Also plays on its own: from media servers, or files and folders of the computer
 - Queue with repeat, sound and subtitle tracks, full screen, mini player, keyboard control
 - A chapter bar with pictures in full screen, off by default
+- A visualizer for music and radio, a 3D spectrum or bars, in the window and in full screen; on by default
 
 **Controller**
 - Finds servers and renderers, browses and searches, plays one file after the other

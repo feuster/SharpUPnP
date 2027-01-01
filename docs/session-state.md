@@ -28,6 +28,15 @@ The tray icon creates the previews that are missing (`POST api/previews`) and st
 the drive of the data folder it asks first. Checked: all tests without the network ones. Not checked: the menu and the
 dialog on screen, and a run of the installed service, which needs the new build.
 
+## Visualizer and chapter bar arrows (2027-01-01)
+
+Own renderer after Kodi's spectrum visualizer (VLC's `glspectrum` did not load in a console trial).
+Same levels and drawing in `Spectrum.cs`/`Visualizer.cs` and `app.js`. Checked: app tests; the page over the LAN address
+in Chrome and Firefox with files and two local stations (with and without CORS), at 360 px in French; the player on
+screen in window and full screen; the arrows in Chrome, Firefox and WebKit and in the player. Playwright's WebKit on
+Windows has no Web Audio, and its Chromium builds do not play an endless stream: use `channel: 'chrome'` for stations.
+Not checked: see [TODO.md](../TODO.md).
+
 ## Chapter bar (2027-01-01)
 
 Web page and player show a bar of places in full screen (chapters, else every five minutes) with pictures that are only

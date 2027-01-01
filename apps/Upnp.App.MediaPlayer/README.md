@@ -32,8 +32,16 @@ restart. The log, and messages that come from a device or from VLC, stay in Engl
 **Full screen:** the button, F11 or a double click on the picture; the same or Esc leads back. A click or a key brings
 the controls up, and they go two seconds after the last action (**Settings**: 2 to 30 seconds). The player leaves full screen when nothing plays.
 
+**Visualizer:** while music or radio plays, a spectrum of 16 bands takes the place of the cover: as a 3D field that
+keeps the last moments (default), or as flat bars; **Settings** switches between them or off. The cover moves into a
+corner, in full screen into a banner below with title, position and bar, which stays when the controls go. The sound is
+analysed by a second, silent player: for a file over a connection of its own, for a station from a copy of the stream.
+Not for HLS radio, which keeps its cover. Switched on while a station already plays, and after a jump, the field may be
+a fraction of a second off. The turning stops where Windows is set to show no animations.
+
 **Chapter bar:** switched on in **Settings** (off by default), a film in full screen shows a bar of places above the controls: its chapters, else one every five
-minutes (films up to five minutes without chapters have none). A press jumps there. The pictures are made while the film
+minutes (films up to five minutes without chapters have none). A press jumps there; arrows at both ends move the bar when
+not all places fit. The pictures are made while the film
 plays, by a second connection to the same address, and are kept in memory only. On a small screen (640 wide or 512 high
 at most) a button *Chapters* brings the bar. The switch also takes effect on the film that plays. Not for TV streams
 (HLS) or a server that tells no length. Where two pictures in a row fail to come, for example from a server that cannot
