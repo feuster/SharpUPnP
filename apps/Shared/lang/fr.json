@@ -256,6 +256,8 @@
   "The previews cannot be created": "Impossible de créer les aperçus",
   "Less than 5 % of the drive is free ({0}). Create the missing previews anyway?": "Moins de 5 % du disque sont libres ({0}). Créer quand même les aperçus manquants ?",
   "Create anyway": "Créer quand même",
+  "Chapters": "Chapitres",
+  "Chapter bar in full screen": "Barre des chapitres en plein écran",
   "Open preview folder": "Ouvrir le dossier des aperçus",
   "Open media data folder": "Ouvrir le dossier des données multimédias",
   "Save preview pictures on the server": "Enregistrer les aperçus sur le serveur",

@@ -256,6 +256,8 @@
   "The previews cannot be created": "Impossibile creare le anteprime",
   "Less than 5 % of the drive is free ({0}). Create the missing previews anyway?": "Meno del 5 % dell'unità è libero ({0}). Creare comunque le anteprime mancanti?",
   "Create anyway": "Crea comunque",
+  "Chapters": "Capitoli",
+  "Chapter bar in full screen": "Barra dei capitoli a schermo intero",
   "Open preview folder": "Apri la cartella delle anteprime",
   "Open media data folder": "Apri la cartella dei dati multimediali",
   "Save preview pictures on the server": "Salva le anteprime sul server",

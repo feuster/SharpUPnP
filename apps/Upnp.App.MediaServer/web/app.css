@@ -127,7 +127,21 @@ dialog::backdrop { background: rgb(0 0 0 / .75); }
 #stage:fullscreen.awake .caption { margin-bottom: 7rem; }
 /* In full screen the text grows with the screen, not only with its width up to a small size. */
 #stage:fullscreen .caption { font-size: max(1rem, min(5vh, 3.5vw)); }
-#stage:fullscreen video, #stage:fullscreen video:not([controls]), #stage:fullscreen img { width: 100% !important; height: 100% !important; min-height: 0; max-height: none; object-fit: contain; }
+#stage:fullscreen video, #stage:fullscreen video:not([controls]), #stage:fullscreen > img { width: 100% !important; height: 100% !important; min-height: 0; max-height: none; object-fit: contain; }
+/* The chapter bar: in full screen only, above the other controls. Small screens show it on demand. */
+.strip, .strip-toggle { display: none; }
+#stage:fullscreen .strip { display: flex; flex: 0 0 100%; order: -1; gap: .6rem; overflow-x: auto; overscroll-behavior: contain; padding: .4rem; position: relative; }
+.strip button { display: flex; flex-direction: column; flex: 0 0 10rem; min-width: 0; gap: .3rem; padding: .3rem; border-radius: .6rem; }
+.strip button[aria-current] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.strip img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #000; border-radius: .35rem; }
+.strip span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .8rem; font-variant-numeric: tabular-nums; }
+#stage:fullscreen.awake:has(.strip) .caption { margin-bottom: 16rem; }
+@media (max-width: 40rem), (max-height: 32rem) {
+  #stage:fullscreen .strip-toggle { display: inline-block; }
+  #stage:fullscreen .strip:not(.open) { display: none; }
+  .strip button { flex-basis: 8rem; }
+  #stage:fullscreen.awake:has(.strip:not(.open)) .caption { margin-bottom: 7rem; }
+}
 /* A phone held upright: the title has a line of its own, the buttons start below it. */
 @media (max-width: 40rem) and (orientation: portrait) { .bar h2 { flex: 0 0 100%; } }
 /* A phone on its side: the whole screen, and the title gives way to the buttons instead of taking a line. */

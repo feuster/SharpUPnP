@@ -256,6 +256,8 @@
   "The previews cannot be created": "Die Vorschaubilder können nicht erzeugt werden",
   "Less than 5 % of the drive is free ({0}). Create the missing previews anyway?": "Weniger als 5 % des Laufwerks sind frei ({0}). Fehlende Vorschaubilder trotzdem erzeugen?",
   "Create anyway": "Trotzdem erzeugen",
+  "Chapters": "Kapitel",
+  "Chapter bar in full screen": "Kapitelleiste im Vollbild",
   "Open preview folder": "Vorschaubild-Ordner öffnen",
   "Open media data folder": "Ordner der Medien-JSON öffnen",
   "Save preview pictures on the server": "Vorschaubilder auf dem Server speichern",

@@ -303,6 +303,8 @@ function fullScreen() {
 
 // Twice on the picture, there and back. Instead of what a video would do by itself, which leaves the controls behind.
 stage.addEventListener('dblclick', event => {
+  // The pictures of the chapter bar are buttons.
+  if (event.target.closest('.controls')) return;
   // A message in place of the picture has to lead back out of full screen too.
   if (!event.target.matches('video, img') && !(document.fullscreenElement && stage.querySelector('.problem'))) return;
   event.preventDefault();
@@ -317,14 +319,16 @@ function wake() {
   stage.classList.add('awake');
   clearTimeout(idle);
   // Not from under a finger that holds the bar still.
-  idle = setTimeout(() => stage.querySelector('.controls :active') ? wake() : stage.classList.remove('awake'), 2000);
+  idle = setTimeout(() => stage.querySelector('.controls :active, .strip :focus-visible') ? wake()
+    : stage.classList.remove('awake'), 2000);
 }
 
 stage.addEventListener('click', wake);
 addEventListener('keydown', wake);
 // Moving or dragging keeps them, but does not bring them up.
-for (const action of ['pointermove', 'pointerup', 'input']) {
-  stage.addEventListener(action, () => { if (stage.classList.contains('awake')) wake(); });
+for (const action of ['pointermove', 'pointerup', 'input', 'scroll', 'wheel']) {
+  // Caught on the way down: scrolling the chapter bar does not bubble up.
+  stage.addEventListener(action, () => { if (stage.classList.contains('awake')) wake(); }, { capture: true, passive: true });
 }
 
 // Firefox keeps clicks on a video's controls to itself: on a double click there it puts the video in full screen on
@@ -347,6 +351,80 @@ document.addEventListener('fullscreenchange', () => {
 });
 
 const trackName = (track, fallback) => (track.title || fallback) + (track.language ? ' (' + track.language + ')' : '');
+
+// The places of the chapter bar: the film's chapters, else one every five minutes.
+function marks(about) {
+  const end = about?.seconds;
+  if (!end) return [];
+  const chapters = (about.chapters || []).filter(chapter => chapter.start < end);
+  if (chapters.length > 1) return chapters;
+  return end > 300 ? Array.from({ length: Math.ceil(end / 300) }, (_, i) => ({ start: i * 300 })) : [];
+}
+
+// A button with a picture for each place, shown in full screen. The pictures are asked for one after the other while
+// the film plays, those around the current place first.
+function chapterBar(media, item, places, position, jump) {
+  const entries = places.map(({ start, title }) => {
+    const image = element('img', { alt: '' });
+    const name = duration(Math.floor(start)) + (title ? ' ' + title : '');
+    const button = element('button', { type: 'button', title: name }, image, element('span', { textContent: name }));
+    // Without the focus the bar goes again like the rest of the controls.
+    button.onclick = () => { jump(start); button.blur(); };
+    return { start, image, button };
+  });
+  const strip = element('div', { className: 'strip', role: 'group', ariaLabel: tr('Chapters') },
+    ...entries.map(entry => entry.button));
+  const toggle = element('button', { type: 'button', className: 'strip-toggle', textContent: tr('Chapters'),
+    ariaExpanded: 'false' });
+  let current = -1, loading = null, waiting = false, over = false;
+  const center = () => {
+    const button = entries[current]?.button;
+    if (button) strip.scrollLeft = button.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2;
+  };
+  const mark = () => {
+    const at = position() + .5;
+    const now = Math.max(0, entries.findLastIndex(entry => entry.start <= at));
+    if (now === current) return;
+    entries[current]?.button.removeAttribute('aria-current');
+    current = now;
+    entries[now].button.setAttribute('aria-current', 'true');
+    // Not from under someone who is going through them.
+    if (!strip.matches(':focus-within')) center();
+  };
+  const next = () => {
+    if (loading || waiting || over) return;
+    mark();
+    let best = null;
+    entries.forEach((entry, i) => {
+      if (!entry.image.src && (!best || Math.abs(i - current) < best.away)) best = { entry, away: Math.abs(i - current) };
+    });
+    if (!best) return;
+    const { image, start } = best.entry;
+    loading = image;
+    image.onload = image.onerror = () => { loading = null; next(); };
+    // A little into it: a chapter often begins in black.
+    image.src = 'api/thumb?id=' + encodeURIComponent(item.id) + '&at=' + Math.floor(start + 2);
+  };
+  const playing = () => { waiting = false; next(); };
+  // A film that has to wait for the disk is not asked to share it.
+  const stalled = () => { waiting = true; };
+  const shown = () => requestAnimationFrame(center);
+  toggle.onclick = () => { toggle.ariaExpanded = String(strip.classList.toggle('open')); shown(); };
+  media.addEventListener('playing', playing);
+  media.addEventListener('waiting', stalled);
+  media.addEventListener('timeupdate', mark);
+  document.addEventListener('fullscreenchange', shown);
+  const end = () => {
+    over = true;
+    media.removeEventListener('playing', playing);
+    media.removeEventListener('waiting', stalled);
+    media.removeEventListener('timeupdate', mark);
+    document.removeEventListener('fullscreenchange', shown);
+    // Gives up the picture on its way, and the server stops making it.
+    loading?.removeAttribute('src');
+  };
+  return { strip, toggle, end };
+}
 
 // A converted stream has no length and cannot be sought in: the page keeps the time and asks for a new
 // stream from wherever the viewer wants to be. It returns the controls for that. A file the browser plays
@@ -417,6 +495,8 @@ function converted(media, item, about, box, fail, direct = false, channel = null
     full.onclick = fullScreen;
     controls.append(full);
   }
+  const places = box && document.fullscreenEnabled && $('strip').checked ? marks(about) : [];
+  let chapters = null;
   const position = () => Math.min(length() || (direct ? Infinity : media.duration), from + media.currentTime);
   const tell = at => {
     const end = length();
@@ -498,7 +578,17 @@ function converted(media, item, about, box, fail, direct = false, channel = null
     if (media.currentTime === 0 && resumed < 0) resumed = Infinity;
     broken();
   };
+  if (places.length) {
+    chapters = chapterBar(media, item, places, position, at => {
+      if (!direct) return go(at);
+      media.currentTime = at;
+      draw();
+    });
+    controls.prepend(chapters.strip);
+    controls.append(chapters.toggle);
+  }
   endings.set(media, () => {
+    chapters?.end();
     media.onplay = media.onpause = media.ontimeupdate = media.onloadedmetadata = media.onended = media.onerror = null;
     media.ondurationchange = null;
     forget();
@@ -749,8 +839,10 @@ async function watch(item) {
   // Some formats give sound and no picture without complaining.
   video.onloadedmetadata = () => {
     if (!video.videoWidth && about) { video.onerror = null; convert(); }
-    // Subtitles need the page's own controls; without full screen for them (iPhone) the browser's stay.
-    else if (ownControls() || (about?.subtitles?.length && about.seconds && document.fullscreenEnabled)) {
+    // Subtitles and the chapter bar need the page's own controls; without full screen for them (iPhone) the
+    // browser's stay.
+    else if (ownControls() || (document.fullscreenEnabled
+      && ((about?.subtitles?.length && about.seconds) || ($('strip').checked && marks(about).length)))) {
       video.onloadedmetadata = null;
       video.controls = false;
       // What fails while playing is still converted.
@@ -1085,6 +1177,12 @@ $('signin-form').onsubmit = async e => {
 };
 
 fetch('api/write').then(response => { writing = response.ok; offer(); }).catch(() => { /* reading works */ });
+
+try { $('strip').checked = localStorage.getItem('strip') !== 'off'; } catch { /* storage may be blocked */ }
+// From the next film on.
+$('strip').onchange = () => {
+  try { localStorage.setItem('strip', $('strip').checked ? 'on' : 'off'); } catch { /* as above */ }
+};
 
 try { previews.checked = localStorage.getItem('previews') !== 'off'; } catch { /* storage may be blocked */ }
 previews.onchange = () => {
