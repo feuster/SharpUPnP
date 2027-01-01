@@ -102,6 +102,7 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [x] Web page and player: chapters, else every five minutes, with pictures, in full screen; a button on small screens;
       a switch in the settings (off by default); pictures in memory only
 - [x] Speed, picture-in-picture and play on a device in the page's video controls
+- [x] How long the controls stay in full screen is a setting of page and player, 2 s by default
 
 ### Saved previews (2026-12-31)
 

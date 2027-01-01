@@ -174,7 +174,7 @@ shared folder. Previews can be switched off on the page. With ffmpeg (below) a p
 picture itself, so large photo folders load slowly. Video previews are taken by the browser, or by ffmpeg where it
 cannot read the file; without either, and for music without a cover, an icon for the type is shown. A double click on the preview of a video or picture opens it in full screen, another one leaves it; on music or
 internet radio it starts playing, and on what is already playing it stops. In full screen a click shows the controls of
-a converted video; they go two seconds after the last action. The page turns with the phone as long as the phone's
+a converted video; they go two seconds after the last action (**Settings**: 2 to 30 seconds, kept in this browser). The page turns with the phone as long as the phone's
 rotation is on; in full screen Android may turn it even when rotation is locked, iPhone and iPad do not. Formats such
 as AVI, MPEG-2, HEVC or WMV cannot be played in most browsers, and AC3 or DTS sound stays silent: the server converts
 these with ffmpeg (below), else download them.

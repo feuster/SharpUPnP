@@ -95,7 +95,7 @@ A station's or channel's logo is shown whole on a white tile in every theme: man
   44 px high targets, the volume named. A broadcast has no position bar.
 - A slideshow on the web page fades each new picture in over 0.8 s, not where reduced motion is asked for. The player
   changes pictures without a transition.
-- They come with a click or a key and go two seconds after the last action, not while a list of theirs is open.
+- They come with a click or a key and go two seconds after the last action (2 to 30 as set), not while a list of theirs is open.
 - The chapter bar lies in one row above the other controls and scrolls sideways: tiles of a picture (16:9, black
   behind) and time with title, the current one with an edge in the accent colour. Where there is no room (40 rem wide or
   32 rem high, 640 × 512 in the player) a button *Chapters* brings it; it is closed at first.

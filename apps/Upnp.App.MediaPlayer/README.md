@@ -30,7 +30,7 @@ restart. The log, and messages that come from a device or from VLC, stay in Engl
 **About** shows the version and the project page, <https://github.com/feuster/SharpUPnP>.
 
 **Full screen:** the button, F11 or a double click on the picture; the same or Esc leads back. A click or a key brings
-the controls up, and they go two seconds after the last action. The player leaves full screen when nothing plays.
+the controls up, and they go two seconds after the last action (**Settings**: 2 to 30 seconds). The player leaves full screen when nothing plays.
 
 **Chapter bar:** switched on in **Settings** (off by default), a film in full screen shows a bar of places above the controls: its chapters, else one every five
 minutes (films up to five minutes without chapters have none). A press jumps there. The pictures are made while the film
