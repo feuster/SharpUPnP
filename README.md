@@ -57,6 +57,14 @@ as glass with highlights (web page and windows).
 |---|---|
 | ![Web page showing a folder of pictures, dark theme](docs/screenshots/web-pictures.png) | ![Web page playing a video, light theme](docs/screenshots/web-video.png) |
 
+| Web page: folders, in a glass theme |
+|---|
+| ![Web page showing the folder tiles of the playlists, light glass theme](docs/screenshots/web-folders.png) |
+
+| Web page on a phone, in three glass themes |
+|---|
+| ![Three phone views of the web page: folders in dark glass, pictures in light glass, folders in red glass](docs/screenshots/web-phone.png) |
+
 | Web page: music | |
 |---|---|
 | ![Web page playing an MP3 from a folder of music with cover art](docs/screenshots/web-music.png) | |
