@@ -29,7 +29,8 @@ internal static class RequestGuard
     /// <summary>The names this computer goes by: its host name, alone and in the domains of its network.</summary>
     public static IReadOnlySet<string> OwnNames()
     {
-        var domains = new List<string> { "local" };
+        // A FRITZ!Box answers to its own domains, also where an adapter does not name them.
+        var domains = new List<string> { "local", "fritz", "fritz.box" };
         var hosts = new List<string> { Environment.MachineName };
         try
         {
