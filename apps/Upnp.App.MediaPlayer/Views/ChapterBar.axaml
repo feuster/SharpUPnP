@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:Upnp.App.MediaPlayer"
+             xmlns:vm="using:Upnp.App.MediaPlayer"
+             xmlns:models="using:Upnp.App.MediaPlayer.ViewModels"
+             x:Class="Upnp.App.MediaPlayer.Views.ChapterBar"
+             x:DataType="vm:Screen">
+  <StackPanel>
+    <Button Content="{l:Tr 'Chapters'}" Command="{Binding Chapters.ToggleCommand}"
+            IsVisible="{Binding Chapters.ShowsToggle}" HorizontalAlignment="Left" Margin="12,8,0,0" MinHeight="44" />
+    <ScrollViewer Name="Scroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                  IsVisible="{Binding Chapters.ShowsBar}">
+      <!-- Buttons, not a list with a selection of its own. The margin leaves room for the focus ring. -->
+      <ItemsControl ItemsSource="{Binding Chapters.Items}" Margin="12,8" AutomationProperties.Name="{l:Tr 'Chapters'}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Horizontal" Spacing="12" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="models:ChapterItem">
+            <Button Classes="chapter" Classes.current="{Binding IsCurrent}" Command="{Binding Jump}" Width="160"
+                    AutomationProperties.Name="{Binding Label}" ToolTip.Tip="{Binding Label}">
+              <StackPanel Spacing="4">
+                <Border Background="Black" Width="148" Height="83" CornerRadius="4" ClipToBounds="True">
+                  <Image Source="{Binding Picture}" />
+                </Border>
+                <TextBlock Text="{Binding Label}" FontSize="12" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </StackPanel>
+</UserControl>

@@ -14,7 +14,7 @@ public sealed class LibVlcMissingException(Exception inner) : Exception(
         : "LibVLC is missing. Install libvlc5, vlc-plugin-base and vlc-plugin-video-output.", inner);
 
 /// <summary>Plays through LibVLC. <see cref="Player"/> is what a video view shows.</summary>
-public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks
+public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, IChapters
 {
     private readonly LibVLC _vlc;
     private readonly Lock _lock = new();
@@ -22,6 +22,14 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks
     private HttpInput? _input;
     // For an HLS stream, in place of the input.
     private HlsRelay? _relay;
+    private Uri? _uri;
+    // The second player for the chapter bar's pictures, used by one request at a time.
+    private readonly SemaphoreSlim _taking = new(1);
+    private ChapterPictures? _pictures;
+    private CancellationToken _picturesOf;
+    // Cancelled with every end of what is played.
+    private CancellationTokenSource _film = new();
+    private volatile bool _buffering;
     // Read without the lock, which is held while LibVLC stops.
     private long _time;
     private long _length;
@@ -64,7 +72,8 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks
 
         // LibVLC raises these on its own threads, where calling back into it can deadlock.
         // Tracks appear, and LibVLC selects one, also after playing has begun.
-        Player.ESAdded += (_, e) => { if (e.Type != TrackType.Video) Later(ReadTracks); };
+        Player.ESAdded += (_, e) => { if (e.Type != TrackType.Video) Later(ReadTracks); else Later(ReadMarks); };
+        Player.Buffering += (_, e) => _buffering = e.Cache < 100;
         Player.ESDeleted += (_, e) => { if (e.Type != TrackType.Video) Later(ReadTracks); };
         Player.ESSelected += (_, e) => { if (e.Type != TrackType.Video) Later(ReadTracks); };
         Player.Playing += (_, _) =>
@@ -73,6 +82,7 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks
             Later(() =>
             {
                 lock (_lock) Apply();
+                ReadMarks();
             });
         };
         Player.EncounteredError += (_, _) =>
@@ -96,6 +106,7 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks
         Player.LengthChanged += (_, e) =>
         {
             Volatile.Write(ref _length, e.Length);
+            Later(ReadMarks);
             Later(() => PositionChanged?.Invoke(this, new(Position)));
         };
     }
@@ -174,6 +185,88 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    public IReadOnlyList<ChapterMark> Marks { get; private set; } = [];
+    public event EventHandler? MarksChanged;
+
+    private void ReadMarks()
+    {
+        lock (_lock)
+        {
+            // Not for HLS, and not for a server that cannot be asked for a place.
+            if (_disposed || !_started || _input is not { CanSeek: true }) return;
+            // Sound, its cover included, has no video track.
+            if (Player.VideoTrackCount <= 0) return;
+            var marks = ChapterMarks.From(Player.FullChapterDescriptions(-1)
+                .Select(c => new ChapterMark(c.TimeOffset / 1000.0, ViewModels.Text.Clean(c.Name).Trim())), Player.Length / 1000.0);
+            if (marks.SequenceEqual(Marks)) return;
+            Marks = marks;
+        }
+        MarksChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public async Task<Frame?> PictureAsync(double second, CancellationToken ct)
+    {
+        // A film that waits for its own bytes is not asked to share the line.
+        while (_buffering) await Task.Delay(200, ct).ConfigureAwait(false);
+        await _taking.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            Uri uri;
+            CancellationToken film;
+            uint width = 0, height = 0;
+            lock (_lock)
+            {
+                if (_disposed || _uri is null || Marks.Count == 0) return null;
+                (uri, film) = (_uri, _film.Token);
+                Player.Size(0, ref width, ref height);
+                second = Math.Clamp(second, 0, Math.Max(0, Player.Length / 1000.0 - 1));
+            }
+            using var both = CancellationTokenSource.CreateLinkedTokenSource(ct, film);
+            if (_picturesOf != film) DropPictures();
+            try
+            {
+                _pictures ??= await ChapterPictures.OpenAsync(_vlc, uri, width, height, both.Token)
+                    .ConfigureAwait(false);
+                _picturesOf = film;
+                return await _pictures.TakeAsync(TimeSpan.FromSeconds(second), both.Token).ConfigureAwait(false);
+            }
+            catch (IOException e)
+            {
+                UpnpDiagnostics.Report(e);
+                return null;
+            }
+            finally
+            {
+                // A cancelled one has given up its connection.
+                if (both.IsCancellationRequested) DropPictures();
+            }
+        }
+        finally
+        {
+            _taking.Release();
+        }
+    }
+
+    // While holding _taking.
+    private void DropPictures()
+    {
+        _pictures?.Dispose();
+        _pictures = null;
+    }
+
+    private async Task DropPicturesAsync()
+    {
+        await _taking.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            DropPictures();
+        }
+        finally
+        {
+            _taking.Release();
+        }
+    }
+
     public async Task LoadAsync(Uri uri, DidlItem? metadata, CancellationToken ct)
     {
         if (!(uri.IsAbsoluteUri && uri.Scheme is "http" or "https"))
@@ -199,6 +292,7 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks
             }
             End();
             _input = input;
+            _uri = uri;
             _media = new(_vlc, input);
             if (input.Demux is { } demux) _media.AddOption(":demux=" + demux);
         }
@@ -302,17 +396,18 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks
         return Task.CompletedTask;
     }
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         lock (_lock)
         {
-            if (_disposed) return ValueTask.CompletedTask;
+            if (_disposed) return;
             End();
             _disposed = true;
-            Player.Dispose();
-            _vlc.Dispose();
         }
-        return ValueTask.CompletedTask;
+        // The second player has to be gone before LibVLC is.
+        await DropPicturesAsync().ConfigureAwait(false);
+        Player.Dispose();
+        _vlc.Dispose();
     }
 
     /// <summary>What LibVLC is given for a volume of <paramref name="percent"/>.</summary>
@@ -353,6 +448,16 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks
         }
         _input?.Dispose();
         _input = null;
+        _uri = null;
+        _film.Cancel();
+        _film = new();
+        _buffering = false;
+        _ = DropPicturesAsync();
+        if (Marks.Count > 0)
+        {
+            Marks = [];
+            ThreadPool.QueueUserWorkItem(_ => MarksChanged?.Invoke(this, EventArgs.Empty));
+        }
         // Only after LibVLC has stopped asking it.
         _ = _relay?.DisposeAsync().AsTask();
         _relay = null;

@@ -91,6 +91,21 @@
     <Style Selector="TextBlock.muted">
       <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
     </Style>
+    <!-- The places of the player's chapter bar: tiles, not pills; the current one has an edge. -->
+    <Style Selector="Button.chapter">
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="4" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="FocusAdorner">
+        <FocusAdornerTemplate>
+          <Border BorderThickness="3" BorderBrush="{DynamicResource RingBrush}" CornerRadius="13" Margin="-5"
+                  AdornerLayer.IsClipEnabled="False" />
+        </FocusAdornerTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Button.chapter.current /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{DynamicResource RingBrush}" />
+    </Style>
     <Style Selector="Border.bar">
       <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource AudioBrush}" />

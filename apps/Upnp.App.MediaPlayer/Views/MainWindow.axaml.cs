@@ -64,9 +64,15 @@ public sealed partial class MainWindow : Window
         // The one opened last stays.
         library.IsCheckedChanged += (_, _) => MakeRoom(library, log);
         log.IsCheckedChanged += (_, _) => MakeRoom(log, library);
-        SizeChanged += (_, _) => MakeRoom(library, log);
+        SizeChanged += (_, _) =>
+        {
+            MakeRoom(library, log);
+            // The web page's limits: 40 and 32 times its letters.
+            if (Screen is { } screen) screen.Chapters.IsSmall = Bounds.Width <= 640 || Bounds.Height <= 512;
+        };
         KeyDown += OnKey;
         var stage = Part<Panel>("Stage");
+        var cover = Part<Image>("Cover");
         var idle = this.FindControl<ThemeVariantScope>("IdleScope")!;
         var app = Application.Current!;
         app.ActualThemeVariantChanged += (_, _) => FollowTheme(idle, app);
@@ -86,7 +92,7 @@ public sealed partial class MainWindow : Window
             {
                 _held = true;
                 // The second click beside the controls, and not on the idle screen.
-                if (e.ClickCount == 2 && (e.Source == surface || e.Source is Image)
+                if (e.ClickCount == 2 && (e.Source == surface || e.Source == cover)
                     && e.GetCurrentPoint(surface).Properties.IsLeftButtonPressed)
                     ToggleFullScreen();
                 Wake();
@@ -104,7 +110,7 @@ public sealed partial class MainWindow : Window
         _idle.Tick += (_, _) =>
         {
             // Not from under a finger that holds the bar still.
-            if (!_held && !IsChoosing()) ShowControls(false);
+            if (!_held && !IsChoosing() && !Part<ChapterBar>("Chapters").HasKeyboard) ShowControls(false);
         };
         // Only an open window has something to draw into.
         Opened += (_, _) =>
@@ -196,7 +202,9 @@ public sealed partial class MainWindow : Window
     private void ShowControls(bool show)
     {
         var video = Screen?.NowPlaying.ShowsVideo == true;
+        var came = show && !Part<Border>("VideoControls").IsVisible;
         Part<Border>("VideoControls").IsVisible = show && video;
+        if (came && video) Part<ChapterBar>("Chapters").ShowCurrent();
         Part<Border>("CoverControls").IsVisible = show && !video;
         var cursor = !show && IsFullScreen ? new Cursor(StandardCursorType.None) : Cursor.Default;
         Part<Panel>("Stage").Cursor = Part<Panel>("Overlay").Cursor = cursor;

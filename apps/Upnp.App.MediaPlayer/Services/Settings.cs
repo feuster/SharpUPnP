@@ -3,7 +3,7 @@ using Upnp.Core;
 
 namespace Upnp.App.MediaPlayer.Services;
 
-/// <summary>What the user set: the device's name and how long a slideshow shows a picture.</summary>
+/// <summary>What the user set: the device's name and how long a slideshow shows a picture, and the chapter bar.</summary>
 public static class Settings
 {
     private const int MaxName = 64;
@@ -15,6 +15,42 @@ public static class Settings
 
     /// <summary>The seconds a picture of a slideshow can stay.</summary>
     public static IReadOnlyList<int> SlideChoices { get; } = [3, 5, 10, 15, 30, 60];
+
+    private static string ChapterFile => Path.Combine(Folder, "mediaplayer-chapters.txt");
+    private static bool? _chapterBar;
+
+    /// <summary>The chapter bar in full screen, on unless switched off.</summary>
+    public static bool ChapterBar => _chapterBar ??= LoadChapterBar();
+
+    private static bool LoadChapterBar()
+    {
+        try
+        {
+            return !System.IO.File.Exists(ChapterFile) || System.IO.File.ReadAllText(ChapterFile) != "off";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            UpnpDiagnostics.Report(e);
+            return true;
+        }
+    }
+
+    /// <summary>Returns why it could not be saved, else null.</summary>
+    public static string? SaveChapterBar(bool on)
+    {
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            System.IO.File.WriteAllText(ChapterFile, on ? "on" : "off");
+            _chapterBar = on;
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            UpnpDiagnostics.Report(e);
+            return e.Message;
+        }
+    }
 
     private static int? _slideSeconds;
 

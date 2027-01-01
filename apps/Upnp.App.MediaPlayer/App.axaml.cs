@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Upnp.App.MediaPlayer.Services;
@@ -13,7 +14,7 @@ using Upnp.Client;
 namespace Upnp.App.MediaPlayer;
 
 public sealed record Screen(NowPlayingViewModel NowPlaying, TransportViewModel Transport,
-    NetworkStatusViewModel Network, LogViewModel Log, LibraryViewModel Library);
+    NetworkStatusViewModel Network, LogViewModel Log, LibraryViewModel Library, ChaptersViewModel Chapters);
 
 public sealed class App : Application
 {
@@ -34,10 +35,27 @@ public sealed class App : Application
         _window = () =>
         {
             Action<Action> post = a => Dispatcher.UIThread.Post(a);
-            var screen = new Screen(new(control, post), new(control, post, backend), new(renderer, post), new(log, post),
-                new(servers, control));
+            var transport = new TransportViewModel(control, post, backend);
+            var screen = new Screen(new(control, post), transport, new(renderer, post), new(log, post),
+                new(servers, control), new(backend, transport, post, Draw, () => Settings.ChapterBar));
             return new MainWindow(control, backend.Player, leave, open) { DataContext = screen };
         };
+
+    private static Bitmap Draw(Frame frame)
+    {
+        var pixels = System.Runtime.InteropServices.GCHandle.Alloc(frame.Pixels,
+            System.Runtime.InteropServices.GCHandleType.Pinned);
+        try
+        {
+            // The bitmap takes a copy.
+            return new(PixelFormat.Bgra8888, AlphaFormat.Opaque, pixels.AddrOfPinnedObject(),
+                new(frame.Width, frame.Height), new(96, 96), frame.Width * 4);
+        }
+        finally
+        {
+            pixels.Free();
+        }
+    }
 
     public override void Initialize()
     {

@@ -66,11 +66,14 @@
         <Panel Name="Overlay" Background="#01000000" Focusable="True" IsTabStop="False"
                DragDrop.AllowDrop="True">
           <Border Name="VideoControls" Classes="bar" VerticalAlignment="Bottom" IsVisible="False">
-            <DockPanel>
-              <Button DockPanel.Dock="Right" Content="{l:Tr 'Exit full screen'}" Classes="accent" Click="OnFullScreen"
-                            VerticalAlignment="Bottom" Margin="4,0,12,36" />
-              <views:TransportBar />
-            </DockPanel>
+            <StackPanel>
+              <views:ChapterBar Name="Chapters" />
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Content="{l:Tr 'Exit full screen'}" Classes="accent" Click="OnFullScreen"
+                              VerticalAlignment="Bottom" Margin="4,0,12,36" />
+                <views:TransportBar />
+              </DockPanel>
+            </StackPanel>
           </Border>
         </Panel>
       </vlc:VideoView>
