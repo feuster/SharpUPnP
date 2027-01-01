@@ -24,15 +24,104 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
 
     private PreviewStore? Previews => (library as FolderLibrary)?.Previews;
 
-    public ValueTask<WebReply?> HandleAsync(WebRequest request, CancellationToken ct) =>
-        request is { Path: "api/previews", Method: "DELETE" } && Previews is { } previews
-            ? ValueTask.FromResult<WebReply?>(DeletePreviews(previews, request))
-            : files?.HandleAsync(request, ct) ?? ValueTask.FromResult<WebReply?>(null);
-
-    // A login, or this computer itself: its tray icon has no password.
-    private WebReply DeletePreviews(PreviewStore previews, WebRequest request)
+    public async ValueTask<WebReply?> HandleAsync(WebRequest request, CancellationToken ct)
     {
-        if (files?.Known(request.Token) != true && !IsThisComputer(request.Source)) return new(401);
+        if (request is { Path: "api/previews", Method: "DELETE" or "POST" }
+                or { Path: "api/previews/run", Method: "DELETE" } && Previews is { } previews)
+        {
+            // A login, or this computer itself: its tray icon has no password.
+            if (files?.Known(request.Token) != true && !IsThisComputer(request.Source)) return new(401);
+            if (request.Method == "POST") return MakePreviews(previews);
+            if (request.Path == "api/previews") return await DeletePreviewsAsync(previews).ConfigureAwait(false);
+            await HaltAsync().ConfigureAwait(false);
+            return new(204);
+        }
+        return files is null ? null : await files.HandleAsync(request, ct).ConfigureAwait(false);
+    }
+
+    // The one run that makes the missing previews.
+    private readonly Lock _making = new();
+    private CancellationTokenSource? _stop;
+
+    internal Task Made { get; private set; } = Task.CompletedTask;
+
+    private WebReply MakePreviews(PreviewStore previews)
+    {
+        if (!previews.Saving || converter is null) return new(409);
+        lock (_making)
+        {
+            if (Made.IsCompleted)
+            {
+                _stop = CancellationTokenSource.CreateLinkedTokenSource(_conversions.Ending);
+                var until = _stop.Token;
+                Made = Task.Run(() => MakeMissingAsync((FolderLibrary)library, converter, previews, until));
+            }
+        }
+        return new(202);
+    }
+
+    // What the page would ask for, one after the other, with ffmpeg at idle priority. What is listed at the start.
+    private async Task MakeMissingAsync(FolderLibrary folders, FFmpegConverter ffmpeg, PreviewStore previews,
+        CancellationToken ct)
+    {
+        var items = folders.Listed.OfType<DidlItem>()
+            // With a picture of its own the page shows that one.
+            .Where(i => i.AlbumArtUri is null && i.Resources is [var r, ..]
+                && (r.ProtocolInfo.ContentFormat.StartsWith("video/", StringComparison.Ordinal)
+                    || r.ProtocolInfo.ContentFormat.StartsWith("image/", StringComparison.Ordinal)))
+            .DistinctBy(i => i.Resources[0].Uri);
+        foreach (var item in items)
+        {
+            if (ct.IsCancellationRequested) return;
+            try
+            {
+                var resource = item.Resources[0];
+                if (await FileOfAsync(resource, ct).ConfigureAwait(false) is not { } file
+                    || previews.PathFor(file) is not { } kept || File.Exists(kept)) continue;
+                var mime = resource.ProtocolInfo.ContentFormat;
+                byte[]? picture;
+                if (mime.StartsWith("image/", StringComparison.Ordinal))
+                    picture = await ffmpeg.PhotoThumbnailAsync(file, mime, ct, background: true).ConfigureAwait(false);
+                else
+                    picture = await ffmpeg.ProbeAsync(file, ct, background: true).ConfigureAwait(false) is { } source
+                        ? await ffmpeg.ThumbnailAsync(file, source, ct, background: true).ConfigureAwait(false) : null;
+                if (picture is null) continue;
+                previews.Save(kept, picture);
+                // A full drive: going on would only cost time.
+                if (previews.Failed) return;
+            }
+            // One file that cannot be read, or takes too long, does not end the run.
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                if (!ct.IsCancellationRequested) UpnpDiagnostics.Report(e);
+            }
+        }
+    }
+
+    // The library decides what may be opened; ffmpeg needs the file itself, to jump around in it.
+    private async ValueTask<string?> FileOfAsync(DidlResource resource, CancellationToken ct)
+    {
+        if (resource.Uri.OriginalString is not ['m', 'e', 'd', 'i', 'a', '/', .. var key]) return null;
+        var media = await library.OpenMediaAsync(Uri.UnescapeDataString(key), ct).ConfigureAwait(false);
+        if (media is null) return null;
+        await using (media.Content.ConfigureAwait(false))
+            return (media.Content as FileStream)?.Name;
+    }
+
+    // Ends the run, if there is one, and waits until it has.
+    private Task HaltAsync()
+    {
+        lock (_making)
+        {
+            _stop?.Cancel();
+            return Made;
+        }
+    }
+
+    private async ValueTask<WebReply> DeletePreviewsAsync(PreviewStore previews)
+    {
+        // Or a picture on its way would come back.
+        await HaltAsync().ConfigureAwait(false);
         var all = previews.DeleteAll();
         _thumbnails.Clear();
         return new(all ? 204 : 500);
@@ -59,6 +148,7 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
             json.WriteNumber("bytes", bytes);
             json.WriteNumber("count", count);
             json.WriteBoolean("failed", previews.Failed);
+            json.WriteBoolean("running", !Made.IsCompleted);
             json.WriteEndObject();
         }
         return new(buffer.WrittenMemory, "application/json; charset=utf-8");
@@ -171,18 +261,8 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
     {
         if (converter is null || query.GetValueOrDefault("id") is not { Length: > 0 } id) return null;
         if (await library.GetAsync(id, ct).ConfigureAwait(false) is not DidlItem { Resources: [var resource, ..] }
-            || resource.Uri.OriginalString is not ['m', 'e', 'd', 'i', 'a', '/', .. var key])
+            || await FileOfAsync(resource, ct).ConfigureAwait(false) is not { } file)
             return null;
-
-        // The library decides what may be opened; ffmpeg needs the file itself, to jump around in it.
-        var media = await library.OpenMediaAsync(Uri.UnescapeDataString(key), ct).ConfigureAwait(false);
-        if (media is null) return null;
-        string file;
-        await using (media.Content.ConfigureAwait(false))
-        {
-            if (media.Content is not FileStream stream) return null;
-            file = stream.Name;
-        }
 
         using var until = CancellationTokenSource.CreateLinkedTokenSource(ct, _conversions.Ending);
         var version = $"{file}|{File.GetLastWriteTimeUtc(file).Ticks}";

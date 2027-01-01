@@ -82,6 +82,9 @@ public sealed class FolderLibrary : IRefreshingLibrary, IScanProgress, IFileLibr
 
     internal PreviewStore Previews { get; }
 
+    // Everything listed now; a file may be listed more than once.
+    internal IEnumerable<DidlObject> Listed => _current.Objects.Values;
+
     // The files that could not be read, to notice when they are others.
     internal string Unread => string.Join('\n', _current.Files.Where(f => f.Value.Metadata.Failed)
         .Select(f => f.Key).Order(StringComparer.Ordinal));

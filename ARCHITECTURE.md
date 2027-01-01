@@ -218,6 +218,9 @@ with `FolderLibraryOptions.SavePreviews` also in `FolderLibraryOptions.PreviewFo
 after path, size and time of the file, so that a changed file finds none. A complete scan removes the rest; the media
 folders are not written to. `GET api/previews` says what is saved, `DELETE api/previews` removes it, with a
 login token or from the same computer.
+`POST api/previews`, with the same rights, makes the missing ones: one run at a time over what is listed then, one file
+after the other with ffmpeg at idle priority and outside the turns viewers wait for; `DELETE api/previews/run` ends it,
+as `DELETE api/previews` does first, and `GET` says `running`.
 UPnP devices always get the file as it is.
 Radio and TV go from their stations straight to the browser. Where it cannot play HLS itself, the media server's page
 does so with hls.js, a file of the page loaded on first use; the station then has to allow that (CORS). The server

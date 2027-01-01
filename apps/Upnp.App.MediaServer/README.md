@@ -217,6 +217,10 @@ are. They are made when a folder is opened; a changed file gets a new one, and a
 gone. Music gets none: a `cover.jpg` or `folder.jpg` counts for all tracks of its folder, before a picture inside a
 track.
 
+The tray icon's *Create missing previews* (`POST api/previews`, with a login or from this computer) makes them for
+everything listed at that moment, one file after the other with ffmpeg at idle priority. *Stop creating previews*
+(`DELETE api/previews/run`) ends it, as deleting all previews and stopping the server do.
+
 Where the folder cannot be written or the drive is full, the previews are shown without being kept. *About* on the web
 page says what they take and, after a login, deletes them all; the tray icon of the installed service does the same and
 opens that folder and the one of `metadata.json`. The installed Windows service keeps both in

@@ -197,6 +197,47 @@ public class PreviewTests
     }
 
     [Fact]
+    public async Task Missing_previews_need_saving_and_ffmpeg_and_the_right_to_ask()
+    {
+        using var folder = new MediaFolder();
+        var web = new WebLibrary(Library(folder), new NoPages());
+        Task<WebReply?> Make(IPAddress source) => web.HandleAsync(new("POST", "api/previews",
+            new Dictionary<string, string>(), source, null, null, _ => Stream.Null), Ct).AsTask();
+
+        Assert.Equal(401, (await Make(IPAddress.Parse("203.0.113.7")))!.Status);
+        Assert.Equal(409, (await Make(IPAddress.Loopback))!.Status);
+
+        Task<WebReply?> Halt(IPAddress source) => web.HandleAsync(new("DELETE", "api/previews/run",
+            new Dictionary<string, string>(), source, null, null, _ => Stream.Null), Ct).AsTask();
+        Assert.Equal(401, (await Halt(IPAddress.Parse("203.0.113.7")))!.Status);
+        Assert.Equal(204, (await Halt(IPAddress.Loopback))!.Status);
+    }
+
+    [Fact]
+    public async Task Missing_previews_are_made_when_ffmpeg_is_installed()
+    {
+        var converter = FFmpegConverter.TryFind(null, out _);
+        Assert.SkipWhen(converter is null, "No ffmpeg with libx264.");
+        using var folder = new MediaFolder();
+        var there = folder.File("there.png", MediaFolder.Png());
+        var missing = folder.File("missing.png", MediaFolder.Png());
+        folder.File("broken.mp4", [1]);
+        var library = Library(folder);
+        await library.ScanAsync(Ct);
+        Keep(library.Previews, there);
+        var web = new WebLibrary(library, new NoPages(), converter);
+
+        var reply = await web.HandleAsync(new("POST", "api/previews", new Dictionary<string, string>(),
+            IPAddress.Loopback, null, null, _ => Stream.Null), Ct);
+        await web.Made;
+
+        Assert.Equal(202, reply!.Status);
+        Assert.NotNull(library.Previews.Find(library.Previews.PathFor(missing)!));
+        Assert.Equal(Picture, library.Previews.Find(library.Previews.PathFor(there)!));
+        Assert.Equal(2, library.Previews.Total().Count);
+    }
+
+    [Fact]
     public async Task A_login_deletes_from_anywhere()
     {
         using var folder = new MediaFolder();

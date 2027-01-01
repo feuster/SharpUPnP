@@ -54,6 +54,9 @@ public sealed partial class FFmpegConverter
         + "truehd,aiff,flv,ape,wv,dsf,iff,mpegvideo,h264,hevc,m4v";
 
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(20);
+    // For work in the background: it runs at idle priority and may be kept waiting. It takes none of the turns below,
+    // so that a viewer never waits behind it.
+    private static readonly TimeSpan BackgroundPatience = TimeSpan.FromMinutes(5);
     private readonly SemaphoreSlim _probes = new(2);
     private readonly SemaphoreSlim _thumbnails = new(1);
     private readonly SemaphoreSlim _subtitles = new(1);
@@ -178,19 +181,20 @@ public sealed partial class FFmpegConverter
     }
 
     /// <summary>Reads length and codecs of a file; null when ffmpeg cannot read it.</summary>
-    internal async Task<ConversionSource?> ProbeAsync(string file, CancellationToken ct)
+    internal async Task<ConversionSource?> ProbeAsync(string file, CancellationToken ct, bool background = false)
     {
-        await _probes.WaitAsync(ct).ConfigureAwait(false);
+        if (!background) await _probes.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             // Without an output ffmpeg ends with an error, after it has described the input.
             var (_, _, description) = await Run(Path,
-                ["-hide_banner", "-nostdin", .. Input(file)], ct).ConfigureAwait(false);
+                ["-hide_banner", "-nostdin", .. Input(file)], ct,
+                background ? BackgroundPatience : null, background).ConfigureAwait(false);
             return Parse(description);
         }
         finally
         {
-            _probes.Release();
+            if (!background) _probes.Release();
         }
     }
 
@@ -324,28 +328,30 @@ public sealed partial class FFmpegConverter
     }
 
     /// <summary>A small JPEG of a video, a tenth into it; null when ffmpeg finds no picture.</summary>
-    internal async Task<byte[]?> ThumbnailAsync(string file, ConversionSource source, CancellationToken ct)
+    internal async Task<byte[]?> ThumbnailAsync(string file, ConversionSource source, CancellationToken ct,
+        bool background = false)
     {
         if (source.VideoCodec is null) return null;
         // One at a time: a folder full of films must not take the whole machine.
-        await _thumbnails.WaitAsync(ct).ConfigureAwait(false);
+        if (!background) await _thumbnails.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             // Not the very start, which is often black. Of the next frames the most typical one is taken.
             var at = Math.Min(source.Seconds / 10, 600).ToString("0.###", CultureInfo.InvariantCulture);
             var (exit, picture, _) = await Run(Path, ["-v", "error", "-nostdin", "-ss", at, .. Input(file),
-                "-map", "0:V:0", "-frames:v", "1", "-vf", "thumbnail=50,scale=400:-2", "-f", "mjpeg", "pipe:1"], ct)
-                .ConfigureAwait(false);
+                "-map", "0:V:0", "-frames:v", "1", "-vf", "thumbnail=50,scale=400:-2", "-f", "mjpeg", "pipe:1"], ct,
+                background ? BackgroundPatience : null, background).ConfigureAwait(false);
             return exit == 0 && picture.Length > 0 ? picture : null;
         }
         finally
         {
-            _thumbnails.Release();
+            if (!background) _thumbnails.Release();
         }
     }
 
     /// <summary>A small JPEG of a picture, turned as the camera held it; null when ffmpeg cannot read it.</summary>
-    internal async Task<byte[]?> PhotoThumbnailAsync(string file, string mimeType, CancellationToken ct)
+    internal async Task<byte[]?> PhotoThumbnailAsync(string file, string mimeType, CancellationToken ct,
+        bool background = false)
     {
         // Named, not guessed: by its extension ffmpeg would take a "%" in a name for a sequence of files.
         var format = mimeType switch
@@ -354,17 +360,18 @@ public sealed partial class FFmpegConverter
             "image/webp" => "webp_pipe", "image/tiff" => "tiff_pipe", _ => null,
         };
         if (format is null) return null;
-        await _thumbnails.WaitAsync(ct).ConfigureAwait(false);
+        if (!background) await _thumbnails.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             var (exit, picture, _) = await Run(Path, ["-v", "error", "-nostdin", "-f", format,
                 "-protocol_whitelist", "file", "-i", file, "-frames:v", "1", "-vf", "scale='min(400,iw)':-2",
-                "-f", "mjpeg", "pipe:1"], ct).ConfigureAwait(false);
+                "-f", "mjpeg", "pipe:1"], ct,
+                background ? BackgroundPatience : null, background).ConfigureAwait(false);
             return exit == 0 && picture.Length > 0 ? picture : null;
         }
         finally
         {
-            _thumbnails.Release();
+            if (!background) _thumbnails.Release();
         }
     }
 
@@ -487,13 +494,14 @@ public sealed partial class FFmpegConverter
     }
 
     private static async Task<(int Exit, byte[] Output, string Error)> Run(string program,
-        IEnumerable<string> arguments, CancellationToken ct, TimeSpan? patience = null)
+        IEnumerable<string> arguments, CancellationToken ct, TimeSpan? patience = null, bool background = false)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(patience ?? Patience);
         using var process = Start(program, arguments);
         try
         {
+            if (background) Lower(process);
             var bytes = new MemoryStream();
             var output = process.StandardOutput.BaseStream.CopyToAsync(bytes, limit.Token);
             var error = process.StandardError.ReadToEndAsync(limit.Token);
@@ -504,6 +512,19 @@ public sealed partial class FFmpegConverter
         finally
         {
             Kill(process);
+        }
+    }
+
+    private static void Lower(Process process)
+    {
+        try
+        {
+            process.PriorityClass = ProcessPriorityClass.Idle;
+        }
+        // It has ended already.
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            UpnpDiagnostics.Report(e);
         }
     }
 
