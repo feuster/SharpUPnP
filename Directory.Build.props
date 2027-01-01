@@ -8,7 +8,7 @@
     <UpnpVersion>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</UpnpVersion>
     <Version>$(UpnpVersion)</Version>
     <Authors>Alexander Feuster</Authors>
-    <Copyright>Copyright (c) 2026 Alexander Feuster</Copyright>
+    <Copyright>Copyright © 2026-2027 Alexander Feuster</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <DebugType>embedded</DebugType>
     <EmbedAllSources>true</EmbedAllSources>

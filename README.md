@@ -196,7 +196,7 @@ with `-dirty` when files were changed since.
 
 ## License
 
-[MIT](LICENSE) Copyright © 2026 Alexander Feuster.
+[MIT](LICENSE) Copyright © 2026-2027 Alexander Feuster.
 
 ## Note on the use of AI (voluntary)
 
