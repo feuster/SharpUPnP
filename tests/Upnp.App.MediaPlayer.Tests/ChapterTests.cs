@@ -73,13 +73,20 @@ public sealed class ChapterTests
         await using var control = new MediaRendererControl(new NullPlaybackBackend());
         using var transport = new TransportViewModel(control, a => a());
         var chapters = new FakeChapters();
-        var bar = new ChaptersViewModel(chapters, transport, a => a(), frame => frame, () => false);
+        var on = false;
+        var bar = new ChaptersViewModel(chapters, transport, a => a(), frame => frame, () => on);
 
         chapters.Fill([new(0, ""), new(300, "")]);
         await bar.Loading;
 
         Assert.False(bar.HasItems);
         Assert.Empty(chapters.Asked);
+
+        // Switched on while the film plays.
+        on = true;
+        bar.Refresh();
+        await bar.Loading;
+        Assert.Equal(2, chapters.Asked.Count);
     }
 
     [Fact]

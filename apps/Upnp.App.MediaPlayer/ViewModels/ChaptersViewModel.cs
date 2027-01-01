@@ -91,6 +91,12 @@ public sealed class ChaptersViewModel : ObservableObject
     /// <summary>The loading of the pictures, for the tests to await.</summary>
     public Task Loading { get; private set; } = Task.CompletedTask;
 
+    /// <summary>Takes a changed setting up while the film plays.</summary>
+    public void Refresh()
+    {
+        if (_chapters is not null && _enabled() != HasItems) Fill();
+    }
+
     private void Fill()
     {
         _film.Cancel();

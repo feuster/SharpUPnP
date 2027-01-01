@@ -19,19 +19,19 @@ public static class Settings
     private static string ChapterFile => Path.Combine(Folder, "mediaplayer-chapters.txt");
     private static bool? _chapterBar;
 
-    /// <summary>The chapter bar in full screen, on unless switched off.</summary>
+    /// <summary>The chapter bar in full screen, off unless switched on.</summary>
     public static bool ChapterBar => _chapterBar ??= LoadChapterBar();
 
     private static bool LoadChapterBar()
     {
         try
         {
-            return !System.IO.File.Exists(ChapterFile) || System.IO.File.ReadAllText(ChapterFile) != "off";
+            return System.IO.File.Exists(ChapterFile) && System.IO.File.ReadAllText(ChapterFile) == "on";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             UpnpDiagnostics.Report(e);
-            return true;
+            return false;
         }
     }
 

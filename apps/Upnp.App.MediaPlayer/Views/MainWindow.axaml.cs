@@ -359,6 +359,9 @@ public sealed partial class MainWindow : Window
 
     private void OnAbout(object? sender, RoutedEventArgs e) => _ = new AboutWindow().ShowDialog(this);
 
-    private void OnSettings(object? sender, RoutedEventArgs e) =>
-        _ = new SettingsWindow(Screen?.Network.Name ?? "").ShowDialog(this);
+    private async void OnSettings(object? sender, RoutedEventArgs e)
+    {
+        await new SettingsWindow(Screen?.Network.Name ?? "").ShowDialog(this);
+        Screen?.Chapters.Refresh();
+    }
 }
