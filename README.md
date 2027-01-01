@@ -19,7 +19,8 @@ Release 1.2.0. Known limits and what was not tried are listed in [TODO.md](TODO.
 - Folders, artists and albums, with tags and cover art; duration and resolution through MediaInfoLib
 - Shows what it has found while the first scan of a large drive still runs
 - [Keeps the preview pictures](apps/Upnp.App.MediaServer/README.md#saved-previews) of its web page if wanted (off by
-  default), outside the media folders, which stay unchanged
+  default), outside the media folders, which stay unchanged; the tray icon of the service creates the missing ones at
+  low priority, and stops that again
 - Runs as a program, Windows service or systemd unit
 
 **Web page** of the media server

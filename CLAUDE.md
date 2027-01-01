@@ -153,6 +153,9 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - The server writes nothing into the media folders on its own: saved previews (`PreviewStore`) lie beside
   `metadata.json`, for the installed Windows service in `C:\ProgramData\SharpUPnP`, which every local user can read, so
   no key and no password go there. The device ID and the FTP key stay in the state folder.
+- Work of ffmpeg in the background runs at idle priority and takes none of the turns viewers wait for (`background` of
+  `ProbeAsync` and the thumbnail methods). The tray asks `api/previews` every 10 s: answer nothing there that has to
+  look at every file.
 - The hardware encoder is tried once (`FFmpegConverter.UseHardwareAsync`) and the answer kept in `encoder.txt` of the
   data folder: the user does not want it tried at every start. The development machine has no Quick Sync.
 - What needs ffmpeg is not offered without it: web page (`converts` in `api/previews`) and launcher (`FindsFFmpeg`).

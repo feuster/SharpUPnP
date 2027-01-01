@@ -1,4 +1,4 @@
-# Session state, 2026-12-31
+# Session state, 2027-01-01
 
 Where the work stands, for picking it up in a new session. Open items are in [TODO.md](../TODO.md).
 
@@ -20,6 +20,13 @@ Playwright's three browsers at 360 px (saved, shown, deleted after login, media 
 new actions in order. Not checked: see [TODO.md](../TODO.md).
 
 Measured on the user's drive before: 25,891 videos at about 10 KB and 1,784 photos at about 23 KB, some 300 MB in all.
+
+## Missing previews (2027-01-01)
+
+The tray icon creates the previews that are missing (`POST api/previews`) and stops that again
+(`DELETE api/previews/run`); the server does the work, and one of the two menu entries is shown. Under 5 % free space on
+the drive of the data folder it asks first. Checked: all tests without the network ones. Not checked: the menu and the
+dialog on screen, and a run of the installed service, which needs the new build.
 
 ## Last tasks
 

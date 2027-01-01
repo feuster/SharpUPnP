@@ -25,6 +25,8 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 
 ### Web page
 
+- [ ] Tray *Create missing previews* / *Stop creating previews* not tried by hand: the two entries taking each other's
+      place, the warning under 5 % free space, a run of the installed service over the whole library
 - [ ] Saved previews not tried: the tray menu and its window, the launcher's checkbox, installing the new setup (rights
       on `C:\ProgramData\SharpUPnP`, move of `metadata.json`), Linux systemd unit
 - [ ] Web page on the user's phone: video previews missing on the first visit and playback sometimes failing
@@ -89,6 +91,9 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 ## Done
 
 ### Saved previews (2026-12-31)
+
+- [x] Tray entry to create the missing previews, at idle priority, with a warning when the drive is nearly full
+      (2027-01-01)
 
 - [x] Preview pictures of the web page kept beside the tag cache (setting, off by default), deleted and measured on the
       web page and by the tray icon; folder cover before embedded pictures; tags of the installed Windows service in
