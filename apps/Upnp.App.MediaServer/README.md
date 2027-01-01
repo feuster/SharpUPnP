@@ -195,13 +195,26 @@ listed so far, and a phone may dim its screen meanwhile. On phones and touch scr
 page's own controls, with a volume slider among them, in place of the browser's; an iPhone and iPad keep the browser's,
 as they take their volume only from their buttons.
 
+### Controls of the page
+
+Where the page puts its own controls under a film in place of the browser's (chapter bar, subtitles, conversion, touch
+screens), they offer what the browser's would, as far as the browser lets a page:
+
+- **Speed** 0.5 to 2, for films; it stays after a jump. A converted film at a high speed may have to wait for the server.
+- **Picture-in-picture**, which leaves full screen. The page's own subtitles do not show in the small window. Closing the
+  film closes it.
+- **Play on a device** (AirPlay, cast), only for a film the browser plays directly, and only while the browser finds a
+  device: a device fetches the file by itself and cannot take a conversion made for this page.
+
+Downloading stays in the window's top bar. An iPhone keeps the browser's controls for films it plays directly.
+
 ### Chapter bar
 
 In full screen a film has a bar of places above the controls: its chapters when it has more than one, else a place
 every five minutes; a film of up to five minutes without chapters has none. Each place shows a picture, and a press
 jumps there. Small screens (up to 40 rem wide or 32 rem high) show it with the button *Chapters*. It needs ffmpeg on the
 server and, as subtitles do, gives the film the page's own controls; an iPhone, which can put no part of a page in full
-screen, has none, and an iPad gets the page's own controls for such a film. **Settings** switches it off for this browser, from the next film on.
+screen, has none, and an iPad gets the page's own controls for such a film. It is off by default; **Settings** switches it on for this browser, from the next film on.
 
 The pictures are made while the film plays, one at a time at idle priority, those around the current place first, and
 none while the film waits for data. They are never saved: the server holds the last 300 in memory, also when saved

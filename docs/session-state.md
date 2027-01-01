@@ -31,12 +31,19 @@ dialog on screen, and a run of the installed service, which needs the new build.
 ## Chapter bar (2027-01-01)
 
 Web page and player show a bar of places in full screen (chapters, else every five minutes) with pictures that are only
-held in memory; switched in the settings, on by default. Chapters come from ffmpeg (server) and LibVLC (player);
+held in memory; switched in the settings, off by default. Chapters come from ffmpeg (server) and LibVLC (player);
 MediaInfo was tried and dropped, it lost chapters of MP4. Checked: all tests; the page in Playwright's three browsers
 (WebKit with MP4, it loads no WebM on Windows, and no converted stream); the player on screen in full screen on a large
 display. A two hour 1080p HEVC film on the development machine: about 0.3 s for each of the player's 24 pictures while
 the film kept time; the page had all 24 after some 3 s. Not checked: see
 [TODO.md](../TODO.md).
+
+## Extras of the page's controls (2027-01-01)
+
+Speed, picture-in-picture and play on a device in the page's own video controls. Checked over the LAN address (plain
+HTTP, no secure context) in Playwright's three browsers, picture-in-picture also with a Chromium window: WebKit on Windows
+has no picture-in-picture and no cast; no cast device was there, so that button was never shown. Not checked: Safari,
+Edge, a real phone, TV channels.
 
 ## Last tasks
 

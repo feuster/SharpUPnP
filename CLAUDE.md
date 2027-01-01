@@ -118,6 +118,8 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - The chapter bar's places follow one rule in two places (`marks` in `app.js`, `ChapterMarks.From` in the player):
   change both. Its pictures are never saved; in the page scroll events of the bar do not bubble, and Playwright's
   Firefox ignores the viewport in full screen (try small screens in Chromium and WebKit).
+- The page's own video controls replace the browser's: what those offer for a film has to be added to `extras` in
+  `app.js`. A new `src` resets `playbackRate` to `defaultPlaybackRate`: set both.
 - A page test that mocks the server must send the Content-Security-Policy of `UpnpWebServer`, or it proves nothing about
   what the policy blocks.
 - `api/info` and server-made previews have a time limit and a second try: what never answers must not hold up the queue

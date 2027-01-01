@@ -99,6 +99,8 @@ A station's or channel's logo is shown whole on a white tile in every theme: man
 - The chapter bar lies in one row above the other controls and scrolls sideways: tiles of a picture (16:9, black
   behind) and time with title, the current one with an edge in the accent colour. Where there is no room (40 rem wide or
   32 rem high, 640 × 512 in the player) a button *Chapters* brings it; it is closed at first.
+- In the page's control bar, speed, picture-in-picture and play on a device stand before *Full screen* and wrap with the
+  rest; there is no overflow menu. What the browser cannot do is not shown.
 - Subtitles are off until chosen. The web page draws them white on 75 % black, above the controls; in full screen their
   size is 5 % of the screen's height (at most 3.5 % of its width).
 

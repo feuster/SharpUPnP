@@ -27,6 +27,9 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 
 - [ ] Chapter bar not tried: on a phone (touch scrolling), with films on the user's drive, on an Intel N100 (do the
       pictures disturb a film on the slow disk?), screen reader, Safari with a converted film
+- [ ] Player: the chapter bar's new checkbox, and switching the bar on during a film, not seen on screen
+- [ ] Page's video controls not tried: play on a device with a real Chromecast or AirPlay device (also whether the
+      button appears over plain HTTP), Safari, Edge, picture-in-picture on a phone and for a TV channel
 - [ ] Tray *Create missing previews* / *Stop creating previews* not tried by hand: the two entries taking each other's
       place, the warning under 5 % free space, a run of the installed service over the whole library
 - [ ] Saved previews not tried: the tray menu and its window, the launcher's checkbox, installing the new setup (rights
@@ -97,7 +100,8 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 ### Chapter bar (2027-01-01)
 
 - [x] Web page and player: chapters, else every five minutes, with pictures, in full screen; a button on small screens;
-      a switch in the settings; pictures in memory only
+      a switch in the settings (off by default); pictures in memory only
+- [x] Speed, picture-in-picture and play on a device in the page's video controls
 
 ### Saved previews (2026-12-31)
 
