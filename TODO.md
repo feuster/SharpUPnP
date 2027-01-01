@@ -385,7 +385,7 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [x] The setup offers conversion and saved previews only where `ffmpeg.exe` is named (dialog not seen on screen)
 - [ ] Try on an Intel N100 (Windows and Linux): load, `-hwaccel auto`, also as a service
 - [x] `-hwaccel auto` can be switched off (`SoftwareDecoding`: launcher and setup)
-- [x] Checked by the user on an Intel N100 (2027-01-01)
+- [x] `-hwaccel auto` checked by the user on an Intel N100 (2027-01-01)
 - [x] Hardware encoding (Quick Sync, VA-API): tried once, kept in `encoder.txt`, software as fallback
 - [ ] Hardware encoding: the development machine has no Quick Sync; not yet reported for Linux (VA-API).
       Still to see: Linux, also as a service (systemd unit with `SupplementaryGroups=render`), and a conversion from a
