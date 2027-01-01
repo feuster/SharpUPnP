@@ -199,6 +199,39 @@ public sealed class ConverterTests : IDisposable
     }
 
     [Fact]
+    public void Chapters_are_read_with_their_names()
+    {
+        var source = FFmpegConverter.Parse("""
+              Duration: 00:20:00.00, start: 0.000000
+              Chapters:
+                Chapter #0:0: start 0.000000, end 300.500000
+                  Metadata:
+                    title           : Intro
+                Chapter #0:1: start 300.500000, end 1200.000000
+              Stream #0:0: Video: h264, yuv420p
+                  Metadata:
+                    title           : The picture
+            """);
+
+        Assert.Equal([new Chapter(0, "Intro"), new Chapter(300.5)], source!.Chapters);
+    }
+
+    [Fact]
+    public async Task A_place_of_a_film_has_a_picture_of_its_own_when_ffmpeg_is_installed()
+    {
+        var converter = FFmpegConverter.TryFind(null, out _);
+        Assert.SkipWhen(converter is null, "No ffmpeg with libx264.");
+        var file = await Make(converter!, "places.mkv", "-f", "lavfi", "-i", "testsrc2=size=320x240:duration=20",
+            "-g", "25", "-c:v", "libx264");
+
+        var early = await converter!.FrameAsync(file, 2, Ct);
+        var late = await converter.FrameAsync(file, 15, Ct);
+
+        Assert.Equal([0xFF, 0xD8], early![..2]);
+        Assert.NotEqual(early, late);
+    }
+
+    [Fact]
     public void Only_two_conversions_run_and_a_viewer_replaces_its_own()
     {
         var conversions = new Conversions();

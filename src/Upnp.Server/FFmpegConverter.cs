@@ -12,6 +12,9 @@ namespace Upnp.Server;
 /// <param name="Title">The name the file gives it, or empty.</param>
 internal sealed record SubtitleTrack(int Track, string Language, string Title = "");
 
+/// <summary>A chapter: where it starts, in seconds, and its name or empty.</summary>
+internal sealed record Chapter(double Start, string Title = "");
+
 /// <summary>What ffmpeg says about a file.</summary>
 /// <param name="Seconds">Length, 0 when unknown.</param>
 /// <param name="VideoCodec">Null without a video; a cover picture does not count.</param>
@@ -26,6 +29,8 @@ internal sealed record ConversionSource(double Seconds, string? VideoCodec, stri
     public IReadOnlyList<string> Titles { get; init; } = [];
 
     public IReadOnlyList<SubtitleTrack> Subtitles { get; init; } = [];
+
+    public IReadOnlyList<Chapter> Chapters { get; init; } = [];
 
     // Browsers play the picture and stay silent, without an error to react to.
     // With a picture, only sound known to work is left alone; sound on its own raises an error when it fails.
@@ -60,6 +65,7 @@ public sealed partial class FFmpegConverter
     private readonly SemaphoreSlim _probes = new(2);
     private readonly SemaphoreSlim _thumbnails = new(1);
     private readonly SemaphoreSlim _subtitles = new(1);
+    private readonly SemaphoreSlim _frames = new(1);
 
     private FFmpegConverter(string path, string version) => (Path, Version) = (path, version);
 
@@ -231,7 +237,37 @@ public sealed partial class FFmpegConverter
         var seconds = DurationLine().Match(description) is { Success: true } d
             && TimeSpan.TryParse(d.Groups[1].Value, CultureInfo.InvariantCulture, out var length)
             ? length.TotalSeconds : 0;
-        return new(seconds, video, pixels, audio) { Languages = languages, Titles = titles, Subtitles = subtitles };
+        var chapters = new List<Chapter>();
+        foreach (Match chapter in ChapterLine().Matches(description))
+        {
+            // Its name stands below it, before the next chapter or stream.
+            var from = chapter.Index + chapter.Length;
+            var next = NextPart().Match(description, from);
+            var lines = description[from..(next.Success ? next.Index : description.Length)];
+            chapters.Add(new(double.Parse(chapter.Groups[1].Value, CultureInfo.InvariantCulture),
+                TitleLine().Match(lines) is { Success: true } named ? named.Groups[1].Value.Trim() : ""));
+        }
+        return new(seconds, video, pixels, audio)
+            { Languages = languages, Titles = titles, Subtitles = subtitles, Chapters = chapters };
+    }
+
+    /// <summary>A small JPEG of a video at <paramref name="seconds"/>, taken from the key frame before it: nothing
+    /// is decoded on the way there. Null when there is none. One at a time, at idle priority.</summary>
+    internal async Task<byte[]?> FrameAsync(string file, int seconds, CancellationToken ct)
+    {
+        await _frames.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var (exit, picture, _) = await Run(Path, ["-v", "error", "-nostdin", "-noaccurate_seek", "-ss",
+                seconds.ToString(CultureInfo.InvariantCulture), .. Input(file), "-map", "0:V:0", "-frames:v", "1",
+                "-vf", "scale=240:-2", "-f", "mjpeg", "pipe:1"], ct, BackgroundPatience, background: true)
+                .ConfigureAwait(false);
+            return exit == 0 && picture.Length > 0 ? picture : null;
+        }
+        finally
+        {
+            _frames.Release();
+        }
     }
 
     /// <summary>One subtitle track of a file as WebVTT; null when ffmpeg cannot read it.</summary>
@@ -550,6 +586,12 @@ public sealed partial class FFmpegConverter
 
     [GeneratedRegex(@"^\s+title\s*: (.*)$", RegexOptions.Multiline)]
     private static partial Regex TitleLine();
+
+    [GeneratedRegex(@"^\s*Chapter #\d+:\d+: start (\d+(?:\.\d+)?), end [^\r\n]*", RegexOptions.Multiline)]
+    private static partial Regex ChapterLine();
+
+    [GeneratedRegex(@"^\s*(Chapter|Stream) #", RegexOptions.Multiline)]
+    private static partial Regex NextPart();
 
     [GeneratedRegex(@"^\s*Stream #0:\d+(\[0x[0-9a-f]+\])?(\((?<language>[a-z]{2,3})\))?.*?: (?<kind>Video|Audio|Subtitle): (?<codec>[a-z0-9_]+).*$", RegexOptions.Multiline)]
     private static partial Regex StreamLine();

@@ -238,6 +238,39 @@ public class PreviewTests
     }
 
     [Fact]
+    public async Task The_chapter_bars_pictures_are_never_saved_when_ffmpeg_is_installed()
+    {
+        var converter = FFmpegConverter.TryFind(null, out _);
+        Assert.SkipWhen(converter is null, "No ffmpeg with libx264.");
+        using var folder = new MediaFolder();
+        var film = Path.Combine(folder.Root, "film.mkv");
+        var chapters = folder.File("chapters.txt", System.Text.Encoding.ASCII.GetBytes(";FFMETADATA1\n"
+            + "[CHAPTER]\nTIMEBASE=1/1\nSTART=0\nEND=5\ntitle=One\n[CHAPTER]\nTIMEBASE=1/1\nSTART=5\nEND=10\n"));
+        var start = new System.Diagnostics.ProcessStartInfo(converter!.Path);
+        foreach (var argument in new[] { "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=320x240:duration=10",
+            "-i", chapters, "-map_chapters", "1", "-g", "25", "-c:v", "libx264", film })
+            start.ArgumentList.Add(argument);
+        using (var ffmpeg = System.Diagnostics.Process.Start(start)!) await ffmpeg.WaitForExitAsync(Ct);
+        var library = Library(folder);
+        await library.ScanAsync(Ct);
+        var web = new WebLibrary(library, new NoPages(), converter);
+        async Task<WebContent?> Get(string path, params (string Key, string Value)[] query) =>
+            await web.GetAsync(path, query.ToDictionary(q => q.Key, q => q.Value), Ct);
+        var found = await Get("api/search", ("q", "film"));
+        var id = JsonDocument.Parse(found!.Body).RootElement.GetProperty("items")[0].GetProperty("id").GetString()!;
+
+        var info = await Get("api/info", ("id", id));
+        var early = await Get("api/thumb", ("id", id), ("at", "2"));
+        var past = await Get("api/thumb", ("id", id), ("at", "999999"));
+
+        var named = JsonDocument.Parse(info!.Body).RootElement.GetProperty("chapters");
+        Assert.Equal(("One", 5), (named[0].GetProperty("title").GetString(), named[1].GetProperty("start").GetInt32()));
+        Assert.Equal([0xFF, 0xD8], early!.Body.Span[..2].ToArray());
+        Assert.Equal([0xFF, 0xD8], past!.Body.Span[..2].ToArray());
+        Assert.False(Directory.Exists(Previews(folder)));
+    }
+
+    [Fact]
     public async Task A_login_deletes_from_anywhere()
     {
         using var folder = new MediaFolder();

@@ -242,6 +242,8 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
 
     private readonly Conversions _conversions = new();
     private readonly ConcurrentDictionary<string, byte[]> _thumbnails = new(StringComparer.Ordinal);
+    // The pictures of the chapter bar, apart: a long film must not push out those of the folders.
+    private readonly ConcurrentDictionary<string, byte[]> _places = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, byte[]> _texts = new(StringComparer.Ordinal);
     // Films that only software could convert: not tried the other way again at every jump.
     private readonly ConcurrentDictionary<string, byte> _plain = new(StringComparer.Ordinal);
@@ -253,7 +255,8 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
     private readonly ConcurrentDictionary<string, ConversionSource> _sources = new(StringComparer.Ordinal);
 
     // "api/info?id=&viewer=" says how long a file is and whether it has to be converted;
-    // "api/stream?id=&viewer=&start=" converts it, "api/thumb?id=" is a picture of a video the browser cannot read,
+    // "api/stream?id=&viewer=&start=" converts it, "api/thumb?id=" is a picture of a video the browser cannot read
+    // (with "at=" of one place in it),
     // "api/subtitles?id=&track=" is a subtitle track of it as WebVTT, with the times of the whole file.
     // Without ffmpeg none of them is there.
     private async ValueTask<WebContent?> ConvertAsync(string path, IReadOnlyDictionary<string, string> query,
@@ -268,8 +271,13 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
         var version = $"{file}|{File.GetLastWriteTimeUtc(file).Ticks}";
         // A photo needs no description first.
         var photo = path == "api/thumb" && resource.ProtocolInfo.ContentFormat.StartsWith("image/", StringComparison.Ordinal);
+        // "api/thumb?id=&at=": a picture of one place of a film, for the chapter bar. Never kept on disk.
+        int? at = path == "api/thumb" && !photo && double.TryParse(query.GetValueOrDefault("at"),
+            NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var place) && double.IsFinite(place)
+            ? (int)Math.Min(place, int.MaxValue) : null;
+
         // A saved preview needs neither ffmpeg nor its description of the file.
-        var kept = path == "api/thumb" && Previews is { Saving: true } store ? store.PathFor(file) : null;
+        var kept = path == "api/thumb" && at is null && Previews is { Saving: true } store ? store.PathFor(file) : null;
         if (kept is not null && Previews!.Find(kept) is { } saved) return new(saved, "image/jpeg");
 
         ConversionSource? source = null;
@@ -290,6 +298,20 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
                 Remember(version, small);
             }
             return Preview(kept, small);
+        }
+
+        if (at is { } second)
+        {
+            if (source!.VideoCodec is null) return null;
+            second = Math.Clamp(second, 0, Math.Max(0, (int)source.Seconds - 1));
+            var spot = $"{version}|{second}";
+            if (!_places.TryGetValue(spot, out var frame))
+            {
+                frame = await converter.FrameAsync(file, second, until.Token).ConfigureAwait(false) ?? [];
+                if (_places.Count >= 300) _places.Clear();
+                _places[spot] = frame;
+            }
+            return frame.Length == 0 ? null : new(frame, "image/jpeg");
         }
 
         if (path == "api/thumb")
@@ -340,6 +362,15 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
                     json.WriteStartObject();
                     json.WriteString("language", source.Languages[i]);
                     json.WriteString("title", source.Titles[i]);
+                    json.WriteEndObject();
+                }
+                json.WriteEndArray();
+                json.WriteStartArray("chapters");
+                foreach (var chapter in source.Chapters)
+                {
+                    json.WriteStartObject();
+                    json.WriteNumber("start", chapter.Start);
+                    json.WriteString("title", chapter.Title);
                     json.WriteEndObject();
                 }
                 json.WriteEndArray();
