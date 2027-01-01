@@ -102,6 +102,17 @@ public class HardwareEncoderTests
     }
 
     [Fact]
+    public void Software_decoding_leaves_the_graphics_unit_out_of_reading_only()
+    {
+        ConversionSource source = new(10, "hevc", "yuv420p10le", "ac3");
+
+        var arguments = FFmpegConverter.Arguments("f", source, 0, encoder: "h264_qsv", software: true);
+
+        Assert.DoesNotContain("-hwaccel", arguments);
+        Assert.Contains("h264_qsv", arguments);
+    }
+
+    [Fact]
     public async Task A_trial_that_did_not_end_or_a_strange_file_gives_software()
     {
         var folder = Directory.CreateTempSubdirectory();

@@ -121,7 +121,8 @@ if (web)
 var access = new FileAccessOptions { User = settings["User"] ?? "", PasswordHash = settings["PasswordHash"] ?? "" };
 foreach (var (name, set) in new (string, Action<bool>)[]
     { ("WebUpload", v => access.WebUpload = v), ("Ftp", v => access.Ftp = v), ("FtpPlain", v => access.FtpPlain = v),
-      ("SavePreviews", v => folders.SavePreviews = v) })
+      ("SavePreviews", v => folders.SavePreviews = v),
+      ("SoftwareDecoding", v => { if (converter is not null) converter.SoftwareDecoding = v; }) })
 {
     if (settings[name] is not { Length: > 0 } value) continue;
     if (!bool.TryParse(value, out var on))

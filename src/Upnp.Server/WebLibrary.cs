@@ -294,7 +294,7 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
             () => converter.Convert(file, source, start, track, exact, mode, software);
         // Only if software would do anything else.
         var fallback = !plain && !FFmpegConverter.Arguments(file, source, start, track, exact, mode ?? converter.Mode,
-                encoder: converter.HardwareEncoder)
+                encoder: converter.HardwareEncoder, software: converter.SoftwareDecoding)
             .SequenceEqual(FFmpegConverter.Arguments(file, source, start, track, exact, mode ?? converter.Mode, true))
             ? Converting(true) : null;
         return new(default, source.VideoCodec is null ? "audio/mp4" : "video/mp4")

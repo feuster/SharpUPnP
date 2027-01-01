@@ -69,6 +69,9 @@ public sealed partial class FFmpegConverter
     /// <summary>What conversions spend.</summary>
     public ConversionMode Mode { get; set; }
 
+    /// <summary>Reads films without the graphics unit (no "-hwaccel auto"); encoding is not touched.</summary>
+    public bool SoftwareDecoding { get; set; }
+
     /// <summary>The H.264 encoder of the graphics unit in use, for example "h264_qsv"; null encodes in software.
     /// </summary>
     public string? HardwareEncoder { get; private set; }
@@ -377,7 +380,8 @@ public sealed partial class FFmpegConverter
     internal Process Convert(string file, ConversionSource source, double start, int track = 0, bool exact = false,
         ConversionMode? mode = null, bool plain = false)
     {
-        var process = Start(Path, Arguments(file, source, start, track, exact, mode ?? Mode, plain, HardwareEncoder));
+        var process = Start(Path, Arguments(file, source, start, track, exact, mode ?? Mode, plain, HardwareEncoder,
+            SoftwareDecoding));
         // Read away, or ffmpeg stops when the pipe is full.
         process.ErrorDataReceived += static (_, _) => { };
         process.BeginErrorReadLine();
@@ -387,7 +391,8 @@ public sealed partial class FFmpegConverter
     // Exact: the picture begins at the start itself, as subtitles need it.
     // Plain: everything in software, for what gave nothing otherwise.
     internal static List<string> Arguments(string file, ConversionSource source, double start, int track = 0,
-        bool exact = false, ConversionMode mode = ConversionMode.Light, bool plain = false, string? encoder = null)
+        bool exact = false, ConversionMode mode = ConversionMode.Light, bool plain = false, string? encoder = null,
+        bool software = false)
     {
         // Such a picture is taken as it is, which costs next to nothing.
         var copy = !plain && source is { VideoCodec: "h264", PixelFormat: "yuv420p" } && !(exact && start > 0);
@@ -400,7 +405,7 @@ public sealed partial class FFmpegConverter
         }
         // The graphics unit of a small computer decodes HEVC and the like; what it cannot, ffmpeg does itself.
         // Where it fails altogether, as it can in a service, the conversion is started again without it (Conversions).
-        if (!plain && mode != ConversionMode.Small && !copy && source.VideoCodec is not null)
+        if (!plain && !software && mode != ConversionMode.Small && !copy && source.VideoCodec is not null)
             arguments.AddRange(["-hwaccel", "auto"]);
         // Small streams are the software encoder's strength; a copied picture needs no encoder at all.
         var hardware = plain || copy || mode == ConversionMode.Small || source.VideoCodec is null ? null : encoder;
