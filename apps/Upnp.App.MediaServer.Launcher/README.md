@@ -10,6 +10,8 @@ server program on its command line; `appsettings.json` is not changed.
 - **Conversion:** what the web page's [conversion](../Upnp.App.MediaServer/README.md#conversion-with-ffmpeg) spends:
   light on the processor (default), balanced or small streams. It is always passed, so it counts before
   `appsettings.json`.
+- This choice and the next box are shown only where there is an ffmpeg: the one named, else beside the server or on the
+  `PATH` of the user.
 - **Save preview pictures on the server:** the web page's
   [saved previews](../Upnp.App.MediaServer/README.md#saved-previews), off by default.
 - **Upload and FTP:** two ways to [add and delete files](../Upnp.App.MediaServer/README.md#adding-and-deleting-files),

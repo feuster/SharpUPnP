@@ -555,7 +555,7 @@ the next one of the list; its search uses `Search` of the whole server.
 - GENA `CALLBACK` must be HTTP and resolve to the subscriber's own address
   ([CVE-2020-12695, CallStranger](https://nvd.nist.gov/vuln/detail/CVE-2020-12695)). Cap subscriptions.
 - Validate the `Host` header against own addresses and names (DNS rebinding): the host name, alone and in the
-  network's domains and `.local`, never a lookup of what was sent; `localhost` only on loopback.
+  network's domains, `.local`, `.fritz` and `.fritz.box`, never a lookup of what was sent; `localhost` only on loopback.
 - Web page (media server, on unless switched off): reading is open to the local network like UPnP itself; changing
   files is off unless switched on and needs a login (below). Pages and
   `api/browse` and `api/search` below `web/`, with a Content-Security-Policy of `'self'`; for the stations and channels
@@ -568,8 +568,10 @@ the next one of the list; its search uses `Search` of the whole server.
   with its request. By default it spends bandwidth to save processor time (`ultrafast`, `-hwaccel auto`). Hardware
   decoding, and copying a picture, can give nothing at all (seen with HEVC in a Windows service): a conversion that ends
   without a byte is started once more in software, and that file stays in software until the server restarts;
-  `Conversion` chooses a compromise (`balanced`) or the smallest streams (`small`). Hardware encoders are not used: a listed one need not run, which would need
-  a trial and a fallback; a request unread for ten minutes ends.
+  `Conversion` chooses a compromise (`balanced`) or the smallest streams (`small`). A listed hardware encoder need not
+  run, so the graphics unit's one (Quick Sync on Windows, VA-API on Linux) is tried once, at the first start with
+  ffmpeg, in the server's own account; the answer stays in `encoder.txt` of the data folder until that is deleted.
+  `light` and `balanced` use it, with the same fallback to x264; a request unread for ten minutes ends.
 - Rate-limit SSDP replies (amplification).
 - Media is served by opaque ID only, inside configured roots, without following links out of them.
 - A playlist can name only files that the scan found; its paths are never opened or probed. Its `http`/`https`

@@ -160,8 +160,9 @@ The server sets no limit on the number of folders. The system does:
 ## Web page
 
 Open `http://localhost:8290/` on the server itself, or `http://<server-address>:8290/` from another device in the
-network; with `WebPort` set, use that port. The server logs the addresses at start. The address has to be an IP address or `localhost`: other host names
-are refused, so that web pages of others cannot reach the server through your browser. If another program holds the
+network; with `WebPort` set, use that port. The server logs the addresses at start. The address has to be an IP address, `localhost` or the computer's
+name, alone or in the network's domain, `.local`, `.fritz` or `.fritz.box`: other host names are refused, so that web
+pages of others cannot reach the server through your browser. If another program holds the
 port, the server logs a warning and tries again every few seconds; it is not on the network until the port is free.
 
 The page lists the folders, searches the titles, plays or shows what the browser can, and downloads every file.
@@ -260,15 +261,23 @@ ffmpeg is not part of SharpUPnP; it needs libx264, which the usual builds have (
 `sudo apt install ffmpeg`).
 
 `Conversion` (in the launcher and the setup, too) says what a conversion spends; in the web page's settings each browser
-can choose its own. No graphics card is used for encoding.
+can choose its own. Without ffmpeg the page and the launcher do not offer the choice, nor the launcher the saving of
+preview pictures.
 
-| Value | x264 | Decoding | For |
+At its first start with ffmpeg the server tries the graphics unit's H.264 encoder: Quick Sync (`h264_qsv`) on Windows,
+VA-API (`h264_vaapi`, `/dev/dri/renderD128`) on Linux. If it runs, `light` and `balanced` encode with it; `small` stays
+with x264. The answer is kept in `encoder.txt` beside `metadata.json` and the computer is not asked again: delete the
+file after changing the graphics hardware, its driver or ffmpeg, and once after running `service install` again on
+Linux, which lets the unit use the graphics unit (group `render`). No dedicated graphics card is needed; NVENC and AMF
+are not used.
+
+| Value | x264 (without the hardware encoder) | Decoding | For |
 |---|---|---|---|
 | `light` (default) | `ultrafast`, CRF 23 | graphics unit where ffmpeg can (`-hwaccel auto`), else software | small computers such as an Intel N100; large streams |
 | `balanced` | `superfast`, CRF 25 | as `light` | a little more load for mostly smaller streams |
 | `small` | `veryfast`, CRF 23 | software | slow networks; the most load |
 
-A conversion that gives nothing this way (hardware decoding can fail, above all in a service) is made again in software,
+A conversion that gives nothing this way (the graphics unit can fail, above all in a service) is made again in software,
 whatever the setting, so that it costs more processor time than the table says.
 
 The server looks once at start: at `FFmpegPath` if set, else for `ffmpeg` (`ffmpeg.exe`) beside the program, then on

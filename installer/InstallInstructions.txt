@@ -26,7 +26,7 @@ Start the .msi, choose the programs and, under the media server, whether it shal
 Windows Firewall rule. The setup asks for the media folders. It follows the language of Windows (English, German,
 French, Spanish, Italian). Start the programs from the start menu.
 
-With the server the setup also asks what a conversion for the web page shall spend: "light on the processor"
+With the server, and where ffmpeg.exe is named, the setup also asks what a conversion for the web page shall spend: "light on the processor"
 (default), "balanced" or "small streams" (for slow networks; the most load). Without questions: CONVERSION=light,
 balanced or small.
 
@@ -84,6 +84,10 @@ private home folder. With ffmpeg the web page also plays files the browser canno
 Conversion is light on the processor by default, with large streams. For balanced or small streams set "Conversion"
 to "balanced" or "small" in /opt/sharpupnp/media-server/appsettings.json and restart the service:
 sudo systemctl restart upnp-mediaserver
+
+At its first start with ffmpeg the server tries Quick Sync (Windows) or VA-API (Linux) once and keeps the answer in
+encoder.txt beside metadata.json. Delete that file to have it tried again, for example after a new graphics driver or
+after "service install" was run again on Linux.
 
 Commands afterwards: sharpupnp-server, sharpupnp-launcher, sharpupnp-controller, sharpupnp-controller-gui,
 sharpupnp-player. Menu entries are added for the player and the launcher.

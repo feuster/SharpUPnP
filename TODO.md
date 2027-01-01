@@ -212,7 +212,7 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
       (checked by the user on Android)
 - [x] Web page: glass themes on a phone, round folder corners and a glow sized to the screen (checked by the user)
 - [x] Web page: scrolling on past *Show more* loads the next part of a long list (tried with Playwright in Chromium,
-      Firefox and WebKit with made swipe events; not on a real phone)
+      Firefox and WebKit with made swipe events; checked by the user on a phone)
 - [x] Web page: double click on music or internet radio starts and stops it; on the message "cannot play TV streams"
       it leaves full screen
 - [x] Logos of stations and channels from `tvg-logo` in playlists (web page; player: not tried; 35 of 35 of the user's TV list
@@ -363,7 +363,8 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [x] `ssdp:byebye` also when the console window is closed; SSDP `max-age` 5 minutes
 - [x] A second entry `<name> (Web)` (`Basic:1`) whose double-click opens the page
 - [ ] Try the double-click from a second Windows computer
-- [x] The web page answers to the computer's name and its name in the network's domain
+- [x] The web page answers to the computer's name, alone and in the network's domain, `.local`, `.fritz` and
+      `.fritz.box`
 - [ ] A setting for further allowed names, if someone uses a domain of their own
 - [x] Every theme also as glass; *As the system* stays the default
 - [ ] Glass themes on screen in the player and the launcher; open drop-downs in the windows
@@ -380,9 +381,13 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [x] The same choice in the web page's settings, per browser
 - [x] A real conversion played from a browser in each mode
 - [ ] The launcher's list and the setup's page on screen
-- [ ] The web page offers the choice also where the server has no ffmpeg
+- [x] Without ffmpeg the web page offers no conversion choice, the launcher neither that nor saving previews
+- [x] The setup offers conversion and saved previews only where `ffmpeg.exe` is named (dialog not seen on screen)
 - [ ] Try on an Intel N100 (Windows and Linux): load, `-hwaccel auto`, also as a service
-- [ ] Perhaps: hardware encoding (Quick Sync, VA-API) with a trial at start and a fallback to software
+- [x] Hardware encoding (Quick Sync, VA-API): tried once, kept in `encoder.txt`, software as fallback
+- [ ] Hardware encoding not seen working: the development machine has no Quick Sync. Try on an N100, Windows and
+      Linux, as a service too (systemd unit with `SupplementaryGroups=render`), and a conversion from a browser; if
+      VA-API fails there, try `-low_power 1`
 
 ## Test devices
 

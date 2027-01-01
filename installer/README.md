@@ -40,7 +40,8 @@ service get the same:
 - `ffmpeg.exe` (*Browse* picks its folder);
 - the port of the web page, 1 to 65535; empty shares port 8290 with the device. A silent setup takes `WEBPORT=`,
   `MEDIAFOLDER=`, `MEDIAFOLDER2=` to `MEDIAFOLDER8=`, `FFMPEG=` and `CONVERSION=` (`light`, `balanced` or `small`;
-  [conversion](../apps/Upnp.App.MediaServer/README.md#conversion-with-ffmpeg)).
+  [conversion](../apps/Upnp.App.MediaServer/README.md#conversion-with-ffmpeg)). The page shows the choice of the
+  conversion and of saved previews only while an `ffmpeg.exe` is named.
 
 With the *Windows service* feature a third page switches on
 [uploading and deleting files](../apps/Upnp.App.MediaServer/README.md#adding-and-deleting-files): web page, FTP, FTP

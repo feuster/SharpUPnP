@@ -151,6 +151,12 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - The server writes nothing into the media folders on its own: saved previews (`PreviewStore`) lie beside
   `metadata.json`, for the installed Windows service in `C:\ProgramData\SharpUPnP`, which every local user can read, so
   no key and no password go there. The device ID and the FTP key stay in the state folder.
+- The hardware encoder is tried once (`FFmpegConverter.UseHardwareAsync`) and the answer kept in `encoder.txt` of the
+  data folder: the user does not want it tried at every start. The development machine has no Quick Sync.
+- What needs ffmpeg is not offered without it: web page (`converts` in `api/previews`) and launcher (`FindsFFmpeg`).
+  The setup shows it only where `FFMPEG` is set: it cannot search the PATH.
+- `upnp-mediaserver.service` names the group `render` only as a comment: a unit with a missing group does not start.
+  `ServiceCommand.Unit` switches it on.
 - A new server setting goes through the same places as `ConversionMode` (below), the web page only if it needs it;
   `SavePreviews` also shows in `api/previews`.
 - What changes files (web upload, FTP) goes through `FileStore`; try writes and deletes in scratch folders only,
