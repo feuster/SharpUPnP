@@ -311,8 +311,12 @@ stage.addEventListener('dblclick', event => {
   fullScreen();
 });
 
-// In full screen the page's controls show up on a click or a key and go two seconds after the last action.
-let idle = 0;
+// In full screen the page's controls show up on a click or a key and go after the last action, two seconds after it
+// unless set otherwise.
+const hideChoices = [2, 3, 5, 10, 15, 30];
+let idle = 0, hideSeconds = 2;
+try { hideSeconds = Number(localStorage.getItem('hideSeconds')) || 2; } catch { /* storage may be blocked */ }
+if (!hideChoices.includes(hideSeconds)) hideSeconds = 2;
 
 function wake() {
   if (!document.fullscreenElement) return;
@@ -320,7 +324,7 @@ function wake() {
   clearTimeout(idle);
   // Not from under a finger that holds the bar still.
   idle = setTimeout(() => stage.querySelector('.controls :active, .strip :focus-visible') ? wake()
-    : stage.classList.remove('awake'), 2000);
+    : stage.classList.remove('awake'), hideSeconds * 1000);
 }
 
 stage.addEventListener('click', wake);
@@ -704,6 +708,12 @@ let sliding = false, slide = 0, slideSeconds = 5, coming = null;
 try { slideSeconds = Number(localStorage.getItem('slideSeconds')) || 5; } catch { /* storage may be blocked */ }
 const slideChoices = [3, 5, 10, 15, 30, 60];
 if (!slideChoices.includes(slideSeconds)) slideSeconds = 5;
+$('hide-seconds').append(...hideChoices.map(seconds => element('option', { value: seconds, textContent: seconds })));
+$('hide-seconds').value = hideSeconds;
+$('hide-seconds').onchange = () => {
+  hideSeconds = Number($('hide-seconds').value);
+  try { localStorage.setItem('hideSeconds', hideSeconds); } catch { /* as above */ }
+};
 $('slide-seconds').append(...slideChoices.map(seconds => element('option', { value: seconds, textContent: seconds })));
 $('slide-seconds').value = slideSeconds;
 $('slide-seconds').onchange = () => {
