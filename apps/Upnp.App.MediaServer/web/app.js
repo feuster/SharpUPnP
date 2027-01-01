@@ -426,6 +426,63 @@ function chapterBar(media, item, places, position, jump) {
   return { strip, toggle, end };
 }
 
+const speeds = [.5, .75, 1, 1.25, 1.5, 2];
+
+// What a browser's own controls offer beside playing, for a video in the page's controls: speed, picture-in-picture
+// and playing on a device. Each only where the browser has it. Returns how to let go again.
+function extras(media, controls, { film, direct }) {
+  const undo = [];
+  const listen = (name, run) => {
+    media.addEventListener(name, run);
+    undo.push(() => media.removeEventListener(name, run));
+  };
+  if (film) {
+    const speed = element('select', { ariaLabel: tr('Speed'), title: tr('Speed') }, ...speeds.map(rate =>
+      element('option', { value: rate, textContent: rate.toLocaleString(language) + '×' })));
+    speed.value = media.defaultPlaybackRate;
+    // Both: a new source, as after a jump, takes the default again.
+    speed.onchange = () => { media.defaultPlaybackRate = media.playbackRate = Number(speed.value); };
+    controls.append(speed);
+  }
+  const standard = !!document.pictureInPictureEnabled && !!media.requestPictureInPicture;
+  if (standard || media.webkitSupportsPresentationMode?.('picture-in-picture')) {
+    const button = element('button', { type: 'button', textContent: tr('Picture-in-picture') });
+    const small = () => document.pictureInPictureElement === media || media.webkitPresentationMode === 'picture-in-picture';
+    // The small window can be closed from outside.
+    const tell = () => { button.ariaPressed = String(small()); button.disabled = !media.readyState; };
+    button.onclick = () => {
+      if (!standard) return media.webkitSetPresentationMode(small() ? 'inline' : 'picture-in-picture');
+      if (small()) return document.exitPictureInPicture().catch(() => {});
+      // Asked for first, while the click still counts; the full screen would stay behind, black.
+      media.requestPictureInPicture()
+        .then(() => { if (document.fullscreenElement) return document.exitFullscreen(); }).catch(() => {});
+    };
+    for (const name of ['enterpictureinpicture', 'leavepictureinpicture', 'webkitpresentationmodechanged',
+      'loadedmetadata', 'emptied']) listen(name, tell);
+    tell();
+    // Closing the viewer must not leave the small window behind.
+    undo.push(() => { if (document.pictureInPictureElement === media) document.exitPictureInPicture().catch(() => {}); });
+    controls.append(button);
+  }
+  // A device fetches the film by its address: not one that is converted for this page.
+  if (direct && film && (media.remote || media.webkitShowPlaybackTargetPicker)) {
+    const button = element('button', { type: 'button', textContent: tr('Play on a device'), hidden: true });
+    if (media.remote) {
+      let watch;
+      // Where the browser cannot keep looking, it can still ask when pressed.
+      media.remote.watchAvailability(there => { button.hidden = !there; })
+        .then(id => { watch = id; }, error => { button.hidden = error.name !== 'NotSupportedError'; });
+      button.onclick = () => media.remote.prompt().catch(() => {});
+      undo.push(() => { if (watch !== undefined) media.remote.cancelWatchAvailability(watch).catch(() => {}); });
+    } else {
+      listen('webkitplaybacktargetavailabilitychanged', event => { button.hidden = event.availability !== 'available'; });
+      button.onclick = () => media.webkitShowPlaybackTargetPicker();
+    }
+    controls.append(button);
+  }
+  return () => undo.forEach(step => step());
+}
+
 // A converted stream has no length and cannot be sought in: the page keeps the time and asks for a new
 // stream from wherever the viewer wants to be. It returns the controls for that. A file the browser plays
 // itself ("direct") gets them too when it has subtitles, which the page draws itself, and on phones.
@@ -488,6 +545,7 @@ function converted(media, item, about, box, fail, direct = false, channel = null
     controls.append(subtitles);
     box.append(caption);
   }
+  const drop = box ? extras(media, controls, { film: !isStream(item), direct }) : null;
   // An iPhone can put no part of a page in full screen.
   if (box && document.fullscreenEnabled) {
     const full = element('button', { type: 'button', className: 'full', textContent: tr('Full screen'),
@@ -589,6 +647,7 @@ function converted(media, item, about, box, fail, direct = false, channel = null
   }
   endings.set(media, () => {
     chapters?.end();
+    drop?.();
     media.onplay = media.onpause = media.ontimeupdate = media.onloadedmetadata = media.onended = media.onerror = null;
     media.ondurationchange = null;
     forget();
@@ -1178,7 +1237,7 @@ $('signin-form').onsubmit = async e => {
 
 fetch('api/write').then(response => { writing = response.ok; offer(); }).catch(() => { /* reading works */ });
 
-try { $('strip').checked = localStorage.getItem('strip') !== 'off'; } catch { /* storage may be blocked */ }
+try { $('strip').checked = localStorage.getItem('strip') === 'on'; } catch { /* storage may be blocked */ }
 // From the next film on.
 $('strip').onchange = () => {
   try { localStorage.setItem('strip', $('strip').checked ? 'on' : 'off'); } catch { /* as above */ }
