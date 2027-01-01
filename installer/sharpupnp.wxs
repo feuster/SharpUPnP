@@ -19,6 +19,13 @@
     <Property Id="MEDIAFOLDER" Secure="yes" />
     <Property Id="FFMPEG" Secure="yes" />
     <Property Id="WEBPORT" Secure="yes" />
+    <Property Id="ALLOWEDNAMES" Secure="yes" />
+    <Property Id="OLDSERVICEALLOWEDNAMES" Secure="yes">
+      <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="ServiceAllowedNames" Type="raw" />
+    </Property>
+    <Property Id="OLDALLOWEDNAMES" Secure="yes">
+      <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="AllowedNames" Type="raw" />
+    </Property>
     <Property Id="CONVERSION" Secure="yes" />
     <Property Id="SAVEPREVIEWS" Secure="yes" />
     <Property Id="SOFTWAREDECODING" Secure="yes" />
@@ -136,6 +143,11 @@
                  Sequence="first" Condition="NOT WEBPORT AND OLDSERVICEWEBPORT" />
     <SetProperty Action="ServerWebPortBefore" Id="WEBPORT" Value="[OLDWEBPORT]" After="ServiceWebPortBefore"
                  Sequence="first" Condition="NOT WEBPORT AND NOT OLDSERVICEFOLDER AND OLDWEBPORT" />
+    <SetProperty Action="ServiceAllowedNamesBefore" Id="ALLOWEDNAMES" Value="[OLDSERVICEALLOWEDNAMES]"
+                 After="AppSearch" Sequence="first" Condition="NOT ALLOWEDNAMES AND OLDSERVICEALLOWEDNAMES" />
+    <SetProperty Action="ServerAllowedNamesBefore" Id="ALLOWEDNAMES" Value="[OLDALLOWEDNAMES]"
+                 After="ServiceAllowedNamesBefore" Sequence="first"
+                 Condition="NOT ALLOWEDNAMES AND NOT OLDSERVICEFOLDER AND OLDALLOWEDNAMES" />
     <!-- In both sequences: a field left empty must never reach the service, "\." alone would be the whole drive. -->
     <SetProperty Action="ServiceFolderBefore" Id="MEDIAFOLDER" Value="[OLDSERVICEFOLDER]" After="AppSearch"
                  Sequence="both" Condition="NOT MEDIAFOLDER AND OLDSERVICEFOLDER" />
@@ -153,7 +165,7 @@
          property is empty: "\." alone would share the whole drive. The "\." after a folder keeps its trailing backslash
          from escaping the closing quote. -->
     <SetProperty Id="SERVERARGS" After="CostFinalize" Sequence="execute"
-                 Value="&quot;--MediaServer:Folders:0=[MEDIAFOLDER]\.&quot; &quot;--MediaServer:FFmpegPath=[FFMPEG]&quot;{ &quot;--MediaServer:Folders:1=[MEDIAFOLDER2]\.&quot;}{ &quot;--MediaServer:Folders:2=[MEDIAFOLDER3]\.&quot;}{ &quot;--MediaServer:Folders:3=[MEDIAFOLDER4]\.&quot;}{ &quot;--MediaServer:Folders:4=[MEDIAFOLDER5]\.&quot;}{ &quot;--MediaServer:Folders:5=[MEDIAFOLDER6]\.&quot;}{ &quot;--MediaServer:Folders:6=[MEDIAFOLDER7]\.&quot;}{ &quot;--MediaServer:Folders:7=[MEDIAFOLDER8]\.&quot;}{ &quot;--MediaServer:WebPort=[WEBPORT]&quot;}{ &quot;--MediaServer:Conversion=[CONVERSION]&quot;}{ &quot;--MediaServer:SavePreviews=[SAVEPREVIEWS]&quot;}{ &quot;--MediaServer:SoftwareDecoding=[SOFTWAREDECODING]&quot;}" />
+                 Value="&quot;--MediaServer:Folders:0=[MEDIAFOLDER]\.&quot; &quot;--MediaServer:FFmpegPath=[FFMPEG]&quot;{ &quot;--MediaServer:Folders:1=[MEDIAFOLDER2]\.&quot;}{ &quot;--MediaServer:Folders:2=[MEDIAFOLDER3]\.&quot;}{ &quot;--MediaServer:Folders:3=[MEDIAFOLDER4]\.&quot;}{ &quot;--MediaServer:Folders:4=[MEDIAFOLDER5]\.&quot;}{ &quot;--MediaServer:Folders:5=[MEDIAFOLDER6]\.&quot;}{ &quot;--MediaServer:Folders:6=[MEDIAFOLDER7]\.&quot;}{ &quot;--MediaServer:Folders:7=[MEDIAFOLDER8]\.&quot;}{ &quot;--MediaServer:WebPort=[WEBPORT]&quot;}{ &quot;--MediaServer:AllowedNames=[ALLOWEDNAMES]&quot;}{ &quot;--MediaServer:Conversion=[CONVERSION]&quot;}{ &quot;--MediaServer:SavePreviews=[SAVEPREVIEWS]&quot;}{ &quot;--MediaServer:SoftwareDecoding=[SOFTWAREDECODING]&quot;}" />
 
     <!-- Only holds what the folder dialog works on. -->
     <StandardDirectory Id="TARGETDIR">
@@ -181,6 +193,8 @@
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="MediaFolder" Type="string" Value="[MEDIAFOLDER]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="FFmpegPath" Type="string" Value="[FFMPEG]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="WebPort" Type="string" Value="[WEBPORT]" />
+        <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="AllowedNames" Type="string"
+                       Value="[ALLOWEDNAMES]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="Conversion" Type="string" Value="[CONVERSION]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="SavePreviews" Type="string" Value="[SAVEPREVIEWS]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="SoftwareDecoding" Type="string"
@@ -221,6 +235,8 @@
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceMediaFolder" Type="string" Value="[MEDIAFOLDER]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceFFmpegPath" Type="string" Value="[FFMPEG]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceWebPort" Type="string" Value="[WEBPORT]" />
+        <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceAllowedNames" Type="string"
+                       Value="[ALLOWEDNAMES]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceConversion" Type="string"
                        Value="[CONVERSION]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceSavePreviews" Type="string"
@@ -485,6 +501,9 @@
         <Control Id="PortLabel" Type="Text" X="20" Y="90" Width="330" Height="12"
                  Text="!(loc.PortLabel)" />
         <Control Id="Port" Type="Edit" X="20" Y="103" Width="60" Height="18" Property="WEBPORT" />
+        <Control Id="AllowedNamesLabel" Type="Text" X="90" Y="106" Width="80" Height="12"
+                 Text="!(loc.AllowedNamesLabel)" />
+        <Control Id="AllowedNames" Type="Edit" X="170" Y="103" Width="180" Height="18" Property="ALLOWEDNAMES" />
         <!-- What needs ffmpeg is offered only where one is named; whoever has one on the PATH chooses in the launcher. -->
         <Control Id="ConversionLabel" Type="Text" X="20" Y="128" Width="330" Height="12"
                  Text="!(loc.ConversionLabel)" HideCondition="NOT FFMPEG" ShowCondition="FFMPEG" />
