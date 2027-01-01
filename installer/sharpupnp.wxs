@@ -468,10 +468,11 @@
         <Control Id="PortLabel" Type="Text" X="20" Y="90" Width="330" Height="12"
                  Text="!(loc.PortLabel)" />
         <Control Id="Port" Type="Edit" X="20" Y="103" Width="60" Height="18" Property="WEBPORT" />
+        <!-- What needs ffmpeg is offered only where one is named; whoever has one on the PATH chooses in the launcher. -->
         <Control Id="ConversionLabel" Type="Text" X="20" Y="128" Width="330" Height="12"
-                 Text="!(loc.ConversionLabel)" />
+                 Text="!(loc.ConversionLabel)" HideCondition="NOT FFMPEG" ShowCondition="FFMPEG" />
         <Control Id="Conversion" Type="ComboBox" X="20" Y="141" Width="200" Height="18" Property="CONVERSION"
-                 ComboList="yes" Sorted="yes">
+                 ComboList="yes" Sorted="yes" HideCondition="NOT FFMPEG" ShowCondition="FFMPEG">
           <ComboBox Property="CONVERSION">
             <ListItem Value="light" Text="!(loc.ConversionLight)" />
             <ListItem Value="balanced" Text="!(loc.ConversionBalanced)" />
@@ -479,7 +480,7 @@
           </ComboBox>
         </Control>
         <Control Id="SavePreviews" Type="CheckBox" X="20" Y="163" Width="330" Height="17" Property="SAVEPREVIEWS"
-                 CheckBoxValue="true" Text="!(loc.SavePreviews)" />
+                 CheckBoxValue="true" Text="!(loc.SavePreviews)" HideCondition="NOT FFMPEG" ShowCondition="FFMPEG" />
         <Control Id="Note" Type="Text" X="20" Y="182" Width="330" Height="50" NoPrefix="yes"
                  Text="!(loc.ServiceNote)" />
         <Control Id="Line" Type="Line" X="0" Y="234" Width="370" Height="0" />
