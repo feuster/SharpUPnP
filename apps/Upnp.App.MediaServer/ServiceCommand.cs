@@ -134,7 +134,8 @@ internal static class ServiceCommand
     }
 
     /// <summary>The systemd unit that starts <paramref name="program"/>.</summary>
-    internal static string Unit(string program, IEnumerable<string> arguments)
+    /// <param name="render">Whether the system has the group "render", which may use the graphics unit.</param>
+    internal static string Unit(string program, IEnumerable<string> arguments, bool render = false)
     {
         static string Quote(string text)
         {
@@ -153,7 +154,8 @@ internal static class ServiceCommand
             .Select(a => a[(a.IndexOf('=') + 1)..]).Where(f => f.Length > 0)
             .Select(f => $"ReadWritePaths=-{Quote(f)}").ToList() : [];
         var lines = reader.ReadToEnd().ReplaceLineEndings("\n").Split('\n')
-            .SelectMany(line => !line.StartsWith("ExecStart=", StringComparison.Ordinal) ? [line]
+            .SelectMany(line => render && line == "#SupplementaryGroups=render" ? [line[1..]]
+                : !line.StartsWith("ExecStart=", StringComparison.Ordinal) ? [line]
                 : folders.Prepend(start));
         return string.Join('\n', lines);
     }
@@ -244,7 +246,8 @@ internal static class ServiceCommand
             default:
                 if (File.Exists(UnitFile))
                     throw new InvalidOperationException($"{UnitFile} exists already: service uninstall removes it.");
-                var unit = Unit(Program(), Hashed(Absolute(settings)));
+                var unit = Unit(Program(), Hashed(Absolute(settings)), File.Exists("/etc/group")
+                    && File.ReadLines("/etc/group").Any(l => l.StartsWith("render:", StringComparison.Ordinal)));
                 File.WriteAllText(UnitFile, unit);
                 Call("/usr/bin/systemctl", "daemon-reload");
                 Call("/usr/bin/systemctl", "enable", UnitName);

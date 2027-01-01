@@ -7,6 +7,9 @@ After=network-online.target
 Type=notify
 ExecStart=/opt/sharpupnp/Upnp.App.MediaServer --MediaServer:Folders:0=/srv/media
 DynamicUser=yes
+# The graphics unit, for converting with VA-API. A unit that names a group the system lacks does not start:
+# "service install" switches this on where there is one.
+#SupplementaryGroups=render
 StateDirectory=sharpupnp
 # A single-file program unpacks its libraries; the service user has no home for that.
 CacheDirectory=sharpupnp

@@ -189,6 +189,8 @@ public class PreviewTests
 
         var told = await web.GetAsync("api/previews", new Dictionary<string, string>(), Ct);
         Assert.Equal(1, JsonDocument.Parse(told!.Body).RootElement.GetProperty("count").GetInt32());
+        // This library has no ffmpeg: the page offers nothing that needs one.
+        Assert.False(JsonDocument.Parse(told.Body).RootElement.GetProperty("converts").GetBoolean());
 
         Assert.Equal(204, (await Delete(IPAddress.Loopback))!.Status);
         Assert.Empty(Directory.GetFileSystemEntries(Previews(folder)));

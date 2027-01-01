@@ -69,6 +69,62 @@ public sealed partial class FFmpegConverter
     /// <summary>What conversions spend.</summary>
     public ConversionMode Mode { get; set; }
 
+    /// <summary>The H.264 encoder of the graphics unit in use, for example "h264_qsv"; null encodes in software.
+    /// </summary>
+    public string? HardwareEncoder { get; private set; }
+
+    /// <summary>Tries the graphics unit's encoder, Quick Sync on Windows and VA-API on Linux, and keeps the answer
+    /// in <paramref name="file"/>: the computer is asked once. Deleting the file has it asked again.</summary>
+    public async Task UseHardwareAsync(string file, CancellationToken ct = default)
+    {
+        var candidate = OperatingSystem.IsWindows() ? "h264_qsv" : OperatingSystem.IsLinux() ? "h264_vaapi" : null;
+        if (candidate is null) return;
+        HardwareEncoder = await ChooseEncoderAsync(file, candidate, async () =>
+        {
+            // With the arguments of a conversion: an encoder that is only listed need not run.
+            var (exit, _, _) = await Run(Path, ["-v", "error", "-nostdin", .. Device(candidate), "-f", "lavfi",
+                "-i", "color=black:s=640x360:d=0.2", .. Encoding(candidate, "23"), "-f", "null", "-"],
+                ct, TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+            return exit == 0;
+        }).ConfigureAwait(false);
+    }
+
+    internal static async Task<string?> ChooseEncoderAsync(string file, string candidate, Func<Task<bool>> trial)
+    {
+        try
+        {
+            // Only the name that is looked for: what is read here goes to ffmpeg.
+            if (File.Exists(file))
+                return (await File.ReadAllTextAsync(file).ConfigureAwait(false)).Trim() == candidate ? candidate : null;
+            var works = await trial().ConfigureAwait(false);
+            try
+            {
+                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file)!);
+                await File.WriteAllTextAsync(file, works ? candidate : "none").ConfigureAwait(false);
+            }
+            // What was found still counts; the next start asks again.
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                UpnpDiagnostics.Report(e);
+            }
+            return works ? candidate : null;
+        }
+        // A trial that did not end says nothing: nothing is kept, and the next start tries again.
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            UpnpDiagnostics.Report(e);
+            return null;
+        }
+    }
+
+    private static string[] Device(string? encoder) =>
+        encoder == "h264_vaapi" ? ["-vaapi_device", "/dev/dri/renderD128"] : [];
+
+    private static string[] Encoding(string encoder, string quality) => encoder == "h264_vaapi"
+        ? ["-c:v", encoder, "-qp", quality, "-vf", Scale + ",format=nv12,hwupload", "-g", "50"]
+        : ["-c:v", encoder, "-preset", "veryfast", "-global_quality", quality, "-pix_fmt", "nv12", "-vf", Scale,
+            "-g", "50"];
+
     /// <summary>Looks for ffmpeg and asks it once for its version: at <paramref name="configured"/> if given,
     /// else beside the program, else on the PATH.</summary>
     /// <param name="configured">The file to use; no other is tried then.</param>
@@ -321,7 +377,7 @@ public sealed partial class FFmpegConverter
     internal Process Convert(string file, ConversionSource source, double start, int track = 0, bool exact = false,
         ConversionMode? mode = null, bool plain = false)
     {
-        var process = Start(Path, Arguments(file, source, start, track, exact, mode ?? Mode, plain));
+        var process = Start(Path, Arguments(file, source, start, track, exact, mode ?? Mode, plain, HardwareEncoder));
         // Read away, or ffmpeg stops when the pipe is full.
         process.ErrorDataReceived += static (_, _) => { };
         process.BeginErrorReadLine();
@@ -331,7 +387,7 @@ public sealed partial class FFmpegConverter
     // Exact: the picture begins at the start itself, as subtitles need it.
     // Plain: everything in software, for what gave nothing otherwise.
     internal static List<string> Arguments(string file, ConversionSource source, double start, int track = 0,
-        bool exact = false, ConversionMode mode = ConversionMode.Light, bool plain = false)
+        bool exact = false, ConversionMode mode = ConversionMode.Light, bool plain = false, string? encoder = null)
     {
         // Such a picture is taken as it is, which costs next to nothing.
         var copy = !plain && source is { VideoCodec: "h264", PixelFormat: "yuv420p" } && !(exact && start > 0);
@@ -346,6 +402,9 @@ public sealed partial class FFmpegConverter
         // Where it fails altogether, as it can in a service, the conversion is started again without it (Conversions).
         if (!plain && mode != ConversionMode.Small && !copy && source.VideoCodec is not null)
             arguments.AddRange(["-hwaccel", "auto"]);
+        // Small streams are the software encoder's strength; a copied picture needs no encoder at all.
+        var hardware = plain || copy || mode == ConversionMode.Small || source.VideoCodec is null ? null : encoder;
+        arguments.AddRange(Device(hardware));
         arguments.AddRange(Input(file));
         // "V" leaves cover pictures out.
         if (source.VideoCodec is not null)
@@ -360,6 +419,7 @@ public sealed partial class FFmpegConverter
             };
             arguments.AddRange(copy
                 ? ["-c:v", "copy"]
+                : hardware is not null ? Encoding(hardware, crf)
                 : ["-c:v", "libx264", "-preset", preset, "-crf", crf, "-pix_fmt", "yuv420p",
                    "-vf", Scale, "-g", "50"]);
         }

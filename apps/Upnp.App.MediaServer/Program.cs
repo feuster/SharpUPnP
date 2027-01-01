@@ -210,6 +210,8 @@ if (OperatingSystem.IsWindows() && WindowsServiceHelpers.IsWindowsService() && s
 }
 folders.CacheFile = Path.Combine(data, "metadata.json");
 folders.PreviewFolder = Path.Combine(data, "previews");
+// Here, not when installing: a service may reach less of the graphics unit than the user who installs it.
+if (converter is not null) await converter.UseHardwareAsync(Path.Combine(data, "encoder.txt"));
 var mediaInfo = MediaInfoProbe.TryLoad(out var mediaInfoProblem);
 folders.Probe = mediaInfo;
 
@@ -236,7 +238,7 @@ var app = builder.Build();
 var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Upnp.App.MediaServer");
 log.LogInformation("MediaInfoLib: {Version}", mediaInfo?.Identity ?? "not available");
 if (mediaInfo is null && mediaInfoProblem is not null) log.LogWarning("MediaInfoLib cannot be loaded: {Problem}", mediaInfoProblem);
-if (web) log.LogInformation("ffmpeg: {Version}", converter is null ? "not available" : $"{converter.Version} ({converter.Path}), conversion {converter.Mode.ToString().ToLowerInvariant()}");
+if (web) log.LogInformation("ffmpeg: {Version}", converter is null ? "not available" : $"{converter.Version} ({converter.Path}), conversion {converter.Mode.ToString().ToLowerInvariant()}, encoder {converter.HardwareEncoder ?? "libx264"}");
 if (converterProblem is not null) log.LogWarning("ffmpeg cannot be used: {Problem}", converterProblem);
 var adapters = NetworkInterfaceProvider.GetAdapters();
 log.LogInformation("Network interfaces: {Interfaces}", string.Join(", ", adapters.Select(a => a.Name)));

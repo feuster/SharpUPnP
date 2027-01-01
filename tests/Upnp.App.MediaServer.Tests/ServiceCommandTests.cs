@@ -54,6 +54,15 @@ public class ServiceCommandTests
     }
 
     [Fact]
+    public void The_unit_joins_the_render_group_only_where_there_is_one()
+    {
+        Assert.Contains("\n#SupplementaryGroups=render\n", ServiceCommand.Unit("/opt/server", []),
+            StringComparison.Ordinal);
+        Assert.Contains("\nSupplementaryGroups=render\n", ServiceCommand.Unit("/opt/server", [], render: true),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_line_break_cannot_add_lines_to_a_unit()
     {
         Assert.Throws<ArgumentException>(() => ServiceCommand.Unit("/opt/server", ["--a=b\nUser=root"]));
