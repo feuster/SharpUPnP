@@ -252,5 +252,6 @@
   "Not all previews could be deleted": "Non è stato possibile eliminare tutte le anteprime",
   "Open preview folder": "Apri la cartella delle anteprime",
   "Open media data folder": "Apri la cartella dei dati multimediali",
-  "Save preview pictures on the server": "Salva le anteprime sul server"
+  "Save preview pictures on the server": "Salva le anteprime sul server",
+  "Decode in software only (without -hwaccel auto)": "Solo decodifica software (senza -hwaccel auto)"
 }

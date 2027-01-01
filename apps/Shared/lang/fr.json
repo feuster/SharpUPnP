@@ -252,5 +252,6 @@
   "Not all previews could be deleted": "Impossible de supprimer tous les aperçus",
   "Open preview folder": "Ouvrir le dossier des aperçus",
   "Open media data folder": "Ouvrir le dossier des données multimédias",
-  "Save preview pictures on the server": "Enregistrer les aperçus sur le serveur"
+  "Save preview pictures on the server": "Enregistrer les aperçus sur le serveur",
+  "Decode in software only (without -hwaccel auto)": "Décodage logiciel uniquement (sans -hwaccel auto)"
 }

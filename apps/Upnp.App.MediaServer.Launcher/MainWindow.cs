@@ -40,6 +40,8 @@ internal sealed class MainWindow : Window
     private readonly TextBox _state = Box(L.T("State folder"), L.T("default"));
     private readonly TextBox _rescan = Box(L.T("Rescan interval"), "01:00:00");
     private readonly CheckBox _savePreviews = new() { Content = L.T("Save preview pictures on the server") };
+    private readonly CheckBox _softwareDecoding = new()
+        { Content = L.T("Decode in software only (without -hwaccel auto)") };
     private readonly CheckBox _webUpload = new() { Content = L.T("Upload and delete files on the web page") };
     private readonly CheckBox _ftp = new() { Content = L.T("Serve FTP (with TLS)") };
     private readonly CheckBox _ftpPlain = new() { Content = L.T("FTP also without TLS (needed by the Windows Explorer; readable in the network)") };
@@ -102,7 +104,8 @@ internal sealed class MainWindow : Window
         Row(L.T("Web page port"), _webPort);
         Row(L.T("ffmpeg program"), _ffmpeg, Button(L.T("Browse for ffmpeg"), () => PickFile(_ffmpeg)));
         AutomationProperties.SetName(_conversion, L.T("Conversion"));
-        _needFFmpeg = [.. Row(L.T("Conversion"), _conversion), _savePreviews];
+        _needFFmpeg = [.. Row(L.T("Conversion"), _conversion), _savePreviews, _softwareDecoding];
+        rows.Children.Add(_softwareDecoding);
         rows.Children.Add(_savePreviews);
         Row(L.T("State folder"), _state, Button(L.T("Browse for the state folder"), PickState));
         Row(L.T("Rescan interval (hh:mm:ss)"), _rescan);
@@ -136,7 +139,7 @@ internal sealed class MainWindow : Window
         foreach (var box in new[] { _program, _folders, _name, _port, _webPort, _ffmpeg, _state, _rescan,
             _ftpPort, _user, _password })
             box.TextChanged += (_, _) => Preview();
-        foreach (var check in new[] { _webPage, _savePreviews, _webUpload, _ftp, _ftpPlain })
+        foreach (var check in new[] { _webPage, _savePreviews, _softwareDecoding, _webUpload, _ftp, _ftpPlain })
             check.IsCheckedChanged += (_, _) => Preview();
         _conversion.SelectionChanged += (_, _) => Preview();
         Preview();
@@ -207,6 +210,7 @@ internal sealed class MainWindow : Window
         _state.Text = settings.StateDirectory;
         _rescan.Text = settings.RescanInterval;
         _savePreviews.IsChecked = settings.SavePreviews;
+        _softwareDecoding.IsChecked = settings.SoftwareDecoding;
         _webUpload.IsChecked = settings.WebUpload;
         _ftp.IsChecked = settings.Ftp;
         _ftpPlain.IsChecked = settings.FtpPlain;
@@ -245,6 +249,7 @@ internal sealed class MainWindow : Window
         StateDirectory = Text(_state),
         RescanInterval = Text(_rescan),
         SavePreviews = _savePreviews.IsChecked == true,
+        SoftwareDecoding = _softwareDecoding.IsChecked == true,
         WebUpload = _webUpload.IsChecked == true,
         Ftp = _ftp.IsChecked == true,
         FtpPlain = _ftpPlain.IsChecked == true,

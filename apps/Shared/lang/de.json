@@ -252,5 +252,6 @@
   "Not all previews could be deleted": "Nicht alle Vorschaubilder konnten gelöscht werden",
   "Open preview folder": "Vorschaubild-Ordner öffnen",
   "Open media data folder": "Ordner der Medien-JSON öffnen",
-  "Save preview pictures on the server": "Vorschaubilder auf dem Server speichern"
+  "Save preview pictures on the server": "Vorschaubilder auf dem Server speichern",
+  "Decode in software only (without -hwaccel auto)": "Nur in Software dekodieren (ohne -hwaccel auto)"
 }
