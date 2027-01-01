@@ -73,7 +73,11 @@ const silentFormats = new Set();
 // Whether the server keeps preview pictures: then video pictures are asked of it first. Null until it has said.
 let saving = null;
 fetch('api/previews', { signal: AbortSignal.timeout(5000) }).then(response => response.json())
-  .then(told => told.save, () => false)
+  .then(told => {
+    // Without ffmpeg there is no conversion to choose.
+    $('conversion').closest('label').hidden = !told.converts;
+    return told.save;
+  }).catch(() => false)
   .then(save => { saving = save; nextFrame(); });
 const format = url => url.slice(url.lastIndexOf('.') + 1).toLowerCase();
 
