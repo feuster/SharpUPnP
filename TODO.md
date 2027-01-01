@@ -1,6 +1,6 @@
 # TODO
 
-Release 1.0.0 (2026-12-26); `VERSION` is 1.1.0, not tagged yet. Open items first, then what is done; both by topic. Phases and their checks are in [ROADMAP.md](ROADMAP.md).
+Release 1.0.0 (2026-12-26); `VERSION` is 1.2.0, not tagged yet. Open items first, then what is done; both by topic. Phases and their checks are in [ROADMAP.md](ROADMAP.md).
 
 ## Open
 

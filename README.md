@@ -9,7 +9,7 @@
 UPnP AV / DLNA-compatible libraries and apps in C# on .NET 10, for Windows and Linux. The server and the controller are
 also built for macOS, where they have not been run yet.
 
-Release 1.1.0. Known limits and what was not tried are listed in [TODO.md](TODO.md).
+Release 1.2.0. Known limits and what was not tried are listed in [TODO.md](TODO.md).
 
 ## Features
 

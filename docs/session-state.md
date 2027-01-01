@@ -5,7 +5,7 @@ Where the work stands, for picking it up in a new session. Open items are in [TO
 ## Git
 
 - Branch `master`, one commit per area. The user pushes and tags.
-- Version 1.1.0 (`VERSION`). The user pushes and tags.
+- Version 1.2.0 (`VERSION`). The user pushes and tags.
 
 ## Saved previews (2026-12-31)
 

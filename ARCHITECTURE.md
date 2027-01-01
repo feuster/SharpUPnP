@@ -2,7 +2,7 @@
 
 Modular UPnP AV / DLNA-compatible ecosystem in C# 14 on .NET 10, for Windows and Linux (x64 and ARM64); server and controller are
 also published for macOS.
-Status: release 1.1.0, with eight libraries and the programs media server (with launcher), media player and controller
+Status: release 1.2.0, with eight libraries and the programs media server (with launcher), media player and controller
 (command line and window). Delivery order is in [ROADMAP.md](ROADMAP.md), what is open in [TODO.md](TODO.md).
 
 ## 1. Goals and constraints
