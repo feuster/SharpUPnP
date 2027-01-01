@@ -2,7 +2,8 @@
 .SYNOPSIS
 Builds the self-contained release archives into artifacts/release/<version>, each program as a single file,
 and for Windows a setup (.msi) beside each. Nothing is uploaded or tagged.
-All earlier builds below artifacts/release, of every version and target, are deleted first.
+All earlier builds below artifacts/release, of every version and target, are deleted first. Of a finished target
+only the archive and the setup are kept: its staged folder and its publish output in apps/*/bin and obj are deleted.
 Needs PowerShell 7.4 (pwsh); started from Windows PowerShell ("Run with PowerShell") it hands over to pwsh.
 .PARAMETER Rid
 The targets to build, one or several: win-x64, win-arm64, linux-x64, linux-arm64, osx-x64, osx-arm64.
@@ -119,7 +120,12 @@ foreach ($target in $Rid) {
         }
         New-TarGz $folder (Join-Path $release "$name.tar.gz")
     }
+    # The archive holds it all: neither the staged folder nor what it was published from is kept beside it, which
+    # would be gigabytes. What is locked by a running program stays and is said.
+    Remove-Item $folder, "apps/*/bin/Release/*/$target", "apps/*/obj/Release/*/$target" -Recurse -Force `
+        -ErrorAction Continue
 }
+Remove-Item (Join-Path $release 'staging') -Recurse -Force -ErrorAction Continue
 
 Copy-Item installer/InstallInstructions.txt $release
 
