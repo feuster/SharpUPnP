@@ -38,6 +38,18 @@ internal sealed record ServerSettings
     /// <summary>The values of <see cref="Conversion"/>, the default first.</summary>
     public static IReadOnlyList<string> Conversions { get; } = ["light", "balanced", "small"];
 
+    /// <summary>Whether there is an ffmpeg where the server looks for it: the one named, else beside the server,
+    /// else on <paramref name="path"/>. A service may have another PATH than this user.</summary>
+    public bool FindsFFmpeg(string? path)
+    {
+        if (FFmpegPath.Length > 0) return File.Exists(FFmpegPath);
+        var name = OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
+        return (path ?? "").Split(System.IO.Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Prepend(System.IO.Path.GetDirectoryName(Program) ?? "")
+            .Where(System.IO.Path.IsPathFullyQualified)
+            .Any(folder => File.Exists(System.IO.Path.Combine(folder, name)));
+    }
+
     /// <summary>Why the server would refuse these settings, else null. The same rules as in the server.</summary>
     public string? Problem()
     {
@@ -72,8 +84,7 @@ internal sealed record ServerSettings
         Value("Port", Port);
         Value("WebPage", WebPage ? "true" : "false");
         Value("WebPort", WebPort);
-        Value("FFmpegPath", FFmpegPath);
-        Value("Conversion", Conversion);
+        Value("FFmpegPath", FFmpegPath);        Value("Conversion", Conversion);
         Value("StateDirectory", StateDirectory);
         Value("RescanInterval", RescanInterval);
         // Always said, so that a box without a tick switches off what appsettings.json switches on.

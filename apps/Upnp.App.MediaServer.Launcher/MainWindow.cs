@@ -35,6 +35,8 @@ internal sealed class MainWindow : Window
     {
         ItemsSource = new[] { L.T("Light on the processor"), L.T("Balanced"), L.T("Small streams") },
     };
+    // Shown only where there is an ffmpeg; their values are kept either way.
+    private readonly Control[] _needFFmpeg;
     private readonly TextBox _state = Box(L.T("State folder"), L.T("default"));
     private readonly TextBox _rescan = Box(L.T("Rescan interval"), "01:00:00");
     private readonly CheckBox _savePreviews = new() { Content = L.T("Save preview pictures on the server") };
@@ -74,7 +76,7 @@ internal sealed class MainWindow : Window
         var settings = Button(L.T("Settings"), () => ThemeWindows.ShowSettings(this));
         settings.HorizontalAlignment = HorizontalAlignment.Right;
         rows.Children.Add(settings);
-        void Row(string label, Control input, params Control[] beside)
+        Control[] Row(string label, Control input, params Control[] beside)
         {
             var line = new DockPanel();
             foreach (var control in beside.Reverse())
@@ -85,8 +87,10 @@ internal sealed class MainWindow : Window
                 line.Children.Add(control);
             }
             line.Children.Add(input);
-            rows.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 6, 0, 0) });
+            var title = new TextBlock { Text = label, Margin = new Thickness(0, 6, 0, 0) };
+            rows.Children.Add(title);
             rows.Children.Add(line);
+            return [title, line];
         }
 
         Row(L.T("Server program"), _program, Button(L.T("Browse for the server program"), () => PickFile(_program)));
@@ -98,7 +102,7 @@ internal sealed class MainWindow : Window
         Row(L.T("Web page port"), _webPort);
         Row(L.T("ffmpeg program"), _ffmpeg, Button(L.T("Browse for ffmpeg"), () => PickFile(_ffmpeg)));
         AutomationProperties.SetName(_conversion, L.T("Conversion"));
-        Row(L.T("Conversion"), _conversion);
+        _needFFmpeg = [.. Row(L.T("Conversion"), _conversion), _savePreviews];
         rows.Children.Add(_savePreviews);
         Row(L.T("State folder"), _state, Button(L.T("Browse for the state folder"), PickState));
         Row(L.T("Rescan interval (hh:mm:ss)"), _rescan);
@@ -260,6 +264,8 @@ internal sealed class MainWindow : Window
     private void Preview()
     {
         var settings = Read();
+        var ffmpeg = settings.FindsFFmpeg(Environment.GetEnvironmentVariable("PATH"));
+        foreach (var control in _needFFmpeg) control.IsVisible = ffmpeg;
         try
         {
             _command.Text = ServerSettings.CommandLine(Arguments(settings).Prepend(settings.Program),
