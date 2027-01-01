@@ -115,7 +115,8 @@ internal sealed class HostedDevice : IHostedUpnpDevice
         foreach (var (address, prefix) in wanted)
         {
             if (_pages.ContainsKey(address)) continue;
-            var server = new UpnpWebServer(new(_options.Server, port), _logging.CreateLogger<UpnpWebServer>());
+            var server = new UpnpWebServer(new(_options.Server, port, [.. _options.AllowedNames]),
+                _logging.CreateLogger<UpnpWebServer>());
             try
             {
                 server.Map(new(_documents.BasePath, Media: source.Media, Art: source.Art, Web: web));
@@ -261,7 +262,7 @@ internal sealed class HostedDevice : IHostedUpnpDevice
         foreach (var (address, endpoint) in wanted)
         {
             if (_servers.ContainsKey(address)) continue;
-            var server = new UpnpWebServer(new(_options.Server, _options.Port),
+            var server = new UpnpWebServer(new(_options.Server, _options.Port, [.. _options.AllowedNames]),
                 _logging.CreateLogger<UpnpWebServer>());
             var listening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             try

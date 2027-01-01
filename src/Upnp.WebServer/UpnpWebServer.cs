@@ -18,7 +18,8 @@ namespace Upnp.WebServer;
 /// <summary>Settings of the web server.</summary>
 /// <param name="Server">SERVER header, "OS/version UPnP/1.1 product/version".</param>
 /// <param name="Port">Port on every address; 0 picks a free one for each.</param>
-public sealed record UpnpWebServerOptions(string Server, int Port = 0);
+/// <param name="Names">Further host names a request may name, beside the computer's own.</param>
+public sealed record UpnpWebServerOptions(string Server, int Port = 0, IReadOnlyList<string>? Names = null);
 
 /// <summary>The HTTP side of UPnP. It serves fixed addresses; when they change, replace it.</summary>
 public interface IUpnpWebServer : IAsyncDisposable
@@ -57,7 +58,7 @@ public sealed class UpnpWebServer : IUpnpWebServer
     private IReadOnlyList<LocalSubnet> _subnets = [];
     private readonly Dictionary<IPAddress, int> _sources = [];
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
-    private readonly IReadOnlySet<string> _names = RequestGuard.OwnNames();
+    private readonly HashSet<string> _names = new(RequestGuard.OwnNames(), StringComparer.OrdinalIgnoreCase);
     private WebApplication? _app;
     private bool _started;
     private int _running;
@@ -69,6 +70,7 @@ public sealed class UpnpWebServer : IUpnpWebServer
         // Kestrel refuses a header outside ASCII, on every request.
         _options = options with { Server = string.Concat(options.Server.Select(c => c is >= ' ' and <= '~' ? c : '?')) };
         _logger = logger ?? NullLogger<UpnpWebServer>.Instance;
+        _names.UnionWith((options.Names ?? []).Select(n => n.Trim().TrimEnd('.')));
     }
 
     /// <inheritdoc/>

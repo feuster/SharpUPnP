@@ -30,6 +30,9 @@ public sealed class UpnpDeviceHostOptions
     /// Used by <c>AddUpnpDeviceHost</c>.</summary>
     public IList<string> Adapters { get; } = [];
 
+    /// <summary>Further host names the web servers answer to, beside the computer's own.</summary>
+    public IList<string> AllowedNames { get; } = [];
+
     private static string DefaultServer() => string.Create(CultureInfo.InvariantCulture,
         $"{(OperatingSystem.IsWindows() ? "Windows" : "Linux")}/{Environment.OSVersion.Version.ToString(2)} UPnP/1.1 " +
         $"{ProductInfo.Name}/{typeof(ProductInfo).Assembly.GetName().Version?.ToString(3)}");

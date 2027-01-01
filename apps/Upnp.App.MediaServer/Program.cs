@@ -85,6 +85,14 @@ if (interfaces.FirstOrDefault(i => NetworkInterfaceProvider.MacOf(i) is null) is
     foreach (var adapter in NetworkInterfaceProvider.GetAdapters()) Console.Error.WriteLine($"  {adapter.Name}");
     return 1;
 }
+// A domain of one's own: the server answers only to names it knows (DNS rebinding).
+var allowedNames = new List<string>();
+foreach (var name in (settings["AllowedNames"] ?? "").Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries))
+{
+    // As a browser sends it. A typo must not keep the server from starting.
+    if (Uri.CheckHostName(name) == UriHostNameType.Dns) allowedNames.Add(new UriBuilder("http", name).Uri.IdnHost);
+    else Console.Error.WriteLine($"MediaServer:AllowedNames: '{name}' is no host name and is ignored.");
+}
 // On unless switched off: by UPnP the files are open to the whole network anyway.
 var web = true;
 if (settings["WebPage"] is { Length: > 0 } flag && !bool.TryParse(flag, out web))
@@ -224,6 +232,7 @@ builder.Services.AddUpnpDeviceHost(o =>
     // Only where there are web pages: a second entry in Windows' network view that opens them on a double-click.
     o.WebPageEntry = true;
     foreach (var adapter in interfaces) o.Adapters.Add(adapter);
+    foreach (var name in allowedNames) o.AllowedNames.Add(name);
 });
 builder.Services.AddUpnpMediaServer<FolderLibrary>(o =>
 {
