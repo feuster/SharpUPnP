@@ -132,16 +132,18 @@ dialog::backdrop { background: rgb(0 0 0 / .75); }
 .strip, .strip-toggle { display: none; }
 /* Never taller than the screen, or the chapter bar at their top would be out of reach. */
 #stage:fullscreen .controls { max-height: 100dvh; overflow-y: auto; }
-#stage:fullscreen .strip { display: flex; flex: 0 0 100%; order: -1; gap: .6rem; overflow-x: auto; overscroll-behavior: contain; padding: .4rem; position: relative; }
-.strip button { display: flex; flex-direction: column; flex: 0 0 10rem; min-width: 0; gap: .3rem; padding: .3rem; border-radius: .6rem; }
-.strip button[aria-current] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
-.strip img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #000; border-radius: .35rem; }
-.strip span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .8rem; font-variant-numeric: tabular-nums; }
+#stage:fullscreen .strip { display: flex; flex: 0 0 100%; order: -1; gap: .4rem; min-width: 0; }
+.track { display: flex; flex: 1; min-width: 0; gap: .6rem; overflow-x: auto; overscroll-behavior: contain; padding: .4rem; position: relative; }
+.strip .shift { flex: 0 0 2.75rem; min-width: 2.75rem; padding: 0; font-size: 1.6rem; }
+.track button { display: flex; flex-direction: column; flex: 0 0 10rem; min-width: 0; gap: .3rem; padding: .3rem; border-radius: .6rem; }
+.track button[aria-current] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.track img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #000; border-radius: .35rem; }
+.track span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .8rem; font-variant-numeric: tabular-nums; }
 #stage:fullscreen.awake:has(.strip) .caption { margin-bottom: 16rem; }
 @media (max-width: 40rem), (max-height: 32rem) {
   #stage:fullscreen .strip-toggle { display: inline-block; }
   #stage:fullscreen .strip:not(.open) { display: none; }
-  .strip button { flex-basis: 8rem; }
+  .track button { flex-basis: 8rem; }
   #stage:fullscreen.awake:has(.strip:not(.open)) .caption { margin-bottom: 7rem; }
 }
 /* A phone held upright: the title has a line of its own, the buttons start below it. */
@@ -174,7 +176,24 @@ dialog::backdrop { background: rgb(0 0 0 / .75); }
   body:has(#dock:not([hidden])) { padding-bottom: 17rem; }
 }
 #dock-title { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
-#audio { flex: 2 1 16rem; min-width: 0; }
+#dock audio { flex: 2 1 16rem; min-width: 0; }
+#dock audio[hidden] { display: none; }
+#visual-stage { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: min(42rem, 85dvh); background: var(--surface); }
+#visual .picture { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; min-height: 0; background: #000; }
+#visual .picture > * { grid-area: 1 / 1; }
+#visual canvas { width: 100%; height: 100%; min-height: 0; }
+#visual-none { color: #fff; padding: 1rem; text-align: center; }
+#visual .banner { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .75rem 1rem; }
+#visual-cover .art { width: 4.5rem; height: 4.5rem; margin: 0; }
+#visual-cover img { width: 100%; height: 100%; object-fit: contain; }
+#visual .about { flex: 1 1 12rem; min-width: 0; }
+#visual .about p { margin: 0 0 .25rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#visual progress { width: 100%; accent-color: var(--accent); }
+#visual .buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+#visual-stage:fullscreen { height: 100%; }
+/* What plays stays; the buttons go like those of a film. */
+#visual-stage:fullscreen:not(.awake) { cursor: none; }
+#visual-stage:fullscreen:not(.awake) .buttons { visibility: hidden; }
 
 /* The glass themes (themes.css): colour shining from behind, translucent bars and highlights. */
 :root[data-theme$="-glass"] body::before {

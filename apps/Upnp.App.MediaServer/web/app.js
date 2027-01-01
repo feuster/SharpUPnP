@@ -3,7 +3,9 @@
 // Everything from the library is set as text or as a checked address, never as markup.
 const $ = id => document.getElementById(id);
 const items = $('items'), status = $('status'), more = $('more'), viewer = $('viewer'), stage = $('stage');
-const dock = $('dock'), audio = $('audio'), previews = $('previews');
+const dock = $('dock'), previews = $('previews');
+// The dock's sound; for the visualizer it may be the other element, see use().
+let audio = $('audio');
 
 // The English text is the key, and what shows where a translation is missing (texts.js).
 let language = setupLanguage;
@@ -376,14 +378,38 @@ function chapterBar(media, item, places, position, jump) {
     button.onclick = () => { jump(start); button.blur(); };
     return { start, image, button };
   });
-  const strip = element('div', { className: 'strip', role: 'group', ariaLabel: tr('Chapters') },
-    ...entries.map(entry => entry.button));
+  const track = element('div', { className: 'track' }, ...entries.map(entry => entry.button));
+  // The arrows shift the places without a scroll bar, by about what is in view.
+  const arrow = (way, sign, label) => {
+    const button = element('button', { type: 'button', className: 'shift', textContent: sign, ariaLabel: label,
+      title: label });
+    button.onclick = event => {
+      track.scrollBy({ left: way * track.clientWidth * .8,
+        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      // Without the focus the bar goes again like the rest; a key keeps it.
+      if (event.detail) button.blur();
+    };
+    return button;
+  };
+  const back = arrow(-1, '‹', tr('Earlier chapters')), on = arrow(1, '›', tr('Later chapters'));
+  const strip = element('div', { className: 'strip', role: 'group', ariaLabel: tr('Chapters') }, back, track, on);
+  // Only where not all fit. Their room stays while they do, so that nothing moves at the ends.
+  const arrows = () => {
+    const more = track.scrollWidth - track.clientWidth;
+    back.hidden = on.hidden = more < 2;
+    back.disabled = track.scrollLeft < 2;
+    on.disabled = track.scrollLeft > more - 2;
+  };
+  track.onscroll = arrows;
   const toggle = element('button', { type: 'button', className: 'strip-toggle', textContent: tr('Chapters'),
     ariaExpanded: 'false' });
   let current = -1, loading = null, waiting = false, over = false;
   const center = () => {
     const button = entries[current]?.button;
-    if (button) strip.scrollLeft = button.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2;
+    // Measured without the arrows first: with them there the places may fit no longer.
+    back.hidden = on.hidden = track.scrollWidth <= strip.clientWidth;
+    if (button) track.scrollLeft = button.offsetLeft - (track.clientWidth - button.offsetWidth) / 2;
+    arrows();
   };
   const mark = () => {
     const at = position() + .5;
@@ -669,6 +695,212 @@ function converted(media, item, about, box, fail, direct = false, channel = null
   return controls;
 }
 
+// The visualizer of the dock's sound. Levels, bands and drawing follow the player's Spectrum.cs and Visualizer.cs:
+// change both.
+const visual = $('visual'), visualStage = $('visual-stage'), canvas = visual.querySelector('canvas');
+// Not on an iPhone or iPad: sound that goes through Web Audio may stop there when the screen locks.
+const canVisualize = !!window.AudioContext && !/iPad|iPhone|iPod/.test(navigator.userAgent)
+  && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let visualKind = 'spectrum';
+try { visualKind = localStorage.getItem('visualizer') || 'spectrum'; } catch { /* storage may be blocked */ }
+const bands = 16, rows = 16;
+const bars = new Float32Array(bands), peaks = new Float32Array(bands), held = new Float32Array(bands);
+const rowsBefore = Array.from({ length: rows }, () => new Float32Array(bands));
+let context = null, drawing = 0, drawn = 0, turned = 0, sinceRow = 0, visualHide = 0, covered = null;
+const analysers = new WeakMap();
+
+// Only the wired element can be connected; everything it plays then goes through here.
+function analyser() {
+  if (audio !== wired || !context) return null;
+  let node = analysers.get(wired);
+  if (!node) {
+    node = context.createAnalyser();
+    // Some 20 Hz a bin as in the player, also with a device at 192 kHz.
+    node.fftSize = 2 ** Math.round(Math.log2(context.sampleRate / 21.5));
+    node.smoothingTimeConstant = 0;
+    context.createMediaElementSource(wired).connect(node);
+    node.connect(context.destination);
+    analysers.set(wired, node);
+  }
+  return node;
+}
+
+let spectrum = null;
+
+function levels() {
+  const result = new Float32Array(bands);
+  const node = analyser();
+  if (!node || audio.paused || audio.muted || !audio.volume) return result;
+  spectrum ??= new Float32Array(node.frequencyBinCount);
+  node.getFloatFrequencyData(spectrum);
+  // The element's volume reaches the analyser: taken out, as the player's levels do not follow it either.
+  const quiet = 20 * Math.log10(audio.volume);
+  const bin = band => Math.round(40 * (16000 / 40) ** (band / bands) * node.fftSize / context.sampleRate);
+  for (let band = 0; band < bands; band++) {
+    let most = -Infinity;
+    for (let k = bin(band); k < Math.max(bin(band) + 1, bin(band + 1)) && k < spectrum.length; k++) {
+      most = Math.max(most, spectrum[k]);
+    }
+    // The analyser's window takes 13.6 dB of a sine at full scale, which here is 0 dB as in the player.
+    result[band] = Math.min(1, Math.max(0, 1 + (most + 13.6 - quiet) / 60));
+  }
+  return result;
+}
+
+function step(seconds) {
+  const now = levels();
+  sinceRow += seconds;
+  if (sinceRow >= .08) {
+    sinceRow = 0;
+    for (let row = rows - 1; row > 0; row--) rowsBefore[row].set(row === 1 ? bars : rowsBefore[row - 1]);
+  }
+  for (let band = 0; band < bands; band++) {
+    bars[band] = Math.max(now[band], bars[band] - 1.6 * seconds);
+    if (bars[band] >= peaks[band]) {
+      peaks[band] = bars[band];
+      held[band] = .5;
+    } else if ((held[band] -= seconds) <= 0) peaks[band] = Math.max(bars[band], peaks[band] - .5 * seconds);
+  }
+  // To and fro while there is sound; not for who wants less movement.
+  if (now.some(level => level > 0) && !matchMedia('(prefers-reduced-motion: reduce)').matches) turned += seconds;
+}
+
+// Hue from blue in the deep to red in the high ones, saturation .85, as in the player.
+function colour(band, light) {
+  const hue = (220 - 220 * band / (bands - 1)) / 60;
+  const channel = n => Math.round(255 * light * (1 - .85 * Math.max(0, Math.min(1, Math.min((n + hue) % 6, 4 - (n + hue) % 6)))));
+  return `rgb(${channel(5)} ${channel(3)} ${channel(1)})`;
+}
+
+function draw() {
+  const scaled = Math.min(1.5, devicePixelRatio);
+  const width = Math.round(canvas.clientWidth * scaled), height = Math.round(canvas.clientHeight * scaled);
+  if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+  const pen = canvas.getContext('2d');
+  pen.clearRect(0, 0, width, height);
+  if (audio !== wired) return;
+  if (visualKind === 'bars') {
+    const each = width * .9 / bands, tall = height * .8, floor = height * .9;
+    for (let band = 0; band < bands; band++) {
+      const x = width * .05 + band * each;
+      pen.fillStyle = colour(band, 1);
+      pen.fillRect(x, floor - bars[band] * tall, each * .8, bars[band] * tall);
+      pen.fillStyle = '#fff';
+      pen.fillRect(x, floor - peaks[band] * tall - 3, each * .8, 3);
+    }
+    return;
+  }
+  const turn = .6 * Math.sin(turned / 8), sin = Math.sin(turn), cos = Math.cos(turn);
+  const down = Math.sin(.5), level = Math.cos(.5), distance = 30;
+  const scale = Math.min(width / 30, height / 17) * distance;
+  const place = (x, y, z) => {
+    const across = x * cos - z * sin, into = x * sin + z * cos;
+    const far = distance + into * level - y * down;
+    return [width / 2 + across * scale / far, height * .55 - (y * level + into * down) * scale / far];
+  };
+  const face = (fill, ...points) => {
+    pen.fillStyle = fill;
+    pen.beginPath();
+    for (const point of points) pen.lineTo(...point);
+    pen.fill();
+  };
+  const order = [];
+  for (let row = 0; row < rows; row++) {
+    for (let band = 0; band < bands; band++) order.push([(band - 7.5) * sin + (row - 7.5) * cos, row, band]);
+  }
+  // The far ones first.
+  order.sort((a, b) => b[0] - a[0]);
+  for (const [, row, band] of order) {
+    const x = band - 7.5, z = row - 7.5, h = .06 + (row ? rowsBefore[row][band] : bars[band]) * 7;
+    const side = sin >= 0 ? x + .38 : x - .38, front = cos >= 0 ? z - .38 : z + .38;
+    const light = 1 - .6 * row / rows;
+    face(colour(band, .72 * light), place(x - .38, 0, front), place(x + .38, 0, front), place(x + .38, h, front),
+      place(x - .38, h, front));
+    if (Math.abs(sin) > .02) {
+      face(colour(band, .5 * light), place(side, 0, z - .38), place(side, 0, z + .38), place(side, h, z + .38),
+        place(side, h, z - .38));
+    }
+    face(colour(band, light), place(x - .38, h, z - .38), place(x + .38, h, z - .38), place(x + .38, h, z + .38),
+      place(x - .38, h, z + .38));
+  }
+}
+
+// What plays, below the picture.
+function tellVisual() {
+  const item = heardItem;
+  if (!item) return;
+  const title = item.artist ? tr('{0} by {1}', item.title, item.artist) : item.title;
+  if ($('visual-title').textContent !== title) $('visual-title').textContent = title;
+  if (covered !== item) {
+    covered = item;
+    const art = preview(item);
+    art.ondblclick = null;
+    $('visual-cover').replaceChildren(art);
+  }
+  // A converted file has its place in the page's own controls.
+  const converted = dock.querySelector('.controls');
+  const length = Number.isFinite(audio.duration) && !isStream(item) ? audio.duration : 0;
+  const time = converted?.querySelector('.time')?.textContent ?? (length
+    ? duration(Math.floor(audio.currentTime)) + ' / ' + duration(Math.floor(length))
+    : duration(Math.floor(audio.currentTime)));
+  if ($('visual-time').textContent !== time) $('visual-time').textContent = time;
+  const range = converted?.querySelector('input[type=range]');
+  const part = range ? range.value / range.max : length ? audio.currentTime / length : NaN;
+  const progress = $('visual-progress');
+  progress.hidden = !Number.isFinite(part);
+  if (!progress.hidden) progress.value = part;
+  $('visual-play').textContent = tr(audio.paused ? 'Play' : 'Pause');
+  $('visual-none').hidden = audio === wired || !isStream(item);
+}
+
+function frame(now) {
+  if (!visual.open) return;
+  drawing = requestAnimationFrame(frame);
+  // At most 30 a second, moved by the time that has passed.
+  if (now - drawn < 32) return;
+  const seconds = Math.min(.2, (now - drawn) / 1000);
+  drawn = now;
+  step(seconds);
+  draw();
+  tellVisual();
+}
+
+function showVisual() {
+  // Not for what began while it was off: that plays on the plain element until the next title.
+  $('dock-visual').hidden = !canVisualize || visualKind === 'off' || (audio !== wired && !unanalysable.has(heardItem?.url));
+  if (visualKind === 'off') visual.close();
+}
+
+function wakeVisual() {
+  visualStage.classList.add('awake');
+  clearTimeout(visualHide);
+  visualHide = setTimeout(() => visualStage.querySelector('.buttons :focus-visible') ? wakeVisual()
+    : visualStage.classList.remove('awake'), hideSeconds * 1000);
+}
+
+$('dock-visual').onclick = () => {
+  // Only from a click does a browser let sound run through Web Audio.
+  context ??= new AudioContext();
+  context.resume();
+  visual.showModal();
+  wakeVisual();
+  drawn = performance.now();
+  drawing = requestAnimationFrame(frame);
+  tellVisual();
+};
+$('visual-close').onclick = () => visual.close();
+visual.onclose = () => {
+  cancelAnimationFrame(drawing);
+  if (document.fullscreenElement) document.exitFullscreen();
+};
+$('visual-play').onclick = () => { if (audio.paused) audio.play().catch(() => {}); else audio.pause(); };
+const visualFull = () => { if (document.fullscreenElement) document.exitFullscreen(); else visualStage.requestFullscreen?.(); };
+visual.querySelector('.full').onclick = visualFull;
+visual.querySelector('.full').hidden = !document.fullscreenEnabled;
+canvas.ondblclick = visualFull;
+for (const action of ['pointermove', 'click', 'keydown']) visualStage.addEventListener(action, wakeVisual);
+document.addEventListener('fullscreenchange', wakeVisual);
+
 // What is listed of the same kind as the chosen one, to go on in and to skip through.
 let listed = [], queue = null;
 let repeat = 'off';
@@ -713,6 +945,12 @@ $('hide-seconds').value = hideSeconds;
 $('hide-seconds').onchange = () => {
   hideSeconds = Number($('hide-seconds').value);
   try { localStorage.setItem('hideSeconds', hideSeconds); } catch { /* as above */ }
+};
+$('visualizer').value = visualKind;
+$('visualizer').onchange = () => {
+  visualKind = $('visualizer').value;
+  try { localStorage.setItem('visualizer', visualKind); } catch { /* as above */ }
+  showVisual();
 };
 $('slide-seconds').append(...slideChoices.map(seconds => element('option', { value: seconds, textContent: seconds })));
 $('slide-seconds').value = slideSeconds;
@@ -874,7 +1112,25 @@ function heard(media) {
   for (const slider of document.querySelectorAll('.volume input')) slider.value = loudness;
 }
 
-audio.onvolumechange = () => heard(audio);
+const plain = audio;
+// For the visualizer. Once connected to Web Audio an element stays so, and plays a station that does not allow that
+// silently: such a station, and everything while the visualizer is off, is played by the plain one.
+const wired = element('audio', { crossOrigin: 'anonymous', controls: true, hidden: true });
+plain.after(wired);
+plain.onvolumechange = wired.onvolumechange = event => heard(event.target);
+
+function use(next) {
+  if (next === audio) return;
+  stopConverted(audio);
+  audio.pause();
+  audio.onerror = audio.onended = audio.onloadedmetadata = null;
+  audio.removeAttribute('src');
+  audio.load();
+  audio.hidden = true;
+  audio = next;
+  audio.hidden = false;
+  audio.volume = loudness;
+}
 
 // An iPhone takes no volume from a page, only from its buttons: no slider that does nothing. Asked a moment later,
 // as some versions take it at first.
@@ -924,11 +1180,16 @@ async function watch(item) {
   video.src = link(item.url);
 }
 
-let listening = 0, sounding = null;
+let listening = 0, sounding = null, heardItem = null;
+// Stations which gave nothing to an element that asked for the right to analyse them.
+const unanalysable = new Set();
 
 async function listen(item) {
   const request = ++listening;
   sounding = item.id;
+  heardItem = item;
+  use(canVisualize && visualKind !== 'off' && !unanalysable.has(item.url) ? wired : plain);
+  showVisual();
   stopConverted(audio);
   audio.pause();
   audio.controls = true;
@@ -947,6 +1208,11 @@ async function listen(item) {
   };
   if (about?.convert) return convert();
   const unplayable = () => {
+    // A station that does not allow the analysis fails as a whole: once more without it.
+    if (audio === wired && isStream(item)) {
+      unanalysable.add(item.url);
+      return listen(item);
+    }
     if (about) { stopConverted(audio); convert(); }
     else fail(isStream(item) ? tr('{0} cannot be played.', item.title) : '');
   };
@@ -972,6 +1238,8 @@ viewer.onclose = () => {
 };
 $('dock-close').onclick = () => {
   listening++;
+  heardItem = null;
+  visual.close();
   stopConverted(audio);
   audio.onerror = audio.onended = audio.onloadedmetadata = null;
   audio.removeAttribute('src');
