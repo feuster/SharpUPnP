@@ -19,6 +19,9 @@ public sealed partial class SettingsWindow : Window
         var slide = this.FindControl<ComboBox>("SlideChoice")!;
         slide.ItemsSource = Settings.SlideChoices;
         slide.SelectedItem = Settings.SlideSeconds;
+        var hide = this.FindControl<ComboBox>("HideChoice")!;
+        hide.ItemsSource = Settings.HideChoices;
+        hide.SelectedItem = Settings.HideSeconds;
         this.FindControl<CheckBox>("ChapterBarChoice")!.IsChecked = Settings.ChapterBar;
     }
 
@@ -30,6 +33,7 @@ public sealed partial class SettingsWindow : Window
         if ((Settings.SaveName(this.FindControl<TextBox>("DeviceName")!.Text) ?? L.Save(language)
             ?? ThemeWindows.Keep(_theme)
             ?? Settings.SaveSlideSeconds((int)this.FindControl<ComboBox>("SlideChoice")!.SelectedItem!)
+            ?? Settings.SaveHideSeconds((int)this.FindControl<ComboBox>("HideChoice")!.SelectedItem!)
             ?? Settings.SaveChapterBar(this.FindControl<CheckBox>("ChapterBarChoice")!.IsChecked == true)) is { } error)
             this.FindControl<TextBlock>("Error")!.Text = error;
         else Close();

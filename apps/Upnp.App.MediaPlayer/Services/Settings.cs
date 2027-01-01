@@ -3,7 +3,8 @@ using Upnp.Core;
 
 namespace Upnp.App.MediaPlayer.Services;
 
-/// <summary>What the user set: the device's name and how long a slideshow shows a picture, and the chapter bar.</summary>
+/// <summary>What the user set: the device's name and how long a slideshow shows a picture, how long the
+/// controls stay in full screen, and the chapter bar.</summary>
 public static class Settings
 {
     private const int MaxName = 64;
@@ -54,30 +55,52 @@ public static class Settings
 
     private static int? _slideSeconds;
 
-    public static int SlideSeconds => _slideSeconds ??= LoadSlideSeconds();
+    public static int SlideSeconds => _slideSeconds ??= LoadSeconds(SlideFile, SlideChoices, 5);
 
-    private static int LoadSlideSeconds()
+    /// <summary>Returns why it could not be saved, else null.</summary>
+    public static string? SaveSlideSeconds(int seconds)
+    {
+        var error = SaveSeconds(SlideFile, seconds);
+        if (error is null) _slideSeconds = seconds;
+        return error;
+    }
+
+    private static string HideFile => Path.Combine(Folder, "mediaplayer-controls.txt");
+    private static int? _hideSeconds;
+
+    /// <summary>The seconds the controls can stay in full screen after the last action.</summary>
+    public static IReadOnlyList<int> HideChoices { get; } = [2, 3, 5, 10, 15, 30];
+
+    public static int HideSeconds => _hideSeconds ??= LoadSeconds(HideFile, HideChoices, 2);
+
+    /// <summary>Returns why it could not be saved, else null.</summary>
+    public static string? SaveHideSeconds(int seconds)
+    {
+        var error = SaveSeconds(HideFile, seconds);
+        if (error is null) _hideSeconds = seconds;
+        return error;
+    }
+
+    private static int LoadSeconds(string file, IReadOnlyList<int> choices, int fallback)
     {
         try
         {
-            if (System.IO.File.Exists(SlideFile) && int.TryParse(System.IO.File.ReadAllText(SlideFile), out var seconds)
-                && SlideChoices.Contains(seconds)) return seconds;
+            if (System.IO.File.Exists(file) && int.TryParse(System.IO.File.ReadAllText(file), out var seconds)
+                && choices.Contains(seconds)) return seconds;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             UpnpDiagnostics.Report(e);
         }
-        return 5;
+        return fallback;
     }
 
-    /// <summary>Returns why it could not be saved, else null.</summary>
-    public static string? SaveSlideSeconds(int seconds)
+    private static string? SaveSeconds(string file, int seconds)
     {
         try
         {
             Directory.CreateDirectory(Folder);
-            System.IO.File.WriteAllText(SlideFile, seconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            _slideSeconds = seconds;
+            System.IO.File.WriteAllText(file, seconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

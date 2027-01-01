@@ -41,7 +41,7 @@ public sealed partial class MainWindow : Window
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly LocalMedia _local = new();
     // In full screen the controls come with a click or a key and go this long after the last action.
-    private readonly DispatcherTimer _idle = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly DispatcherTimer _idle = new();
     private WindowState _windowed = WindowState.Normal;
     private bool _held;
     private MiniPlayerWindow? _mini;
@@ -195,6 +195,7 @@ public sealed partial class MainWindow : Window
     {
         if (!IsFullScreen) return;
         _idle.Stop();
+        _idle.Interval = TimeSpan.FromSeconds(Settings.HideSeconds);
         ShowControls(true);
         _idle.Start();
     }
