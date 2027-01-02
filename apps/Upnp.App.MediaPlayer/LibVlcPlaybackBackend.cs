@@ -428,11 +428,12 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, ICha
             End();
             _input = input;
             _uri = uri;
-            SoundOnly = !film && input.ContentType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase);
+            SoundOnly = !film && (input.ContentType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase)
+                || input.ContentType.Equals("application/ogg", StringComparison.OrdinalIgnoreCase));
             _media = new(_vlc, input);
             if (input.Demux is { } demux) _media.AddOption(":demux=" + demux);
             // A radio server sends half a minute at once, which LibVLC takes for late and drops.
-            if (SoundOnly && !input.CanSeek) _media.AddOption(":clock-synchro=0");
+            if (!film && !input.CanSeek) _media.AddOption(":clock-synchro=0");
             // Before a stream is read: the copy then begins where the player does.
             if (_analyse && !film && !input.CanSeek) CopySound(0);
         }

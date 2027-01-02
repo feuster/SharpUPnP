@@ -32,6 +32,8 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [ ] Processor load on the development machine, window: 21 % of one core with the 3D field, 7 % without
 - [ ] Web view: a phone with touch, and whether the 10 by 10 field comes up by itself on a slow device
 - [ ] Player: after a jump in an MP3 the field is about 0.2 s off
+- [ ] Player full screen: the field now stays above the controls; not seen on screen with the controls showing
+- [ ] Web page: after the last change to the station titles (retry after a failed request) only Chrome had run them
 - [ ] Further kinds (waveform, MilkDrop-like presets): not planned for now
 
 ### Station titles and sync

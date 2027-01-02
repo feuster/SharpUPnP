@@ -118,8 +118,11 @@ public sealed class SoundTests
         }
     }
 
-    [Fact]
-    public async Task A_station_that_sends_ahead_loses_no_sound_when_libvlc_and_ffmpeg_are_installed()
+    [Theory]
+    [InlineData("audio/mpeg")]
+    // Not every server names sound as such.
+    [InlineData("application/octet-stream")]
+    public async Task A_station_that_sends_ahead_loses_no_sound_when_libvlc_and_ffmpeg_are_installed(string type)
     {
         var folder = Directory.CreateTempSubdirectory("sharpupnp-station").FullName;
         try
@@ -139,7 +142,7 @@ public sealed class SoundTests
             await using var player = backend;
             var ct = TestContext.Current.CancellationToken;
             // As a radio server does on connecting: half a minute at once.
-            using var server = new SoundServer(await File.ReadAllBytesAsync(file, ct), false, ahead: 30);
+            using var server = new SoundServer(await File.ReadAllBytesAsync(file, ct), false, ahead: 30, type: type);
             await player.LoadAsync(server.Address, null, ct);
             await player.PlayAsync(ct);
             await Task.Delay(8000, ct);
@@ -261,7 +264,7 @@ public sealed class SoundTests
     {
         private readonly HttpListener _listener = new();
 
-        public SoundServer(byte[] sound, bool seekable, int ahead = 2, int stall = 0)
+        public SoundServer(byte[] sound, bool seekable, int ahead = 2, int stall = 0, string type = "audio/mpeg")
         {
             var probe = new TcpListener(IPAddress.Loopback, 0);
             probe.Start();
@@ -270,21 +273,21 @@ public sealed class SoundTests
             Address = new($"http://127.0.0.1:{port}/sound.mp3");
             _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
             _listener.Start();
-            _ = ServeAsync(sound, seekable, ahead, stall);
+            _ = ServeAsync(sound, seekable, ahead, stall, type);
         }
 
         public Uri Address { get; }
 
         public void Dispose() => _listener.Close();
 
-        private async Task ServeAsync(byte[] sound, bool seekable, int ahead, int stall)
+        private async Task ServeAsync(byte[] sound, bool seekable, int ahead, int stall, string type)
         {
             while (_listener.IsListening)
             {
                 try
                 {
                     var context = await _listener.GetContextAsync();
-                    _ = SendAsync(context, sound, seekable, ahead, stall);
+                    _ = SendAsync(context, sound, seekable, ahead, stall, type);
                 }
                 catch (Exception e) when (e is HttpListenerException or ObjectDisposedException)
                 {
@@ -294,12 +297,12 @@ public sealed class SoundTests
         }
 
         private static async Task SendAsync(HttpListenerContext context, byte[] sound, bool seekable, int ahead,
-            int stall)
+            int stall, string type)
         {
             try
             {
                 var response = context.Response;
-                response.ContentType = "audio/mpeg";
+                response.ContentType = type;
                 if (seekable)
                 {
                     var start = 0;
