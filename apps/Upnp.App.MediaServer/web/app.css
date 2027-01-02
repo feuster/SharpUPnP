@@ -188,12 +188,13 @@ dialog::backdrop { background: rgb(0 0 0 / .75); }
 #visual-cover img { width: 100%; height: 100%; object-fit: contain; }
 #visual .about { flex: 1 1 12rem; min-width: 0; }
 #visual .about p { margin: 0 0 .25rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#visual progress { width: 100%; accent-color: var(--accent); }
+#visual-controls { flex-basis: 100%; }
+#visual-controls .controls { width: auto; padding: 0; }
 #visual .buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
 #visual-stage:fullscreen { height: 100%; }
 /* What plays stays; the buttons go like those of a film. */
 #visual-stage:fullscreen:not(.awake) { cursor: none; }
-#visual-stage:fullscreen:not(.awake) .buttons { visibility: hidden; }
+#visual-stage:fullscreen:not(.awake) :is(.buttons, .controls button, .controls .volume, .controls select) { visibility: hidden; }
 
 /* The glass themes (themes.css): colour shining from behind, translucent bars and highlights. */
 :root[data-theme$="-glass"] body::before {

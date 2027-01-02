@@ -117,16 +117,16 @@
         <div id="visual-cover"></div>
         <div class="about">
           <p id="visual-title"></p>
-          <p id="visual-time" class="time"></p>
-          <progress id="visual-progress" max="1" aria-label="Position"></progress>
         </div>
         <div class="buttons">
           <button type="button" data-skip="-1" aria-label="Previous track">⏮</button>
-          <button type="button" id="visual-play">Pause</button>
           <button type="button" data-skip="1" aria-label="Next track">⏭</button>
+          <button type="button" data-repeat>Repeat: off</button>
           <button type="button" class="full">Full screen</button>
           <button type="button" id="visual-close">Close</button>
         </div>
+        <!-- The controls of the music bar come here while this is open. -->
+        <div id="visual-controls"></div>
       </div>
     </div>
   </dialog>

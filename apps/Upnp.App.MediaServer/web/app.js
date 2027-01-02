@@ -238,6 +238,7 @@ function preview(item) {
     if (sounding === item.id && !audio.paused && !audio.error) return $('dock-close').click();
     enqueue(item);
     open(item);
+    showMusic();
   };
   return art;
 }
@@ -255,7 +256,7 @@ function card(item) {
   const play = element('button', { type: 'button', className: 'action primary',
     textContent: tr(kind === 'image' ? 'View' : 'Play'),
     ariaLabel: tr(kind === 'image' ? 'View {0}' : 'Play {0}', item.title) });
-  play.onclick = () => { enqueue(item); open(item); };
+  play.onclick = () => { enqueue(item); open(item); if (kind === 'audio') showMusic(); };
   // There is nothing to download of a broadcast.
   if (isStream(item)) return element('li', {}, preview(item), title, info, element('div', { className: 'actions' }, play));
   const remove = deleteButton(item);
@@ -268,7 +269,7 @@ function failed(container, item, text) {
   const video = container.querySelector('video');
   if (video) { stopConverted(video); video.onerror = null; video.removeAttribute('src'); video.load(); }
   container.replaceChildren(element('p', { className: 'problem',
-    textContent: text || (isStream(item) ? tr('{0} cannot be played.', item.title)
+    textContent: (crowded ? crowdedText() : text) || (isStream(item) ? tr('{0} cannot be played.', item.title)
       : tr('This browser cannot show this file. Download it and open it with another program.')) }),
     ...(isStream(item) ? [] : [element('a', { className: 'action primary', textContent: tr('Download'), href: link(item.url),
       download: fileName(item) })]));
@@ -279,12 +280,17 @@ const viewerId = Math.random().toString(36).slice(2);
 // Ends what was set up for the viewer's video or the dock's sound: a conversion or hls.js.
 const endings = new Map();
 
+// Set while the server serves as many devices as it may: nothing else is worth saying about a failure then.
+let crowded = false;
+const crowdedText = () => tr('The server is used by too many devices. Try again later.');
+
 async function info(item) {
   // Twice: a request that never gets an answer would leave the player empty for good.
   for (let tries = 0; tries < 2; tries++) {
     try {
       const response = await fetch('api/info?id=' + encodeURIComponent(item.id) + '&viewer=' + viewerId,
         { signal: AbortSignal.timeout?.(30000) });
+      crowded = !!response.headers.get('X-Busy');
       return response.ok ? await response.json() : null;
     } catch { /* no answer: once more */ }
   }
@@ -525,7 +531,8 @@ function converted(media, item, about, box, fail, direct = false, channel = null
   const length = () => {
     if (!direct) return about.seconds;
     const known = about.seconds || media.duration;
-    return !isHls(item) && Number.isFinite(known) ? known : 0;
+    // A station has no end, whatever the start of its stream says.
+    return !isHls(item) && !(!box && isStream(item)) && Number.isFinite(known) ? known : 0;
   };
   let from = 0, track = 0;
   const playing = element('button', { type: 'button', textContent: tr('Pause') });
@@ -782,7 +789,8 @@ function draw() {
   if (visualKind === 'bars') {
     const each = width * .9 / bands, tall = height * .8, floor = height * .9;
     for (let band = 0; band < bands; band++) {
-      const x = width * .05 + band * each;
+      // The gap of a bar is split to both sides, so that the row stands in the middle.
+      const x = width * .05 + (band + .1) * each;
       pen.fillStyle = colour(band, 1);
       pen.fillRect(x, floor - bars[band] * tall, each * .8, bars[band] * tall);
       pen.fillStyle = '#fff';
@@ -792,11 +800,30 @@ function draw() {
   }
   const turn = .6 * Math.sin(turned / 8), sin = Math.sin(turn), cos = Math.cos(turn);
   const down = Math.sin(.5), level = Math.cos(.5), distance = 30;
-  const scale = Math.min(width / 30, height / 17) * distance;
-  const place = (x, y, z) => {
+  const scale = Math.min(width / 30, height / 19.8) * distance;
+  // Fewer and wider bars on the same floor where the computer cannot keep up.
+  const columns = slow ? 10 : bands, depth = slow ? 10 : rows, gap = bands / columns, half = .38 * gap;
+  const heights = (row, column) => {
+    let most = 0;
+    for (let band = Math.floor(column * gap); band < Math.floor((column + 1) * gap); band++) {
+      most = Math.max(most, row ? rowsBefore[row][band] : bars[band]);
+    }
+    return most;
+  };
+  const across = column => (column - (columns - 1) / 2) * gap;
+  const project = (x, y, z) => {
     const across = x * cos - z * sin, into = x * sin + z * cos;
     const far = distance + into * level - y * down;
-    return [width / 2 + across * scale / far, height * .55 - (y * level + into * down) * scale / far];
+    return [across / far, (y * level + into * down) / far];
+  };
+  // By perspective the turned field is not even around its middle: its outline is put in the middle instead. Bars as
+  // high as most are (4), on a floor of half width 7.9.
+  const corners = [-7.9, 7.9].flatMap(x => [0, 4].flatMap(y => [-7.9, 7.9].map(z => project(x, y, z))));
+  const middle = side => (Math.min(...corners.map(c => c[side])) + Math.max(...corners.map(c => c[side]))) / 2;
+  const centreX = width / 2 - middle(0) * scale, centreY = height / 2 + middle(1) * scale;
+  const place = (x, y, z) => {
+    const [across, up] = project(x, y, z);
+    return [centreX + across * scale, centreY - up * scale];
   };
   const face = (fill, ...points) => {
     pen.fillStyle = fill;
@@ -804,24 +831,24 @@ function draw() {
     for (const point of points) pen.lineTo(...point);
     pen.fill();
   };
-  const order = [];
-  for (let row = 0; row < rows; row++) {
-    for (let band = 0; band < bands; band++) order.push([(band - 7.5) * sin + (row - 7.5) * cos, row, band]);
-  }
-  // The far ones first.
-  order.sort((a, b) => b[0] - a[0]);
-  for (const [, row, band] of order) {
-    const x = band - 7.5, z = row - 7.5, h = .06 + (row ? rowsBefore[row][band] : bars[band]) * 7;
-    const side = sin >= 0 ? x + .38 : x - .38, front = cos >= 0 ? z - .38 : z + .38;
-    const light = 1 - .6 * row / rows;
-    face(colour(band, .72 * light), place(x - .38, 0, front), place(x + .38, 0, front), place(x + .38, h, front),
-      place(x - .38, h, front));
-    if (Math.abs(sin) > .02) {
-      face(colour(band, .5 * light), place(side, 0, z - .38), place(side, 0, z + .38), place(side, h, z + .38),
-        place(side, h, z - .38));
+  // Where the camera stands, in the field's own terms.
+  const eye = -distance * level * sin;
+  const order = [...Array(columns).keys()].sort((a, b) => Math.abs(across(b) - eye) - Math.abs(across(a) - eye));
+  // The rows from back to front, in each the ones further from the camera's side first.
+  for (let row = depth - 1; row >= 0; row--) for (const column of order) {
+    const x = across(column), z = (row - (depth - 1) / 2) * gap, h = .06 + heights(row, column) * 7;
+    const front = z - half, band = column * (bands - 1) / (columns - 1);
+    const light = 1 - .6 * row / depth;
+    face(colour(band, .72 * light), place(x - half, 0, front), place(x + half, 0, front), place(x + half, h, front),
+      place(x - half, h, front));
+    // By perspective the side that shows depends on where the bar stands, not only on the turn.
+    const side = eye < x - half ? x - half : eye > x + half ? x + half : null;
+    if (side !== null) {
+      face(colour(band, .5 * light), place(side, 0, z - half), place(side, 0, z + half), place(side, h, z + half),
+        place(side, h, z - half));
     }
-    face(colour(band, light), place(x - .38, h, z - .38), place(x + .38, h, z - .38), place(x + .38, h, z + .38),
-      place(x - .38, h, z + .38));
+    face(colour(band, light), place(x - half, h, z - half), place(x + half, h, z - half), place(x + half, h, z + half),
+      place(x - half, h, z + half));
   }
 }
 
@@ -829,7 +856,7 @@ function draw() {
 function tellVisual() {
   const item = heardItem;
   if (!item) return;
-  const title = item.artist ? tr('{0} by {1}', item.title, item.artist) : item.title;
+  const title = nowTitle(item);
   if ($('visual-title').textContent !== title) $('visual-title').textContent = title;
   if (covered !== item) {
     covered = item;
@@ -837,27 +864,27 @@ function tellVisual() {
     art.ondblclick = null;
     $('visual-cover').replaceChildren(art);
   }
-  // A converted file has its place in the page's own controls.
-  const converted = dock.querySelector('.controls');
-  const length = Number.isFinite(audio.duration) && !isStream(item) ? audio.duration : 0;
-  const time = converted?.querySelector('.time')?.textContent ?? (length
-    ? duration(Math.floor(audio.currentTime)) + ' / ' + duration(Math.floor(length))
-    : duration(Math.floor(audio.currentTime)));
-  if ($('visual-time').textContent !== time) $('visual-time').textContent = time;
-  const range = converted?.querySelector('input[type=range]');
-  const part = range ? range.value / range.max : length ? audio.currentTime / length : NaN;
-  const progress = $('visual-progress');
-  progress.hidden = !Number.isFinite(part);
-  if (!progress.hidden) progress.value = part;
-  $('visual-play').textContent = tr(audio.paused ? 'Play' : 'Pause');
   $('visual-none').hidden = audio === wired || !isStream(item);
+}
+
+// Pictures that keep coming under 18 a second: a smaller field from then on.
+let paced = 0, pictures = 0, slow = false;
+function measurePace(milliseconds) {
+  // A long gap is a tab that was away, not a slow computer.
+  if (slow || milliseconds > 500) return;
+  paced += milliseconds;
+  pictures++;
+  if (paced < 3000) return;
+  slow = paced / pictures > 55;
+  paced = pictures = 0;
 }
 
 function frame(now) {
   if (!visual.open) return;
   drawing = requestAnimationFrame(frame);
-  // At most 30 a second, moved by the time that has passed.
+  // At most 30 a second, moved by the time that has passed; what there is no time for is left out.
   if (now - drawn < 32) return;
+  measurePace(now - drawn);
   const seconds = Math.min(.2, (now - drawn) / 1000);
   drawn = now;
   step(seconds);
@@ -874,26 +901,48 @@ function showVisual() {
 function wakeVisual() {
   visualStage.classList.add('awake');
   clearTimeout(visualHide);
-  visualHide = setTimeout(() => visualStage.querySelector('.buttons :focus-visible') ? wakeVisual()
+  visualHide = setTimeout(() => visualStage.querySelector('.buttons :focus-visible, .controls :focus-visible') ? wakeVisual()
     : visualStage.classList.remove('awake'), hideSeconds * 1000);
 }
 
-$('dock-visual').onclick = () => {
-  // Only from a click does a browser let sound run through Web Audio.
-  context ??= new AudioContext();
+// The music bar's own controls are in the view while it is open.
+function placeControls() {
+  const controls = dock.querySelector('.controls') ?? $('visual-controls').querySelector('.controls');
+  if (!controls) return;
+  if (visual.open) $('visual-controls').append(controls);
+  else audio.after(controls);
+}
+
+function openVisual() {
+  // Only from a click does a browser let sound run through Web Audio. Large buffers: the sound comes first.
+  context ??= new AudioContext({ latencyHint: 'playback' });
   context.resume();
+  if (visual.open) return;
   visual.showModal();
+  dock.hidden = true;
+  placeControls();
   wakeVisual();
   drawn = performance.now();
   drawing = requestAnimationFrame(frame);
   tellVisual();
-};
+}
+
+// A press on a piece of music shows the view at once, where this browser can.
+function showMusic() {
+  if (audio === wired) openVisual();
+}
+
+$('dock-visual').onclick = openVisual;
 $('visual-close').onclick = () => visual.close();
 visual.onclose = () => {
+  // It tells a moment late: it may be open again.
+  if (visual.open) return;
   cancelAnimationFrame(drawing);
+  placeControls();
+  // The bar only for what still plays.
+  dock.hidden = !heardItem;
   if (document.fullscreenElement) document.exitFullscreen();
 };
-$('visual-play').onclick = () => { if (audio.paused) audio.play().catch(() => {}); else audio.pause(); };
 const visualFull = () => { if (document.fullscreenElement) document.exitFullscreen(); else visualStage.requestFullscreen?.(); };
 visual.querySelector('.full').onclick = visualFull;
 visual.querySelector('.full').hidden = !document.fullscreenEnabled;
@@ -1009,6 +1058,7 @@ for (const button of document.querySelectorAll('[data-repeat]')) {
 }
 
 function open(item) {
+  crowded = false;
   const kind = kindOf(item);
   if (kind !== 'image') sliding = false;
   showQueue();
@@ -1181,6 +1231,74 @@ async function watch(item) {
 }
 
 let listening = 0, sounding = null, heardItem = null;
+
+// What a station says it plays (ICY). The browser asks it itself: the server fetches no address of a playlist.
+let song = '';
+const nowTitle = item => (item.artist ? tr('{0} by {1}', item.title, item.artist) : item.title) + (song ? ' · ' + song : '');
+
+// The song of the first block; null for a station that names none at all, undefined when this block is empty.
+async function readSong(response) {
+  const every = Number(response.headers.get('icy-metaint'));
+  if (!(every > 0 && every <= 1e6) || !response.body) return null;
+  const reader = response.body.getReader();
+  const bytes = new Uint8Array(every + 1 + 255 * 16);
+  let got = 0;
+  while (got <= every || got < every + 1 + bytes[every] * 16) {
+    const { done, value } = await reader.read();
+    if (done) return null;
+    bytes.set(value.subarray(0, bytes.length - got), got);
+    got = Math.min(bytes.length, got + value.length);
+  }
+  const block = bytes.subarray(every + 1, every + 1 + bytes[every] * 16);
+  let text;
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(block); } catch { text = new TextDecoder('latin1').decode(block); }
+  // A song may hold an apostrophe: only one before a semicolon ends it.
+  const from = text.indexOf("StreamTitle='"), to = text.indexOf("';", from + 13);
+  return from < 0 || to < 0 ? undefined : text.slice(from + 13, to).replace(/[\p{Cc}\p{Cf}]/gu, '').trim();
+}
+
+async function followSongs(item, request) {
+  const ask = async (url, headers, use) => {
+    const stop = new AbortController();
+    const limit = setTimeout(() => stop.abort(), 10000);
+    try {
+      return await use(await fetch(url, { headers, signal: stop.signal, cache: 'no-store', credentials: 'omit' }));
+    } finally {
+      clearTimeout(limit);
+      // A station never ends by itself.
+      stop.abort();
+    }
+  };
+  try {
+    // First where it leads: a browser follows no redirect when it asks whether it may send a header.
+    const url = await ask(link(item.url), {}, response => response.url);
+    const show = text => {
+      song = text;
+      $('dock-title').textContent = nowTitle(item);
+      tellVisual();
+    };
+    for (let failed = 0; request === listening && heardItem === item;) {
+      let wait = 2000;
+      if (!audio.paused && !document.hidden) {
+        // Each time some of the stream is loaded a second time: not too often.
+        wait = 30000;
+        try {
+          const found = await ask(url, { 'Icy-MetaData': '1' }, readSong);
+          if (found === null || request !== listening || heardItem !== item) return;
+          if (found !== undefined) show(found);
+          failed = 0;
+        } catch {
+          // A gap of the network passes. After three in a row: no more asking, and no old song for good.
+          if (++failed === 3) {
+            if (request === listening && heardItem === item) show('');
+            return;
+          }
+        }
+      }
+      await new Promise(done => setTimeout(done, wait));
+    }
+  } catch { /* a station that does not let pages read it says nothing */ }
+}
 // Stations which gave nothing to an element that asked for the right to analyse them.
 const unanalysable = new Set();
 
@@ -1193,19 +1311,27 @@ async function listen(item) {
   stopConverted(audio);
   audio.pause();
   audio.controls = true;
-  dock.hidden = false;
-  const title = item.artist ? tr('{0} by {1}', item.title, item.artist) : item.title;
-  $('dock-title').textContent = title;
+  // What cannot be analysed has the bar only.
+  if (audio !== wired) visual.close();
+  dock.hidden = visual.open;
+  song = '';
+  $('dock-title').textContent = nowTitle(item);
+  if (isStream(item) && !isHls(item)) followSongs(item, request);
   const about = await info(item);
   if (request !== listening) return;
   const fail = text => {
+    visual.close();
+    dock.hidden = false;
     stopConverted(audio);
-    $('dock-title').textContent = text || tr('This browser cannot play {0}. Download it instead.', item.title);
+    $('dock-title').textContent = crowded ? crowdedText()
+      : text || tr('This browser cannot play {0}. Download it instead.', item.title);
   };
-  const convert = () => {
+  const own = direct => {
     audio.controls = false;
-    audio.after(converted(audio, item, about, null, fail));
+    audio.after(converted(audio, item, about, null, direct ? unplayable : fail, direct));
+    placeControls();
   };
+  const convert = () => own(false);
   if (about?.convert) return convert();
   const unplayable = () => {
     // A station that does not allow the analysis fails as a whole: once more without it.
@@ -1220,10 +1346,8 @@ async function listen(item) {
   audio.onended = () => ended(item);
   audio.onloadedmetadata = () => {
     audio.onloadedmetadata = null;
-    // Not before: what never loads keeps the browser's controls.
-    if (!ownControls()) return;
-    audio.controls = false;
-    audio.after(converted(audio, item, about, null, unplayable, true));
+    // Not before: what never loads keeps the browser's controls. The visualizer's view needs the page's.
+    if (audio === wired || ownControls()) own(true);
   };
   audio.src = link(item.url);
   audio.play().catch(() => {});
@@ -1267,7 +1391,8 @@ async function load() {
     const response = await fetch(address(shown));
     if (request !== wanted) return;
     if (!response.ok) {
-      status.textContent = response.status === 404
+      status.textContent = response.headers.get('X-Busy')
+        ? crowdedText() : response.status === 404
         ? tr('This folder is not there any more.') : tr('The server could not list this folder.');
       if (response.status === 404) $('path').replaceChildren(element('li', {},
         element('a', { href: '#0', textContent: tr('Back to the start') })));
