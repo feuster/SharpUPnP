@@ -275,9 +275,10 @@ public sealed class UpnpWebServer : IUpnpWebServer
         if (context.Connection.RemoteIpAddress is not { } remote || IPAddress.IsLoopback(remote) || remote.Equals(local))
             return false;
         var path = context.Request.Path.Value ?? "";
-        // An open page asks for the status by itself: a forgotten tab must not keep its place.
+        // An open page asks for the status and a station's song by itself: a forgotten tab must not keep its place.
         return path.Contains("/media/", StringComparison.Ordinal) || path.Contains("/web/api/", StringComparison.Ordinal)
-            && !path.EndsWith("/web/api/status", StringComparison.Ordinal);
+            && !path.EndsWith("/web/api/status", StringComparison.Ordinal)
+            && !path.EndsWith("/web/api/song", StringComparison.Ordinal);
     }
 
     // Marked, so that the page can tell it from another refusal and say it in its language.

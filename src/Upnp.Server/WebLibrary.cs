@@ -161,6 +161,7 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
         if (path is "api/info" or "api/stream" or "api/thumb" or "api/subtitles")
             return await ConvertAsync(path, query, ct).ConfigureAwait(false);
         if (path == "api/previews") return Previews is { } previews ? PreviewState(previews) : null;
+        if (path == "api/song") return await SongAsync(query, ct).ConfigureAwait(false);
         if (path == "api/search") return await SearchAsync(query, ct).ConfigureAwait(false);
         if (path == "api/status") return library is IScanProgress scan ? Status(scan.Progress) : null;
         if (path != "api/browse") return await pages.GetAsync(path, query, ct).ConfigureAwait(false);
@@ -176,6 +177,32 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
         var page = await library.GetChildrenAsync(id, start, PageSize, [], ct).ConfigureAwait(false);
 
         return Listing(trail, page);
+    }
+
+    private readonly StationSongs _songs = new();
+
+    internal TimeSpan SongLimit { set => _songs.Limit = value; }
+
+    // "api/song?id=" is what a station of a playlist plays. An id, never an address: the library says what is asked.
+    private async ValueTask<WebContent?> SongAsync(IReadOnlyDictionary<string, string> query, CancellationToken ct)
+    {
+        if (query.GetValueOrDefault("id") is not { Length: > 0 } id
+            || await library.GetAsync(id, ct).ConfigureAwait(false) is not DidlItem { Resources: [var resource, ..] }
+            || resource.Uri is not { IsAbsoluteUri: true, Scheme: "http" or "https" } station
+            // HLS has no such blocks.
+            || resource.ProtocolInfo.ContentFormat.EndsWith("mpegurl", StringComparison.OrdinalIgnoreCase)
+            || await _songs.AskAsync(station, ct).ConfigureAwait(false) is not { } song)
+            return null;
+
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartObject();
+            if (song.Title is { } title) json.WriteString("title", title);
+            if (song.None) json.WriteBoolean("none", true);
+            json.WriteEndObject();
+        }
+        return new(buffer.WrittenMemory, "application/json; charset=utf-8");
     }
 
     private static WebContent Status(ScanProgress progress)

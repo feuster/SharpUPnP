@@ -36,6 +36,7 @@ public sealed class UserLimitTests
     [InlineData("192.168.1.2", "/id/web/api/browse", true)]
     [InlineData("192.168.1.2", "/id/web/app.js", false)]
     [InlineData("192.168.1.2", "/id/web/api/status", false)]
+    [InlineData("192.168.1.2", "/id/web/api/song", false)]
     [InlineData("192.168.1.2", "/id/description.xml", false)]
     [InlineData("192.168.1.2", "/id/control/cds", false)]
     [InlineData("192.168.1.9", "/id/media/1.mp4", false)]

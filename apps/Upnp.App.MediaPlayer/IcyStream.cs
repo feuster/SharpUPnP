@@ -1,5 +1,5 @@
 using System.Globalization;
-using System.Text;
+using Upnp.Core;
 
 namespace Upnp.App.MediaPlayer;
 
@@ -21,8 +21,6 @@ public interface IStreamTitle
 /// </summary>
 internal sealed class IcyStream(Stream inner, int interval, Action<string, long> titled) : Stream
 {
-    private static readonly UTF8Encoding Utf8 = new(false, true);
-
     private readonly byte[] _text = new byte[255 * 16];
     private readonly int _interval = interval;
     private int _left = interval;
@@ -38,7 +36,7 @@ internal sealed class IcyStream(Stream inner, int interval, Action<string, long>
             if (length > 0)
             {
                 await inner.ReadExactlyAsync(_text.AsMemory(0, length), ct).ConfigureAwait(false);
-                if (Title(_text.AsSpan(0, length)) is { } title) titled(title, _sound);
+                if (IcyMetadata.Title(_text.AsSpan(0, length)) is { } title) titled(title, _sound);
             }
             _left = _interval;
         }
@@ -46,27 +44,6 @@ internal sealed class IcyStream(Stream inner, int interval, Action<string, long>
         _left -= read;
         _sound += read;
         return read;
-    }
-
-    /// <summary>The song of a block; null when the block names none.</summary>
-    internal static string? Title(ReadOnlySpan<byte> block)
-    {
-        string text;
-        try
-        {
-            text = Utf8.GetString(block);
-        }
-        catch (DecoderFallbackException)
-        {
-            text = Encoding.Latin1.GetString(block);
-        }
-        const string Start = "StreamTitle='";
-        var from = text.IndexOf(Start, StringComparison.Ordinal);
-        if (from < 0) return null;
-        from += Start.Length;
-        // A song may hold an apostrophe: only one before a semicolon ends it.
-        var to = text.IndexOf("';", from, StringComparison.Ordinal);
-        return to < 0 ? null : ViewModels.Text.Clean(text[from..to]).Trim();
     }
 
     /// <summary>Bytes of sound a second, from <c>icy-br</c> (kilobits, possibly several); 0 when unknown.</summary>
