@@ -202,12 +202,18 @@ public sealed partial class MainWindow : Window
         var field = Part<Visualizer>("Field");
         field.Bars = Settings.Visualizer == "bars";
         field.IsVisible = show;
-        field.Margin = new(0, 0, 0, show && IsFullScreen ? 100 : 0);
+        PlaceField();
         Part<Image>("Cover").Opacity = show ? 0 : 1;
         Part<Border>("NoCover").Opacity = show ? 0 : 1;
         Part<Image>("SmallCover").IsVisible = show && !IsFullScreen;
         Part<Border>("SoundBanner").IsVisible = show && IsFullScreen;
     }
+
+    private void OnSoundBars(object? sender, SizeChangedEventArgs e) => PlaceField();
+
+    // In full screen the field stays above the banner and, while they show, the controls.
+    private void PlaceField() => Part<Visualizer>("Field").Margin =
+        new(0, 0, 0, IsFullScreen ? Part<StackPanel>("SoundBars").Bounds.Height : 0);
 
     // A list of the controls is open: they stay under it.
     private bool IsChoosing() => new[] { "VideoControls", "CoverControls" }.Any(name =>

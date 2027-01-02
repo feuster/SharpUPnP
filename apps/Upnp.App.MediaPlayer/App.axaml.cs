@@ -37,7 +37,7 @@ public sealed class App : Application
         {
             Action<Action> post = a => Dispatcher.UIThread.Post(a);
             var transport = new TransportViewModel(control, post, backend);
-            var screen = new Screen(new(control, post), transport, new(renderer, post), new(log, post),
+            var screen = new Screen(new(control, post, backend), transport, new(renderer, post), new(log, post),
                 new(servers, control), new(backend, transport, post, Draw, () => Settings.ChapterBar), backend);
             return new MainWindow(control, backend.Player, leave, open) { DataContext = screen };
         };

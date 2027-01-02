@@ -3,31 +3,59 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using Avalonia.Media.Immutable;
+using Avalonia.Platform;
+using Avalonia.Rendering.SceneGraph;
+using Avalonia.Skia;
 using Avalonia.Threading;
+using SkiaSharp;
 
 namespace Upnp.App.MediaPlayer.Views;
 
+/// <summary>Notices that pictures come too far apart.</summary>
+internal sealed class Pace
+{
+    private double _time;
+    private int _frames;
+
+    public bool Slow { get; private set; }
+
+    /// <param name="milliseconds">Since the picture before.</param>
+    public void Add(double milliseconds)
+    {
+        // A long gap is a window that was away, not a slow computer.
+        if (Slow || milliseconds > 500) return;
+        _time += milliseconds;
+        _frames++;
+        if (_time < 3000) return;
+        // Some 30 a second are meant; under 14 it is seen to stutter.
+        Slow = _time / _frames > 70;
+        (_time, _frames) = (0, 0);
+    }
+}
+
 /// <summary>
 /// Draws the levels of what plays: a turning field of bars, frequencies across and the moments before behind, or flat
-/// bars with their peaks. The page draws the same (<c>app.js</c>): change both.
+/// bars with their peaks. Drawn by the render thread, so that nothing of the player waits for it; pictures it has no
+/// time for are left out. The page draws the same (<c>app.js</c>): change both.
 /// </summary>
 public sealed class Visualizer : Control
 {
     private const int Bands = Spectrum.Bands, Rows = SpectrumMotion.Rows;
+    // The field of a computer that cannot keep up.
+    private const int Coarse = 10;
     private const double Tilt = .5, Distance = 30, Height3D = 7, Half = .38;
-
-    private static readonly IBrush[,,] Faces = MakeFaces();
-    private static readonly IBrush[] Flat = [.. Enumerable.Range(0, Bands).Select(band => Brush(Hue(band), 1))];
+    // Half the floor, and the height of bars the field is centred for: most are lower than the highest.
+    private const double Edge = 7.9, Usual = 4;
 
     private readonly SpectrumMotion _motion = new();
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(33) };
     private readonly float[] _levels = new float[Bands];
-    private readonly (double Depth, int Row, int Band)[] _order = new (double, int, int)[Bands * Rows];
+    private readonly Pace _pace = new();
     private readonly bool _still = !Animates();
-    private long _last;
+    private long _last, _drawn;
     private double _turn, _turned;
-
+    // Windows counts such a wait in steps of some 16 ms: this gives about 30 pictures a second.
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(25) };
+    
     public ISound? Sound { get; set; }
     public bool Bars { get; set; }
 
@@ -66,93 +94,135 @@ public sealed class Visualizer : Control
     public override void Render(DrawingContext context)
     {
         if (Bounds.Width <= 0 || Bounds.Height <= 0) return;
-        if (Bars) DrawBars(context);
-        else DrawField(context);
+        if (_drawn != 0) _pace.Add(Stopwatch.GetElapsedTime(_drawn).TotalMilliseconds);
+        _drawn = Stopwatch.GetTimestamp();
+        var columns = !Bars && _pace.Slow ? Coarse : Bands;
+        var rows = columns == Bands ? Rows : Coarse;
+        // A copy: it is drawn on another thread while the levels go on.
+        var levels = new float[columns * (Bars ? 2 : rows)];
+        for (var column = 0; column < columns; column++)
+        {
+            if (Bars)
+            {
+                (levels[column], levels[columns + column]) = (_motion.Bars[column], _motion.Peaks[column]);
+                continue;
+            }
+            for (var row = 0; row < rows; row++)
+                for (var band = column * Bands / columns; band < (column + 1) * Bands / columns; band++)
+                    levels[row * columns + column] = Math.Max(levels[row * columns + column], _motion.Row(row, band));
+        }
+        context.Custom(new Picture(new Rect(Bounds.Size), levels, columns, Bars, _turn));
     }
 
-    private void DrawBars(DrawingContext context)
+    private sealed class Picture(Rect bounds, float[] levels, int columns, bool bars, double turn) : ICustomDrawOperation
     {
-        var width = Bounds.Width * .9 / Bands;
-        var height = Bounds.Height * .8;
-        var floor = Bounds.Height * .9;
-        for (var band = 0; band < Bands; band++)
-        {
-            var x = Bounds.Width * .05 + band * width;
-            var bar = _motion.Bars[band] * height;
-            context.FillRectangle(Flat[band], new Rect(x, floor - bar, width * .8, bar));
-            context.FillRectangle(Brushes.White, new Rect(x, floor - _motion.Peaks[band] * height - 3, width * .8, 3));
-        }
-    }
+        public Rect Bounds => bounds;
+        public bool HitTest(Point p) => false;
+        public bool Equals(ICustomDrawOperation? other) => false;
 
-    private void DrawField(DrawingContext context)
-    {
-        var (sin, cos) = Math.SinCos(_turn);
-        var (down, level) = Math.SinCos(Tilt);
-        // The turned field with full bars is about 30 wide and 17 high.
-        var scale = Math.Min(Bounds.Width / 30, Bounds.Height / 17) * Distance;
-        var centre = new Point(Bounds.Width / 2, Bounds.Height * .55);
-        // The newest row in front.
-        Point Place(double x, double y, double z)
+        public void Dispose()
         {
-            var across = x * cos - z * sin;
-            var into = x * sin + z * cos;
-            var up = y * level + into * down;
-            var far = Distance + into * level - y * down;
-            return new(centre.X + across * scale / far, centre.Y - up * scale / far);
         }
 
-        for (var row = 0; row < Rows; row++)
-            for (var band = 0; band < Bands; band++)
-                _order[row * Bands + band] = ((band - 7.5) * sin + (row - 7.5) * cos, row, band);
-        // The far ones first.
-        Array.Sort(_order, (a, b) => b.Depth.CompareTo(a.Depth));
-
-        foreach (var (_, row, band) in _order)
+        public void Render(ImmediateDrawingContext context)
         {
-            double x = band - 7.5, z = row - 7.5, h = .06 + _motion.Row(row, band) * Height3D;
-            var side = sin >= 0 ? x + Half : x - Half;
-            // The face towards the front of the field.
-            var front = cos >= 0 ? z - Half : z + Half;
-            Face(context, Faces[band, row, 1], Place(x - Half, 0, front), Place(x + Half, 0, front),
-                Place(x + Half, h, front), Place(x - Half, h, front));
-            if (Math.Abs(sin) > .02)
-                Face(context, Faces[band, row, 2], Place(side, 0, z - Half), Place(side, 0, z + Half),
-                    Place(side, h, z + Half), Place(side, h, z - Half));
-            Face(context, Faces[band, row, 0], Place(x - Half, h, z - Half), Place(x + Half, h, z - Half),
-                Place(x + Half, h, z + Half), Place(x - Half, h, z + Half));
+            if (context.TryGetFeature<ISkiaSharpApiLeaseFeature>() is not { } skia) return;
+            using var lease = skia.Lease();
+            using var paint = new SKPaint { IsAntialias = true };
+            if (bars) DrawBars(lease.SkCanvas, paint);
+            else DrawField(lease.SkCanvas, paint);
         }
-    }
 
-    private static void Face(DrawingContext context, IBrush brush, Point a, Point b, Point c, Point d)
-    {
-        var geometry = new StreamGeometry();
-        using (var path = geometry.Open())
+        private void DrawBars(SKCanvas canvas, SKPaint paint)
         {
-            path.BeginFigure(a, true);
-            path.LineTo(b);
-            path.LineTo(c);
-            path.LineTo(d);
-            path.EndFigure(true);
+            var width = bounds.Width * .9 / columns;
+            var height = bounds.Height * .8;
+            var floor = bounds.Height * .9;
+            for (var band = 0; band < columns; band++)
+            {
+                // The gap of a bar is split to both sides, so that the row stands in the middle.
+                var x = bounds.Width * .05 + (band + .1) * width;
+                var bar = levels[band] * height;
+                paint.Color = Colour(band, columns, 1);
+                canvas.DrawRect(SKRect.Create((float)x, (float)(floor - bar), (float)(width * .8), (float)bar), paint);
+                paint.Color = SKColors.White;
+                canvas.DrawRect(SKRect.Create((float)x, (float)(floor - levels[columns + band] * height - 3),
+                    (float)(width * .8), 3), paint);
+            }
         }
-        context.DrawGeometry(brush, null, geometry);
-    }
 
-    // From blue in the deep to red in the high ones.
-    private static double Hue(int band) => 220 - 220.0 * band / (Bands - 1);
+        private void DrawField(SKCanvas canvas, SKPaint paint)
+        {
+            var rows = levels.Length / columns;
+            var (sin, cos) = Math.SinCos(turn);
+            var (down, level) = Math.SinCos(Tilt);
+            // Centred so, the turned field with full bars is about 30 wide and needs 19.8 of height.
+            var scale = Math.Min(bounds.Width / 30, bounds.Height / 19.8) * Distance;
+            // Fewer bars fill the same floor.
+            var step = (double)Bands / columns;
+            var half = Half * step;
+            (double X, double Y) Project(double x, double y, double z)
+            {
+                var across = x * cos - z * sin;
+                var into = x * sin + z * cos;
+                var far = Distance + into * level - y * down;
+                return (across / far, (y * level + into * down) / far);
+            }
 
-    private static ImmutableSolidColorBrush Brush(double hue, double light) =>
-        new(new HsvColor(1, hue, .85, light).ToRgb());
+            // By perspective the turned field is not even around its middle: its outline is put in the middle instead.
+            var corners = (from x in new[] { -Edge, Edge }
+                           from y in new[] { 0, Usual }
+                           from z in new[] { -Edge, Edge }
+                           select Project(x, y, z)).ToArray();
+            var centre = new Point(
+                bounds.Width / 2 - (corners.Min(c => c.X) + corners.Max(c => c.X)) / 2 * scale,
+                bounds.Height / 2 + (corners.Min(c => c.Y) + corners.Max(c => c.Y)) / 2 * scale);
+            // The newest row in front.
+            SKPoint Place(double x, double y, double z)
+            {
+                var (across, up) = Project(x, y, z);
+                return new((float)(centre.X + across * scale), (float)(centre.Y - up * scale));
+            }
 
-    // Top, front and side of a bar, darker towards the back.
-    private static IBrush[,,] MakeFaces()
-    {
-        var faces = new IBrush[Bands, Rows, 3];
-        double[] shade = [1, .72, .5];
-        for (var band = 0; band < Bands; band++)
-            for (var row = 0; row < Rows; row++)
-                for (var face = 0; face < 3; face++)
-                    faces[band, row, face] = Brush(Hue(band), shade[face] * (1 - .6 * row / Rows));
-        return faces;
+            // All faces in one call: one by one they cost the processor far more.
+            var points = new List<SKPoint>(columns * rows * 18);
+            var colours = new List<SKColor>(columns * rows * 18);
+            void Face(SKColor colour, SKPoint a, SKPoint b, SKPoint c, SKPoint d)
+            {
+                points.AddRange([a, b, c, a, c, d]);
+                for (var i = 0; i < 6; i++) colours.Add(colour);
+            }
+
+            // Where the camera stands, in the field's own terms.
+            var eye = -Distance * level * sin;
+            double Across(int column) => (column - (columns - 1) / 2.0) * step;
+            // In a row the ones further from the camera's side first; the rows from back to front.
+            var order = Enumerable.Range(0, columns).OrderByDescending(column => Math.Abs(Across(column) - eye)).ToArray();
+            for (var row = rows - 1; row >= 0; row--)
+            foreach (var column in order)
+            {
+                double x = Across(column), z = (row - (rows - 1) / 2.0) * step;
+                var h = .06 + levels[row * columns + column] * Height3D;
+                var light = 1 - .6 * row / rows;
+                var front = z - half;
+                Face(Colour(column, columns, .72 * light), Place(x - half, 0, front), Place(x + half, 0, front),
+                    Place(x + half, h, front), Place(x - half, h, front));
+                // The side that faces the camera: by perspective it depends on where the bar stands.
+                double? side = eye < x - half ? x - half : eye > x + half ? x + half : null;
+                if (side is { } at)
+                    Face(Colour(column, columns, .5 * light), Place(at, 0, z - half), Place(at, 0, z + half),
+                        Place(at, h, z + half), Place(at, h, z - half));
+                Face(Colour(column, columns, light), Place(x - half, h, z - half), Place(x + half, h, z - half),
+                    Place(x + half, h, z + half), Place(x - half, h, z + half));
+            }
+            using var vertices = SKVertices.CreateCopy(SKVertexMode.Triangles, [.. points], [.. colours]);
+            paint.Color = SKColors.White;
+            canvas.DrawVertices(vertices, SKBlendMode.Dst, paint);
+        }
+
+        // From blue in the deep to red in the high ones.
+        private static SKColor Colour(int column, int columns, double light) =>
+            SKColor.FromHsv((float)(220 - 220.0 * column / (columns - 1)), 85, (float)(100 * light));
     }
 
     // Windows can be told to show no animations; elsewhere there is no one place to ask.

@@ -15,7 +15,7 @@ public sealed class LibVlcMissingException(Exception inner) : Exception(
         : "LibVLC is missing. Install libvlc5, vlc-plugin-base and vlc-plugin-video-output.", inner);
 
 /// <summary>Plays through LibVLC. <see cref="Player"/> is what a video view shows.</summary>
-public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, IChapters, ISound
+public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, IChapters, ISound, IStreamTitle
 {
     private readonly LibVLC _vlc;
     private readonly Lock _lock = new();
@@ -35,6 +35,8 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, ICha
     private volatile SoundAnalysis? _sound;
     private bool _analyse, _soundStarting;
     private long _soundTried;
+    // Starts of the analysis since the last levels it gave.
+    private volatile int _soundFailed;
     // When LibVLC last told the time, and whether it runs on from there.
     private long _told;
     private volatile bool _running;
@@ -115,6 +117,7 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, ICha
             Volatile.Write(ref _told, Stopwatch.GetTimestamp());
             Volatile.Write(ref _time, e.Time);
             Later(() => PositionChanged?.Invoke(this, new(Position)));
+            Later(ReadTitle);
         };
         Player.LengthChanged += (_, e) =>
         {
@@ -183,6 +186,8 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, ICha
             if (_audio >= 0 && Player.AudioTrack != _audio) Player.SetAudioTrack(_audio);
             var tracks = Player.SpuDescription.Where(t => t.Id >= 0)
                 .Select(t => new TrackChoice(t.Id, t.Name)).ToList();
+            // A channel with spare streams lists each of its subtitles once more. In a file two of one name differ.
+            if (_relay is not null) tracks = [.. tracks.DistinctBy(t => t.Name)];
             List<TrackChoice> subtitles = tracks.Count == 0 ? [] : [new(-1, L.T("No subtitles")), .. tracks];
             List<TrackChoice> sounds = [.. Player.AudioTrackDescription.Where(t => t.Id >= 0)
                 .Select(t => new TrackChoice(t.Id, t.Name))];
@@ -217,6 +222,23 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, ICha
         MarksChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    public string StreamTitle { get; private set; } = "";
+    public bool SoundOnly { get; private set; }
+    public event EventHandler? StreamTitleChanged;
+
+    // The position has moved: a new song may have been reached.
+    private void ReadTitle()
+    {
+        lock (_lock)
+        {
+            if (_disposed || _input is null) return;
+            var title = _input.TitleAt(Position.TotalSeconds);
+            if (title == StreamTitle) return;
+            StreamTitle = title;
+        }
+        StreamTitleChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     public bool Analyse
     {
         set
@@ -227,7 +249,7 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, ICha
                 _analyse = value;
                 if (!value) DropSound();
                 else if (_input is { CanSeek: false } && !_started) CopySound(0);
-                _soundTried = 0;
+                (_soundTried, _soundFailed) = (0, 0);
             }
         }
     }
@@ -238,9 +260,15 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, ICha
         var now = Volatile.Read(ref _time) / 1000.0
             + (_running ? Math.Min(.5, Stopwatch.GetElapsedTime(Volatile.Read(ref _told)).TotalSeconds) : 0);
         var sound = _sound;
-        if (sound?.TryAt(now, levels) == true) return true;
+        if (sound?.TryAt(now, levels) == true)
+        {
+            _soundFailed = 0;
+            return true;
+        }
         // Nothing for this place: started anew after a jump, or not started yet. Not all the time.
-        if (_running && Stopwatch.GetElapsedTime(Volatile.Read(ref _soundTried)).TotalSeconds > 3) StartSound(now);
+        // What cannot be analysed is not tried for ever: each try is a connection and a player of its own.
+        if (_running && _soundFailed < 3 && Stopwatch.GetElapsedTime(Volatile.Read(ref _soundTried)).TotalSeconds > 3)
+            StartSound(now);
         return false;
     }
 
@@ -254,6 +282,7 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, ICha
             // HLS has no input of its own to read beside.
             if (_disposed || !_analyse || _soundStarting || !_started || _input is null || _uri is null) return;
             _soundTried = Stopwatch.GetTimestamp();
+            _soundFailed++;
             if (!_input.CanSeek)
             {
                 // Switched on while the station plays. shortcut: where the copy begins is not known, so the newest
@@ -399,8 +428,11 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, ICha
             End();
             _input = input;
             _uri = uri;
+            SoundOnly = !film && input.ContentType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase);
             _media = new(_vlc, input);
             if (input.Demux is { } demux) _media.AddOption(":demux=" + demux);
+            // A radio server sends half a minute at once, which LibVLC takes for late and drops.
+            if (SoundOnly && !input.CanSeek) _media.AddOption(":clock-synchro=0");
             // Before a stream is read: the copy then begins where the player does.
             if (_analyse && !film && !input.CanSeek) CopySound(0);
         }
@@ -541,7 +573,13 @@ public sealed class LibVlcPlaybackBackend : IMediaPlaybackBackend, ITracks, ICha
     private void End()
     {
         DropSound();
-        _soundTried = 0;
+        (_soundTried, _soundFailed) = (0, 0);
+        SoundOnly = false;
+        if (StreamTitle.Length > 0)
+        {
+            StreamTitle = "";
+            ThreadPool.QueueUserWorkItem(_ => StreamTitleChanged?.Invoke(this, EventArgs.Empty));
+        }
         _starting?.TrySetCanceled();
         _starting = null;
         _input?.Cancel();

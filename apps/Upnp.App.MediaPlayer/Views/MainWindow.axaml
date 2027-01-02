@@ -110,7 +110,7 @@
           </StackPanel>
         </ScrollViewer>
       </ThemeVariantScope>
-      <StackPanel VerticalAlignment="Bottom">
+      <StackPanel Name="SoundBars" VerticalAlignment="Bottom" SizeChanged="OnSoundBars">
         <Border Name="CoverControls" Classes="bar" IsVisible="False">
           <DockPanel>
             <Button DockPanel.Dock="Right" Content="{l:Tr 'Exit full screen'}" Classes="accent" Click="OnFullScreen"

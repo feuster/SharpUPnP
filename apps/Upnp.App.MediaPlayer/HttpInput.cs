@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
@@ -34,6 +35,9 @@ internal sealed class HttpInput : MediaInput
     // Bytes before the first frame of a radio stream, which LibVLC is not given.
     private int _skip;
     private long _offset;
+    // The songs a station has named, each at the second of the sound where it begins.
+    private readonly Queue<(double At, string Title)> _titles = new();
+    private string _title = "";
 
     private HttpInput(Uri uri) => _uri = uri;
 
@@ -63,6 +67,19 @@ internal sealed class HttpInput : MediaInput
 
     /// <summary>The reader for a copy begun in the middle, where LibVLC cannot tell the format by itself.</summary>
     public string? MiddleDemux { get; private set; }
+
+    /// <summary>The type the server gives the content.</summary>
+    public string ContentType { get; private set; } = "";
+
+    /// <summary>The song at a second of playing: a station is read long before it is heard.</summary>
+    public string TitleAt(double seconds)
+    {
+        lock (_titles)
+        {
+            while (_titles.TryPeek(out var next) && next.At <= seconds + .5) _title = _titles.Dequeue().Title;
+            return _title;
+        }
+    }
 
     /// <summary>Gets all that LibVLC reads from now on.</summary>
     public CopiedInput? Copy { get; set; }
@@ -162,6 +179,8 @@ internal sealed class HttpInput : MediaInput
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, _uri);
         if (offset > 0) request.Headers.Range = new RangeHeaderValue(offset + _skip, null);
+        // A station then puts the names of its songs between the sound; others do not know the header.
+        else request.Headers.TryAddWithoutValidation("Icy-MetaData", "1");
         var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct)
             .ConfigureAwait(false);
         if (!response.IsSuccessStatusCode || (offset > 0 && response.StatusCode != HttpStatusCode.PartialContent))
@@ -177,12 +196,28 @@ internal sealed class HttpInput : MediaInput
             return;
         }
         _length = response.Content.Headers.ContentLength;
+        // Before anything looks at the bytes: all that follows sees the sound alone.
+        if (Header(response, "icy-metaint") is { } every
+            && int.TryParse(every, NumberStyles.None, CultureInfo.InvariantCulture, out var interval) && interval > 0)
+        {
+            var rate = IcyStream.BytesPerSecond(Header(response, "icy-br"));
+            stream = new IcyStream(stream, interval, (title, at) =>
+            {
+                lock (_titles)
+                {
+                    // Without a rate there is no telling when: at once then.
+                    var second = rate > 0 ? Math.Max(0, at - _skip) / (double)rate : 0;
+                    if (_titles.Count < 1000) _titles.Enqueue((second, title));
+                }
+            });
+        }
 
         // Every time the start is read: LibVLC picks the format by it, and a playlist would lead it anywhere.
         var head = new byte[MediaSignature.HeadLength];
         var read = await stream.ReadAtLeastAsync(head, head.Length, throwOnEndOfStream: false, ct)
             .ConfigureAwait(false);
         var type = response.Content.Headers.ContentType?.MediaType ?? "";
+        ContentType = type;
         var radio = -1;
         if (!MediaSignature.IsMedia(head.AsSpan(0, read)))
         {
@@ -216,6 +251,9 @@ internal sealed class HttpInput : MediaInput
             || head.AsSpan(8, 4).SequenceEqual("M4A "u8) || head.AsSpan(8, 4).SequenceEqual("M4B "u8)))
             Demux = "avformat";
     }
+
+    private static string? Header(HttpResponseMessage response, string name) =>
+        response.Headers.TryGetValues(name, out var values) ? values.FirstOrDefault() : null;
 
     private void Take(HttpResponseMessage response, Stream stream, long offset)
     {

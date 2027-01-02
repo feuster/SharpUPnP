@@ -57,6 +57,8 @@ internal sealed class SoundAnalysis : IDisposable
         if (demux is not null) _media.AddOption(":demux=" + demux);
         _media.AddOption(":no-video");
         _media.AddOption(":no-spu");
+        // As the player does for a station, of which this is the copy.
+        if (input is CopiedInput) _media.AddOption(":clock-synchro=0");
         if (from > 0) _media.AddOption(FormattableString.Invariant($":start-time={from:0.###}"));
         _player.Play(_media);
     }
@@ -75,23 +77,27 @@ internal sealed class SoundAnalysis : IDisposable
     {
         lock (_lock)
         {
-            if (double.IsNaN(_from))
-            {
-                if (_count == 0 || Stopwatch.GetElapsedTime(_newest).TotalSeconds > .3) return false;
-                _ring[(_next - 1 + Kept) % Kept].Levels.CopyTo(levels);
-                return true;
-            }
+            if (double.IsNaN(_from)) return Newest(levels);
             // From the newest back: what is asked for is not far behind it.
             for (var i = 1; i <= _count; i++)
             {
                 var (at, found) = _ring[(_next - i + Kept) % Kept];
                 if (at > seconds) continue;
-                if (seconds - at > .25) return false;
+                if (seconds - at > .25) break;
                 found.CopyTo(levels);
                 return true;
             }
+            // A copy cannot be started anew: where the station's place has jumped, its newest levels still serve.
+            return _input is CopiedInput && Newest(levels);
         }
-        return false;
+    }
+
+    // While holding _lock.
+    private bool Newest(Span<float> levels)
+    {
+        if (_count == 0 || Stopwatch.GetElapsedTime(_newest).TotalSeconds > .3) return false;
+        _ring[(_next - 1 + Kept) % Kept].Levels.CopyTo(levels);
+        return true;
     }
 
     private void OnSamples(IntPtr data, IntPtr samples, uint count, long pts)
