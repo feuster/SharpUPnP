@@ -19,7 +19,10 @@ namespace Upnp.WebServer;
 /// <param name="Server">SERVER header, "OS/version UPnP/1.1 product/version".</param>
 /// <param name="Port">Port on every address; 0 picks a free one for each.</param>
 /// <param name="Names">Further host names a request may name, beside the computer's own.</param>
-public sealed record UpnpWebServerOptions(string Server, int Port = 0, IReadOnlyList<string>? Names = null);
+/// <param name="Users">Bounds the devices that are served media and the calls of the pages; null for no limit. The
+/// computer itself does not count.</param>
+public sealed record UpnpWebServerOptions(string Server, int Port = 0, IReadOnlyList<string>? Names = null,
+    UserLimit? Users = null);
 
 /// <summary>The HTTP side of UPnP. It serves fixed addresses; when they change, replace it.</summary>
 public interface IUpnpWebServer : IAsyncDisposable
@@ -230,8 +233,17 @@ public sealed class UpnpWebServer : IUpnpWebServer
         }
 
         Interlocked.Increment(ref _running);
+        IDisposable? place = null;
         try
         {
+            if (_options.Users is { } users && Counts(context, local))
+            {
+                if ((place = users.Enter(connection.RemoteIpAddress ?? IPAddress.None)) is null)
+                {
+                    await RefuseAsync(context).ConfigureAwait(false);
+                    return;
+                }
+            }
             await DispatchAsync(context, local).ConfigureAwait(false);
         }
         catch (Microsoft.AspNetCore.Http.BadHttpRequestException e)
@@ -251,8 +263,30 @@ public sealed class UpnpWebServer : IUpnpWebServer
         }
         finally
         {
+            place?.Dispose();
             Interlocked.Decrement(ref _running);
         }
+    }
+
+    // What a person uses: media and the calls of the pages. Descriptions, browsing by UPnP and events do not count:
+    // televisions and routers ask for them on their own.
+    internal static bool Counts(HttpContext context, IPAddress local)
+    {
+        if (context.Connection.RemoteIpAddress is not { } remote || IPAddress.IsLoopback(remote) || remote.Equals(local))
+            return false;
+        var path = context.Request.Path.Value ?? "";
+        // An open page asks for the status by itself: a forgotten tab must not keep its place.
+        return path.Contains("/media/", StringComparison.Ordinal) || path.Contains("/web/api/", StringComparison.Ordinal)
+            && !path.EndsWith("/web/api/status", StringComparison.Ordinal);
+    }
+
+    // Marked, so that the page can tell it from another refusal and say it in its language.
+    private static Task RefuseAsync(HttpContext context)
+    {
+        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        context.Response.Headers.RetryAfter = "60";
+        context.Response.Headers["X-Busy"] = "users";
+        return context.Response.WriteAsync("The server is used by too many devices. Try again later.");
     }
 
     private static void Fail(HttpContext context, int status)

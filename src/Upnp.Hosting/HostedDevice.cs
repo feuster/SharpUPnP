@@ -18,6 +18,8 @@ internal sealed class HostedDevice : IHostedUpnpDevice
     private readonly INetworkInterfaceProvider _interfaces;
     private readonly UpnpDeviceHostOptions _options;
     private readonly ILoggerFactory _logging;
+    // One for all addresses, and kept when they change.
+    private readonly UserLimit? _users;
     private readonly Announced _announced = new();
     private readonly Dictionary<IPAddress, (UpnpWebServer Server, LocalEndpointInfo Endpoint)> _servers = [];
     private readonly ConcurrentDictionary<IPAddress, Uri> _locations = new();
@@ -47,6 +49,7 @@ internal sealed class HostedDevice : IHostedUpnpDevice
         _subscriptions = new(_documents, logger: logging.CreateLogger<Subscriptions>()) { Changed = OnHosting };
         _interfaces = interfaces;
         _options = options;
+        _users = options.MaxUsers > 0 ? new(options.MaxUsers) : null;
         _logging = logging;
         _disposal = new(StopAsync);
     }
@@ -115,7 +118,7 @@ internal sealed class HostedDevice : IHostedUpnpDevice
         foreach (var (address, prefix) in wanted)
         {
             if (_pages.ContainsKey(address)) continue;
-            var server = new UpnpWebServer(new(_options.Server, port, [.. _options.AllowedNames]),
+            var server = new UpnpWebServer(new(_options.Server, port, [.. _options.AllowedNames], _users),
                 _logging.CreateLogger<UpnpWebServer>());
             try
             {
@@ -262,7 +265,7 @@ internal sealed class HostedDevice : IHostedUpnpDevice
         foreach (var (address, endpoint) in wanted)
         {
             if (_servers.ContainsKey(address)) continue;
-            var server = new UpnpWebServer(new(_options.Server, _options.Port, [.. _options.AllowedNames]),
+            var server = new UpnpWebServer(new(_options.Server, _options.Port, [.. _options.AllowedNames], _users),
                 _logging.CreateLogger<UpnpWebServer>());
             var listening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             try
