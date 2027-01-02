@@ -32,12 +32,17 @@ restart. The log, and messages that come from a device or from VLC, stay in Engl
 **Full screen:** the button, F11 or a double click on the picture; the same or Esc leads back. A click or a key brings
 the controls up, and they go two seconds after the last action (**Settings**: 2 to 30 seconds). The player leaves full screen when nothing plays.
 
+**Station titles:** where a radio station names its songs (ICY), the song stands below the station's name, also in the
+banner in full screen. It appears when playing reaches it, as stations send ahead. TV channels name nothing of the kind.
+
 **Visualizer:** while music or radio plays, a spectrum of 16 bands takes the place of the cover: as a 3D field that
 keeps the last moments (default), or as flat bars; **Settings** switches between them or off. The cover moves into a
 corner, in full screen into a banner below with title, position and bar, which stays when the controls go. The sound is
 analysed by a second, silent player: for a file over a connection of its own, for a station from a copy of the stream.
-Not for HLS radio, which keeps its cover. Switched on while a station already plays, and after a jump, the field may be
-a fraction of a second off. The turning stops where Windows is set to show no animations.
+Not for HLS radio, which keeps its cover. The sound comes first: pictures there is no time for are left out, and
+where they keep coming under 14 a second the field is drawn with 10 by 10 bars. Switched on while a station already plays, and after a jump, the field may be
+a fraction of a second off. In full screen the field stays above the banner and the controls. A stream sent to the
+player without a word about what it is counts as sound where its server says so. The turning stops where Windows is set to show no animations.
 
 **Chapter bar:** switched on in **Settings** (off by default), a film in full screen shows a bar of places above the controls: its chapters, else one every five
 minutes (films up to five minutes without chapters have none). A press jumps there; arrows at both ends move the bar when

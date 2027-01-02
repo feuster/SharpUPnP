@@ -29,8 +29,10 @@ Release 1.2.0. Known limits and what was not tried are listed in [TODO.md](TODO.
 - A [chapter bar in full screen](apps/Upnp.App.MediaServer/README.md#chapter-bar): the chapters of a film, else a
   place every five minutes, each with a picture (needs ffmpeg; off by default). Where the page has its own video
   controls, they offer speed, picture-in-picture and playing on a device as far as the browser can
-- A [visualizer for music and radio](apps/Upnp.App.MediaServer/README.md#visualizer): a 3D spectrum or bars, with a
-  banner of cover, title and position
+- A [visualizer for music and radio](apps/Upnp.App.MediaServer/README.md#visualizer): a 3D spectrum or bars, with
+  cover, title, seek bar and volume. Radio stations that name their songs show them
+- The [number of devices served at once](apps/Upnp.App.MediaServer/README.md#users-at-once) can be limited (off by
+  default)
 - Reached by the computer's address or name, also as `name.local`, `name.fritz` and `name.fritz.box`; names of your own domain can be added
 - With an installed [ffmpeg](apps/Upnp.App.MediaServer/README.md#conversion-with-ffmpeg) it plays files the browser
   cannot, with a choice of sound and subtitle tracks; subtitle files beside a film are offered too
@@ -46,7 +48,7 @@ Release 1.2.0. Known limits and what was not tried are listed in [TODO.md](TODO.
 - Also plays on its own: from media servers, or files and folders of the computer
 - Queue with repeat, sound and subtitle tracks, full screen, mini player, keyboard control
 - A chapter bar with pictures in full screen, off by default
-- A visualizer for music and radio, a 3D spectrum or bars, in the window and in full screen; on by default
+- A visualizer for music and radio, a 3D spectrum or bars, in the window and in full screen; on by default. Radio stations that name their songs show them
 
 **Controller**
 - Finds servers and renderers, browses and searches, plays one file after the other
@@ -77,9 +79,13 @@ as glass with highlights (web page and windows).
 |---|---|
 | ![Web page playing an MP3 from a folder of music with cover art](docs/screenshots/web-music.png) | |
 
+| Web page: visualizer | Web page: chapter bar in full screen |
+|---|---|
+| ![A 3D spectrum over the web page, with cover, title, seek bar and volume below it](docs/screenshots/web-visualizer.png) | ![A film in full screen with a row of chapter pictures above the controls](docs/screenshots/web-chapters.png) |
+
 | Web page: radio playlist | Web page: TV from a playlist |
 |---|---|
-| ![Web page playing an internet radio station of a playlist](docs/screenshots/web-radio.png) | ![Web page playing a TV channel of a playlist](docs/screenshots/web-tv.png) |
+| ![Web page playing a radio station, with the song the station names below the 3D spectrum](docs/screenshots/web-radio.png) | ![Web page playing a TV channel of a playlist](docs/screenshots/web-tv.png) |
 
 | Themes of the web page and the windows |
 |---|
@@ -87,13 +93,17 @@ as glass with highlights (web page and windows).
 
 Light and dark are what *As the system* switches between; blue, red and green are chosen in the settings.
 
+| Media player: radio with its song and the visualizer |
+|---|
+| ![Media player window with a 3D spectrum, the station and the song it names](docs/screenshots/player-visualizer.png) |
+
 | Media player | Controller |
 |---|---|
 | ![Media player playing a video](docs/screenshots/player.png) | ![Controller window with server, renderer and playback controls](docs/screenshots/controller.png) |
 
 *Big Buck Bunny* (c) copyright 2008, Blender Foundation, [peach.blender.org](https://peach.blender.org), licensed under
 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The pictures are CC0. The music is
-from [Remix.Kwed.Org](https://remix.kwed.org/), where the remixes of C64 tunes are free to download. Radio and TV are the public streams of Rockland Radio and ARTE;
+from [Remix.Kwed.Org](https://remix.kwed.org/), where the remixes of C64 tunes are free to download. The music, film and station of the visualizer and chapter bar pictures are generated test media. TV is the public stream of ARTE;
 the rights to what they show remain with them.
 
 ## Apps

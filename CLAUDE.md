@@ -121,6 +121,18 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - The visualizer follows one rule in two places (`Spectrum.cs`/`Visualizer.cs` and `app.js`): change both. In the page
   only `wired` may be connected to Web Audio, never `plain`. Playwright's WebKit has no Web Audio here and its Chromium
   does not play an endless stream: try stations with `channel: 'chrome'`.
+- A live station (no length) is played with `:clock-synchro=0`, its copy for the analysis too: radio servers send
+  half a minute at once, which LibVLC drops as late. To measure sound trouble read `Media.Statistics.LostAudioBuffers`.
+- ICY titles: in the player `IcyStream` takes the blocks out inside `HttpInput`, before anything reads the bytes; on
+  the page the browser asks the station (`followSongs`), never the server. A test station for both needs CORS, an answer
+  to the preflight and `Access-Control-Expose-Headers`.
+- The sound comes before the visualizer: nothing it does may be waited for by playback. Which side of a column shows
+  depends on where the camera stands, not on the sign of the turn. The page's view borrows the music bar's `.controls`
+  (`placeControls`); a dialog's `close` event comes late, so it checks whether the view is open again.
+- `MaxUsers` (`UserLimit`) counts only `media/` and the page's `api/` of other computers, never descriptions, SOAP or
+  events, and not `api/status`, which an open page asks by itself: televisions and routers ask on their own. It is spread like the other server settings, setup included.
+- The setup can be compiled without `publish-release.ps1` (which empties `artifacts/release`): publish the apps into a
+  scratch folder, copy the licences as that script does, and call `installer/build-msi.ps1`.
 - The page's own video controls replace the browser's: what those offer for a film has to be added to `extras` in
   `app.js`. A new `src` resets `playbackRate` to `defaultPlaybackRate`: set both.
 - A page test that mocks the server must send the Content-Security-Policy of `UpnpWebServer`, or it proves nothing about

@@ -25,15 +25,31 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 
 ### Visualizer
 
-- [ ] Not tried: real radio stations, Intel N100 (processor load, player and page), Linux, Safari, Edge, a phone,
-      HLS radio (keeps the cover in the player)
+- [ ] Not tried: Intel N100 (processor load, player and page), Linux, Safari, Edge, a phone, HLS radio (keeps the cover
+      in the player), any station but ROCK ANTENNE (MP3 and AAC)
 - [ ] Player: the choice in Settings not seen on screen; a file opened from the computer has no cover (only media of a
-      server have one)
-- [ ] Processor load on the development machine, window: 27 % of one core with the 3D field, 7 % without; lower it
-      if an N100 struggles
-- [ ] Player full screen: while the controls show, they cover the front of the field
+      server have one; reading it needs a tag reader in the player, not decided)
+- [ ] Processor load on the development machine, window: 21 % of one core with the 3D field, 7 % without
+- [ ] Web view: a phone with touch, and whether the 10 by 10 field comes up by itself on a slow device
 - [ ] Player: after a jump in an MP3 the field is about 0.2 s off
 - [ ] Further kinds (waveform, MilkDrop-like presets): not planned for now
+
+### Station titles and sync
+
+- [ ] Titles not seen with a station of the user's other than ROCK ANTENNE; the page's request not tried in Safari or
+      on a phone; a station without `icy-br` shows a title about half a minute early
+- [ ] Page: a station that does not answer the browser's question about the `Icy-MetaData` header shows no title (ROCK
+      ANTENNE does). The server could read it instead, which would break the rule that it fetches no playlist address:
+      wanted?
+- [ ] TV: ZDF, Phoenix, WDR, 3sat and Tagesschau24 send no titles in their streams (2027-01-02). Showing the programme
+      would need a guide (EPG) from another service: wanted?
+- [ ] Radio over hours: no later re-sync, on purpose (it would be heard). Measured 25 minutes on ROCK ANTENNE; a station
+      with little lead and a fast sound card could stutter after hours
+
+### Users at once
+
+- [ ] Only tried by tests: a second device refused over the network, the field of the launcher by hand, the setup's
+      field on screen and an install over an older one
 
 ### Web page
 
@@ -50,7 +66,7 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
       (torn-file icon). Fixed what WebKit showed (15 s wait for every film) and added time limits and a second try;
       to be confirmed on the phone after installing a new build. Playback failure never reproduced. Which phone and
       browser is it?
-- [ ] Player: a TV channel with redundant streams lists its subtitles twice, under the group's name (ZDFinfo)
+- [ ] Player: the doubled subtitles of ZDFinfo are now listed once by name; not seen on screen
 - [ ] Web page: no picture subtitles (PGS, DVD); reading subtitles from a very large file was not timed
 - [ ] app.js has no automated tests; the windows of launcher, controller and player and the media server's `Program.cs`
       are hardly covered (coverage 2026-12-26: libraries 87 to 98 %, MediaInfo 28 %; apps 15 to 53 %)
@@ -63,7 +79,8 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 
 
 - [ ] Conversion: the software fallback not tried with an installed service (needs a new build installed); why hardware
-      decoding gives nothing there is not known, ffmpeg's messages are thrown away
+      decoding gives nothing there is not known. The server now logs ffmpeg's last message when it falls back: read the
+      log of the service after such a film
 - [ ] NuGet packages: publish to nuget.org or GitHub Packages? The eight `Upnp.*` names were free on nuget.org on
       2026-12-29. Needs the user's account and key
 - [ ] Logos looked up by the server itself: not built, it would have to fetch addresses
@@ -108,6 +125,13 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [ ] Untested: the themes on a Linux desktop
 
 ## Done
+
+### Visualizer fixes and user limit (2027-01-02)
+
+- [x] Spectrum 3D: bars closed; drawn on the render thread, a smaller field where pictures come late
+- [x] Radio in the player: no more gaps and frozen visualizer (found with ROCK ANTENNE); the 3D field is centred
+- [x] Web page: music opens the visualizer at once, with seek bar, volume and repeat; the music bar is hidden meanwhile
+- [x] Setting `MaxUsers` in server, launcher and setup
 
 ### Visualizer and arrows (2027-01-01)
 

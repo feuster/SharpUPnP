@@ -532,7 +532,15 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
   `SoundAnalysis` is a second `MediaPlayer` whose audio goes into callbacks: a file through an `HttpInput` of its own, a
   live stream as a copy of the bytes the first one reads (no second connection to the station). `Spectrum` turns the
   samples into 16 bands and `Visualizer` draws them; the page does the same with Web Audio, on a second audio element
-  with `crossOrigin`, as an element once connected stays so and is silent for a station without CORS.
+  with `crossOrigin`, as an element once connected stays so and is silent for a station without CORS. The player
+  draws on Avalonia's render thread in one call for all faces; `Pace` turns to the smaller field.
+- **Radio:** a station is played without LibVLC's clock synchronisation (`:clock-synchro=0`). With it the half minute a
+  server sends on connecting counts as late and is dropped, with gaps and jumps of the position after it. Nothing syncs
+  again later: a sync needs a new connection, which is heard, and the lead of the server takes up the difference of the
+  two clocks (28 s at 100 ppm last for days).
+- **Station titles (ICY):** `HttpInput` asks with `Icy-MetaData: 1`; `IcyStream` takes the blocks out before anything
+  else reads the bytes, and `TitleAt` gives each song when playing reaches its byte (`icy-br`). `IStreamTitle` of the
+  backend brings it to the window; UPnP events do not carry it. The page asks the station itself (`followSongs`).
 - **Sound and subtitle tracks** are chosen through `ITracks` of the backend; subtitles are off until chosen. This is a
   matter of the window: UPnP has no action for it, so it does not go through `IMediaRendererControl`.
 - Data flow: `UI command → IMediaRendererControl → backend → state change → { GENA LastChange, UI }`.
@@ -572,6 +580,8 @@ the next one of the list; its search uses `Search` of the whole server.
 - Validate the `Host` header against own addresses and names (DNS rebinding): the host name, alone and in the
   network's domains, `.local`, `.fritz` and `.fritz.box`, never a lookup of what was sent; `localhost` only on loopback. Further names only as
   configured (`AllowedNames`).
+- Bound what is served at once where asked (`MaxUsers`, `UserLimit`): by address, media and page calls only. It
+  spares a small computer and is no access control.
 - Web page (media server, on unless switched off): reading is open to the local network like UPnP itself; changing
   files is off unless switched on and needs a login (below). Pages and
   `api/browse` and `api/search` below `web/`, with a Content-Security-Policy of `'self'`; for the stations and channels

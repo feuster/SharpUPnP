@@ -94,6 +94,7 @@ Settings (`appsettings.json`, section `MediaServer`, or the command line):
 | `Port` | HTTP port, default 8290; 0 picks a free one on every address, different at each start. |
 | `WebPage` | `true` (default) serves the web page, `false` switches it off. |
 | `WebPort` | A port of its own for the web page; 0 (default) shares `Port`. |
+| `MaxUsers` | How many devices are served at once; 0 (default) for no limit. See [Users at once](#users-at-once). |
 | `FFmpegPath` | The ffmpeg that converts for the web page; empty (default) searches for one. |
 | `Conversion` | What a conversion spends: `light` (default), `balanced` or `small`. See [Conversion with ffmpeg](#conversion-with-ffmpeg). |
 | `StateDirectory` | Where the device ID and the tag cache (`metadata.json`) are kept. |
@@ -195,6 +196,14 @@ listed so far, and a phone may dim its screen meanwhile. On phones and touch scr
 page's own controls, with a volume slider among them, in place of the browser's; an iPhone and iPad keep the browser's,
 as they take their volume only from their buttons.
 
+### Users at once
+
+With `MaxUsers` (a field in the launcher and the setup) only that many devices are served media and the calls of the
+web page; a further one is told that the server is busy (503). A device is an address: it holds its place while it
+takes something and for two minutes after, so a phone with two addresses counts twice. The server's own computer does
+not count. Browsing and control by UPnP are not limited, and neither are the files of the web page itself. This is to
+spare a small server, not to guard it: it asks for no login.
+
 ### Controls of the page
 
 Where the page puts its own controls under a film in place of the browser's (chapter bar, subtitles, conversion, touch
@@ -222,13 +231,19 @@ previews are on.
 
 ### Visualizer
 
-While the dock plays music or radio, its button *Visualization* opens a spectrum of 16 bands above a banner with cover,
-title and position, also in full screen, where the buttons go after the set time and the banner stays. **Settings**
-chooses *Spectrum 3D* (default), *Bars* or *Off*, per browser; switched on while something plays, it is there from the next
-title on. It is computed in the browser; the server does nothing for
-it.
+A press on *Play* for music or radio opens a spectrum of 16 bands over the page, with cover and title below it and the
+controls of the music bar: play, seek bar (no station has one), volume, previous, next, repeat, full screen. The music
+bar is hidden meanwhile and comes back when the view is closed, which does not stop the music; its button
+*Visualization* opens the view again. In full screen the buttons go after the set time. **Settings** chooses
+*Spectrum 3D* (default), *Bars* or *Off*, per browser; switched on while something plays, it is there from the next
+title on. It is computed in the browser; the server does nothing for it.
 
-- A station must allow other pages to read its stream (CORS). One that does not plays as before, without a picture.
+- Where the pictures keep coming under 18 a second, the field is drawn with 10 by 10 bars. The sound does not wait for
+  the drawing.
+- Where a radio station names its songs (ICY), the song stands beside the station's name. The browser asks the
+  station itself, every 30 s while it plays (16 to 33 kB each time); the server fetches no address of a playlist. A
+  station that does not let pages send that request shows its name only. TV channels name nothing of the kind.
+- A station must allow other pages to read its stream (CORS). One that does not plays in the music bar as before.
 - Not on an iPhone or iPad, where sound that takes that way may stop when the screen locks, and not in a browser
   without Web Audio.
 - It does not turn where reduced motion is asked for.

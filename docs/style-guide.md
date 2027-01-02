@@ -100,8 +100,9 @@ A station's or channel's logo is shown whole on a white tile in every theme: man
   behind) and time with title, the current one with an edge in the accent colour. Where there is no room (40 rem wide or
   32 rem high, 640 × 512 in the player) a button *Chapters* brings it; it is closed at first.
 - The visualizer draws 16 bands on black in both looks: hue from blue (deep) to red (high), older rows darker, at most
-  30 pictures a second; bars fall 1.6 of the height a second, peaks wait 0.5 s. The banner below is of the theme's surface
-  colour and stays in full screen. It turns slowly, not where reduced motion is asked for; nothing flashes.
+  30 pictures a second; bars fall 1.6 of the height a second, peaks wait 0.5 s. A slow computer gets 10 by 10 wider
+  bars. The banner below is of the theme's surface colour and stays in full screen; in the page it holds the controls of
+  the music bar, which is hidden meanwhile. It turns slowly, not where reduced motion is asked for; nothing flashes.
 - The chapter bar has an arrow at each end when not all tiles fit, disabled at its end.
 - In the page's control bar, speed, picture-in-picture and play on a device stand before *Full screen* and wrap with the
   rest; there is no overflow menu. What the browser cannot do is not shown.

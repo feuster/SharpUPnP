@@ -1,4 +1,4 @@
-# Session state, 2027-01-01
+# Session state, 2027-01-02
 
 Where the work stands, for picking it up in a new session. Open items are in [TODO.md](../TODO.md).
 
@@ -27,6 +27,24 @@ The tray icon creates the previews that are missing (`POST api/previews`) and st
 (`DELETE api/previews/run`); the server does the work, and one of the two menu entries is shown. Under 5 % free space on
 the drive of the data folder it asks first. Checked: all tests without the network ones. Not checked: the menu and the
 dialog on screen, and a run of the installed service, which needs the new build.
+
+## Station titles and last open points (2027-01-02)
+
+ICY titles in player and page; no re-sync for long radio (measured: lead of 30 s stays flat over 25 minutes, no lost
+sound); full screen field above the controls; a stream without a description counts as sound by its type; doubled HLS
+subtitles listed once; ffmpeg's message logged on the software fallback. The user asked for the computer to be shut down
+afterwards. Open questions are in [TODO.md](../TODO.md#station-titles-and-sync).
+
+## Visualizer fixes and user limit (2027-01-02)
+
+The columns of Spectrum 3D are closed, the player draws on the render thread, both fall back to 10 by 10 bars, the
+page's view has the music bar's controls and opens on *Play*, and `MaxUsers` limits the devices served. Checked: all
+tests without the network ones; the view in Chrome and Firefox at 1280 and 360 px with a server limited to one user
+(own computer exempt, so the refusal itself is covered by tests only); the setup compiled in the scratch folder, its
+actions in order. Not checked: see [TODO.md](../TODO.md).
+
+Later that day: radio in the player stuttered and the visualizer froze, because LibVLC dropped what a station sends
+ahead; fixed with `:clock-synchro=0`, measured with ROCK ANTENNE in test and app. The 3D field is centred now.
 
 ## Visualizer and chapter bar arrows (2027-01-01)
 
