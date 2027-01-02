@@ -17,6 +17,7 @@ namespace Upnp.App.MediaPlayer.Services;
 internal sealed class LocalMedia : IAsyncDisposable
 {
     private const int MaxFiles = 5000;
+    private const int MaxCover = 10 * 1024 * 1024;
     private const string Audio = "object.item.audioItem.musicTrack";
     private const string Video = "object.item.videoItem";
     private const string Image = "object.item.imageItem.photo";
@@ -66,7 +67,11 @@ internal sealed class LocalMedia : IAsyncDisposable
                 var uri = new Uri($"{root}{number}");
                 queue.Add(new(uri, new DidlItem(number.ToString(CultureInfo.InvariantCulture), "0",
                     Text.Clean(Path.GetFileNameWithoutExtension(file)), kind,
-                    [new DidlResource(uri, new ProtocolInfo("http-get", "*", mime, "*"))])));
+                    [new DidlResource(uri, new ProtocolInfo("http-get", "*", mime, "*"))])
+                {
+                    // Read only when asked for: a folder may hold thousands.
+                    AlbumArtUri = kind == Audio ? new($"{root}art/{number}") : null,
+                }));
             }
             await control.PlayQueueAsync(queue, 0, CancellationToken.None);
             return "";
@@ -120,8 +125,9 @@ internal sealed class LocalMedia : IAsyncDisposable
         var path = context.Request.Path.Value ?? "";
         var start = $"/{_token}/";
         string? file = null;
-        if (path.StartsWith(start, StringComparison.Ordinal)
-            && int.TryParse(path.AsSpan(start.Length), NumberStyles.None, null, out var number))
+        var rest = path.StartsWith(start, StringComparison.Ordinal) ? path[start.Length..] : "";
+        var art = rest.StartsWith("art/", StringComparison.Ordinal);
+        if (int.TryParse(art ? rest.AsSpan(4) : rest, NumberStyles.None, null, out var number))
             lock (_lock) file = number < _files.Count ? _files[number] : null;
         // It may have gone since it was chosen.
         if (file is null || !File.Exists(file))
@@ -129,8 +135,34 @@ internal sealed class LocalMedia : IAsyncDisposable
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             return;
         }
+        if (art)
+        {
+            await (Cover(file) is var (data, type) ? Results.Bytes(data, type) : Results.NotFound())
+                .ExecuteAsync(context).ConfigureAwait(false);
+            return;
+        }
         await Results.File(file, Types[Path.GetExtension(file)].Mime, enableRangeProcessing: true)
             .ExecuteAsync(context).ConfigureAwait(false);
+    }
+
+    // The first picture in the tags. The file names its type: only pictures made of pixels, and none too large.
+    private static (byte[] Data, string Type)? Cover(string file)
+    {
+        try
+        {
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var picture = new ATL.Track(stream, Types[Path.GetExtension(file)].Mime).EmbeddedPictures.FirstOrDefault();
+            if (picture is null || picture.PictureData.Length > MaxCover) return null;
+            var type = picture.MimeType.ToLowerInvariant();
+            if (type is "image/jpg" or "image/pjpeg") type = "image/jpeg";
+            return type is "image/jpeg" or "image/png" or "image/gif" or "image/bmp" or "image/webp"
+                ? (picture.PictureData, type) : null;
+        }
+        // Code from outside: whatever it does with the file, there is just no cover.
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     public async ValueTask DisposeAsync()

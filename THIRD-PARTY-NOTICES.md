@@ -11,8 +11,8 @@ below).
 | [hls.js](https://github.com/video-dev/hls.js) 1.7.5, Copyright Dailymotion | Apache-2.0 | media server (web page) |
 | [MetadataExtractor](https://github.com/drewnoakes/metadata-extractor-dotnet) | Apache-2.0 | media server |
 | [XmpCore](https://github.com/drewnoakes/xmp-core-dotnet) | BSD-3-Clause (Adobe XMP) | media server |
-| [ATL (z440.atl.core)](https://github.com/Zeugma440/atldotnet) | MIT | media server |
-| [Ude.NetStandard](https://github.com/yinyue200/ude) | MPL-1.1, GPL-2.0 or LGPL-2.1 | media server |
+| [ATL (z440.atl.core)](https://github.com/Zeugma440/atldotnet) | MIT | media server, player |
+| [Ude.NetStandard](https://github.com/yinyue200/ude) | MPL-1.1, GPL-2.0 or LGPL-2.1 | media server, player |
 | [Spectre.Console](https://github.com/spectreconsole/spectre.console) | MIT | controller |
 | [Avalonia](https://github.com/AvaloniaUI/Avalonia), MicroCom, Tmds.DBus.Protocol | MIT | player, controller window, server launcher |
 | [SkiaSharp and HarfBuzzSharp](https://github.com/mono/SkiaSharp) with Skia and HarfBuzz | MIT, BSD-3-Clause | player, controller window, server launcher |

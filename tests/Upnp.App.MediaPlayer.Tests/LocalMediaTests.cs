@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using Upnp.App.MediaPlayer.Services;
 using Upnp.Client;
+using Upnp.Core;
 using Xunit;
 
 namespace Upnp.App.MediaPlayer.Tests;
@@ -68,6 +69,42 @@ public sealed class LocalMediaTests : IDisposable
         }
         using var noToken = await client.GetAsync(new Uri(uri, "/0"), ct);
         Assert.Equal(HttpStatusCode.NotFound, noToken.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_cover_in_a_files_tags_is_served_and_nothing_else()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        byte[] png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0];
+        var with = Path.Combine(_folder.FullName, "with.mp3");
+        var svg = Path.Combine(_folder.FullName, "svg.mp3");
+        var sample = Path.Combine(AppContext.BaseDirectory, "Media", "silent.mp3");
+        foreach (var (file, picture) in new[] { (with, png), (svg, "<svg xmlns='http://www.w3.org/2000/svg'/>"u8.ToArray()) })
+        {
+            System.IO.File.Copy(sample, file);
+            var track = new ATL.Track(file);
+            track.EmbeddedPictures.Add(ATL.PictureInfo.fromBinaryData(picture));
+            Assert.True(track.Save());
+        }
+        await using var control = new MediaRendererControl(new NullPlaybackBackend());
+        await using var local = new LocalMedia();
+        using var client = new HttpClient();
+
+        async Task<HttpResponseMessage> CoverOf(string file)
+        {
+            Assert.Equal("", await local.PlayAsync([file], control));
+            var item = DidlLiteSerializer.Read(control.State.MetadataXml!).OfType<DidlItem>().Single();
+            Assert.True(item.AlbumArtUri!.IsLoopback);
+            return await client.GetAsync(item.AlbumArtUri, ct);
+        }
+
+        using var cover = await CoverOf(with);
+        Assert.Equal("image/png", cover.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(png, await cover.Content.ReadAsByteArrayAsync(ct));
+        using var none = await CoverOf(svg);
+        Assert.Equal(HttpStatusCode.NotFound, none.StatusCode);
+        using var plain = await CoverOf(File("plain.mp3"));
+        Assert.Equal(HttpStatusCode.NotFound, plain.StatusCode);
     }
 
     [Fact]

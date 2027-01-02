@@ -1,3 +1,4 @@
+using System.Net;
 using Avalonia.Styling;
 using Avalonia;
 using Avalonia.Controls;
@@ -337,7 +338,10 @@ public sealed partial class MainWindow : Window
         if (art is null) return;
         try
         {
-            var bytes = await Client.GetByteArrayAsync(art);
+            using var answer = await Client.GetAsync(art);
+            // A file without a cover: nothing to report.
+            if (answer.StatusCode == HttpStatusCode.NotFound) return;
+            var bytes = await answer.EnsureSuccessStatusCode().Content.ReadAsByteArrayAsync();
             var picture = await Task.Run(() => Decode(bytes));
             // Another track may have come meanwhile.
             if (_art != art) return;
