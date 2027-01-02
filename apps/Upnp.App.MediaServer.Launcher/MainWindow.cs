@@ -30,6 +30,7 @@ internal sealed class MainWindow : Window
     private readonly TextBox _allowedNames = Box(L.T("Further names"), "nas.example.org");
     private readonly CheckBox _webPage = new() { Content = L.T("Serve the web page") };
     private readonly TextBox _webPort = Box(L.T("Web page port"), L.T("same as Port"));
+    private readonly TextBox _maxUsers = Box(L.T("Users at once"), L.T("no limit"));
     private readonly TextBox _ffmpeg = Box(L.T("ffmpeg program"), L.T("searched for"));
     // In the order of ServerSettings.Conversions.
     private readonly ComboBox _conversion = new()
@@ -102,6 +103,7 @@ internal sealed class MainWindow : Window
         Row(L.T("Name"), _name);
         Row(L.T("Port"), _port);
         Row(L.T("Further names"), _allowedNames);
+        Row(L.T("Users at once"), _maxUsers);
         rows.Children.Add(_webPage);
         Row(L.T("Web page port"), _webPort);
         Row(L.T("ffmpeg program"), _ffmpeg, Button(L.T("Browse for ffmpeg"), () => PickFile(_ffmpeg)));
@@ -138,7 +140,7 @@ internal sealed class MainWindow : Window
         Content = new ScrollViewer { Content = rows };
 
         Show(LoadSettings());
-        foreach (var box in new[] { _program, _folders, _name, _port, _allowedNames,_webPort, _ffmpeg, _state, _rescan,
+        foreach (var box in new[] { _program, _folders, _name, _port, _allowedNames,_webPort, _maxUsers, _ffmpeg, _state, _rescan,
             _ftpPort, _user, _password })
             box.TextChanged += (_, _) => Preview();
         foreach (var check in new[] { _webPage, _savePreviews, _softwareDecoding, _webUpload, _ftp, _ftpPlain })
@@ -208,6 +210,7 @@ internal sealed class MainWindow : Window
         _allowedNames.Text = settings.AllowedNames;
         _webPage.IsChecked = settings.WebPage;
         _webPort.Text = settings.WebPort;
+        _maxUsers.Text = settings.MaxUsers;
         _ffmpeg.Text = settings.FFmpegPath;
         _conversion.SelectedIndex = Math.Max(0, ServerSettings.Conversions.ToList().IndexOf(settings.Conversion));
         _state.Text = settings.StateDirectory;
@@ -248,6 +251,7 @@ internal sealed class MainWindow : Window
         AllowedNames = Text(_allowedNames),
         WebPage = _webPage.IsChecked == true,
         WebPort = Text(_webPort),
+        MaxUsers = Text(_maxUsers),
         FFmpegPath = Text(_ffmpeg),
         Conversion = ServerSettings.Conversions[Math.Max(0, _conversion.SelectedIndex)],
         StateDirectory = Text(_state),

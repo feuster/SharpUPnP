@@ -19,6 +19,8 @@ internal sealed record ServerSettings
     public bool WebPage { get; init; } = true;
     public string WebPort { get; init; } = "";
     public string FFmpegPath { get; init; } = "";
+    /// <summary>How many devices at once; empty or 0 for no limit.</summary>
+    public string MaxUsers { get; init; } = "";
     /// <summary>"light", "balanced" or "small".</summary>
     public string Conversion { get; init; } = "light";
     public string StateDirectory { get; init; } = "";
@@ -59,6 +61,8 @@ internal sealed record ServerSettings
         if (!Folders.Any(f => !string.IsNullOrWhiteSpace(f))) return L.T("Name at least one media folder.");
         if (!IsPort(Port)) return L.T("The port must be a number from 0 to 65535.");
         if (!IsPort(WebPort)) return L.T("The web port must be a number from 0 to 65535.");
+        if (MaxUsers.Length > 0 && !int.TryParse(MaxUsers, NumberStyles.None, CultureInfo.InvariantCulture, out _))
+            return L.T("The number of users must be 0 or more.");
         if (!IsPort(FtpPort)) return L.T("The FTP port must be a number from 1 to 65535.");
         if ((WebUpload || Ftp) && (User.Length == 0 || PasswordHash.Length == 0))
             return L.T("Upload and FTP need a user name and a password.");
@@ -87,6 +91,7 @@ internal sealed record ServerSettings
         Value("Port", Port);
         Value("WebPage", WebPage ? "true" : "false");
         Value("WebPort", WebPort);
+        Value("MaxUsers", MaxUsers);
         Value("AllowedNames", AllowedNames);
         Value("FFmpegPath", FFmpegPath);        Value("Conversion", Conversion);
         Value("StateDirectory", StateDirectory);

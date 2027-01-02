@@ -109,6 +109,7 @@ internal sealed record InstalledService(string Program, bool WebPage, int Port, 
             Port = Value("Port"),
             WebPage = WebPage,
             WebPort = Value("WebPort"),
+            MaxUsers = Value("MaxUsers"),
             AllowedNames = Value("AllowedNames"),
             FFmpegPath = Value("FFmpegPath"),
             Conversion = ServerSettings.Conversions.FirstOrDefault(
