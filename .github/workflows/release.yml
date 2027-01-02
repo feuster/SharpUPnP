@@ -45,6 +45,29 @@ jobs:
             artifacts/release/*/InstallInstructions.txt
           if-no-files-found: error
 
+  # The libraries go to GitHub Packages, with a tag only: a version that is there cannot be replaced.
+  packages:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: The tag is the version
+        run: test "${GITHUB_REF_NAME#[vV]}" = "$(tr -d '[:space:]' < VERSION)"
+      - name: Pack libraries
+        run: bash build-packages.sh
+      - name: Publish the packages
+        env:
+          NUGET_KEY: ${{ github.token }}
+        run: |
+          dotnet nuget push "artifacts/packages/*.nupkg" --api-key "$NUGET_KEY" --skip-duplicate \
+            --source "https://nuget.pkg.github.com/$GITHUB_REPOSITORY_OWNER/index.json"
+
   draft:
     needs: build
     # What was built is offered even if one of the other targets failed.
