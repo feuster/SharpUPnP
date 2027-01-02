@@ -112,9 +112,13 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
   compare, ask the running server's `api/stream` (reading only).
 - `publish-release.ps1` keeps only the archives and setups of its last run: old releases go at the start, each target's
   staged folder and publish output right after it. To compile the setup alone, stage a target again first.
-- `ci.yml` keeps the packages with the run; publishing them to a feed is the user's decision.
-- The server never fetches an address a playlist names, neither stream nor logo: it passes it on. A logo counts only as
+- `ci.yml` only keeps the packages with the run; `release.yml` publishes them to GitHub Packages on a tag.
+- The server passes on the addresses a playlist names and fetches none, neither stream nor logo, with one exception:
+  `api/song` reads one ICY block of the station of a library entry (an ID, never an address from the request).
+  A logo counts only as
   `http` or `https`; title pictures from ICY are not read (no station of the user's lists sends one).
+- A cover from tags follows one rule in two places (`MediaMetadata.Picture`, `LocalMedia.Cover` of the player): pixel
+  pictures only, 10 MiB at most.
 - The chapter bar's places follow one rule in two places (`marks` in `app.js`, `ChapterMarks.From` in the player):
   change both. Its pictures are never saved; in the page scroll events of the bar do not bubble, and Playwright's
   Firefox ignores the viewport in full screen (try small screens in Chromium and WebKit).
@@ -124,13 +128,13 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - A live station (no length) is played with `:clock-synchro=0`, its copy for the analysis too: radio servers send
   half a minute at once, which LibVLC drops as late. To measure sound trouble read `Media.Statistics.LostAudioBuffers`.
 - ICY titles: in the player `IcyStream` takes the blocks out inside `HttpInput`, before anything reads the bytes; on
-  the page the browser asks the station (`followSongs`), never the server. A test station for both needs CORS, an answer
-  to the preflight and `Access-Control-Expose-Headers`.
+  the page `followSongs` asks `api/song` (`StationSongs`). Both read the title with `IcyMetadata` of `Upnp.Core`.
 - The sound comes before the visualizer: nothing it does may be waited for by playback. Which side of a column shows
   depends on where the camera stands, not on the sign of the turn. The page's view borrows the music bar's `.controls`
   (`placeControls`); a dialog's `close` event comes late, so it checks whether the view is open again.
 - `MaxUsers` (`UserLimit`) counts only `media/` and the page's `api/` of other computers, never descriptions, SOAP or
-  events, and not `api/status`, which an open page asks by itself: televisions and routers ask on their own. It is spread like the other server settings, setup included.
+  events, and not `api/status` or `api/song`, which an open page asks by itself:
+  televisions and routers ask on their own. It is spread like the other server settings, setup included.
 - The setup can be compiled without `publish-release.ps1` (which empties `artifacts/release`): publish the apps into a
   scratch folder, copy the licences as that script does, and call `installer/build-msi.ps1`.
 - The page's own video controls replace the browser's: what those offer for a film has to be added to `extras` in

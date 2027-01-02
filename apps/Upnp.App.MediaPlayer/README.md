@@ -33,7 +33,9 @@ restart. The log, and messages that come from a device or from VLC, stay in Engl
 the controls up, and they go two seconds after the last action (**Settings**: 2 to 30 seconds). The player leaves full screen when nothing plays.
 
 **Station titles:** where a radio station names its songs (ICY), the song stands below the station's name, also in the
-banner in full screen. It appears when playing reaches it, as stations send ahead. TV channels name nothing of the kind.
+banner in full screen. It appears when playing reaches it, as stations send ahead. TV channels name nothing of the kind, and no programme guide is used.
+
+**Covers:** files opened from this computer show the picture in their tags; a picture file in the folder is not used.
 
 **Visualizer:** while music or radio plays, a spectrum of 16 bands takes the place of the cover: as a 3D field that
 keeps the last moments (default), or as flat bars; **Settings** switches between them or off. The cover moves into a

@@ -7,6 +7,13 @@ Where the work stands, for picking it up in a new session. Open items are in [TO
 - Branch `master`, one commit per area. The user pushes and tags.
 - Version 1.2.0 (`VERSION`). The user pushes and tags.
 
+## Answers to the open questions (2027-01-02)
+
+The server reads station titles (`api/song`), no external EPG, covers from tags in the player, GitHub Packages on a tag,
+playlists were taken over by the user, the user tags releases. The installed build `36ca424` converted three HEVC films
+without the software fallback. The new features are not in the installed build. The user dropped the preview fault on
+a phone; no question is open.
+
 ## Saved previews (2026-12-31)
 
 The web page's video and photo previews can be kept in `previews` beside `metadata.json` (`SavePreviews`, off by
@@ -95,15 +102,6 @@ channel, so it is untried there.
 format. `info()` and server previews have a time limit and a second try, a failed picture is asked for again. Tested
 with the changed `app.js` put into the page of the server at `192.168.0.10` (Playwright WebKit, Firefox, Chromium; with
 one preview request failing and one never answered). The server itself still has the old page.
-
-Waiting for the user: publishing the packages; copying the lists into the media folder; rebuilding and installing.
-
-Open questions to the user:
-
-- Which phone and browser shows the fault? The cause on it is assumed, not seen.
-- Does playback still fail after the new build? It was never reproduced; then: which film, what the page shows.
-- The user saw the fault begin with the changes to the processor load of conversions; no link was found (server
-  previews took 0.3 s for the films tried, and the waiting code is older). Still the case after the new build?
 
 ## Checked
 

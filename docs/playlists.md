@@ -10,7 +10,9 @@ extension, with its entries in their own order. UPnP players and the web page li
 | `.m3u`, `.m3u8` | M3U, extended M3U | one entry per line; the title and `tvg-logo` of `#EXTINF` |
 | `.pls` | PLS | `File1=`, `File2=`, … in the order of their numbers, with `Title1=`, … |
 
-Other `#` lines and M3U attributes (`group-title` and the like) are ignored: no groups or programme guide. Other formats (ASX, WPL, XSPF, CUE) are not read.
+Other `#` lines and M3U attributes (`group-title` and the like) are ignored: no groups or programme guide.
+No programme guide (EPG) of another service is used either: a TV channel shows a title only if its stream sends one,
+which ZDF, Phoenix, WDR, 3sat and Tagesschau24 do not (seen 2027-01-02). Other formats (ASX, WPL, XSPF, CUE) are not read.
 
 A file is read as UTF-8, with or without a byte order mark; else as Latin-1. A file name that is not found that way is
 also tried as the DOS (850) and Windows (1252) code pages would write it.
@@ -29,7 +31,7 @@ a file outside the media folders is left out, and the log says how many entries 
 
 A shared file keeps its own title and tags. An address takes the title from the playlist, or shows its host name.
 
-The server never fetches an address; the player or browser does. What it is follows from the address:
+The player or browser fetches the address; the server only asks a radio station for its song, for the web page. What it is follows from the address:
 
 - ending in `.m3u8`: a TV stream (HLS);
 - ending in a known extension (`.mp3`, `.mp4`, `.jpg`, …): that kind of file;

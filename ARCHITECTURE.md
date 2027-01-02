@@ -226,7 +226,7 @@ as `DELETE api/previews` does first, and `GET` says `running`.
 UPnP devices always get the file as it is.
 Radio and TV go from their stations straight to the browser. Where it cannot play HLS itself, the media server's page
 does so with hls.js, a file of the page loaded on first use; the station then has to allow that (CORS). The server
-relays nothing. A channel's subtitles are loaded by hls.js and drawn by the page, as a film's are, off until chosen.
+relays nothing; it only reads the song a station names (`api/song`, 6.2). A channel's subtitles are loaded by hls.js and drawn by the page, as a film's are, off until chosen.
 
 ### 3.6 Upnp.Client (MediaRenderer)
 
@@ -337,6 +337,9 @@ The feed folder must exist before restore, hence the committed `.gitkeep`.
 Only the libraries are packed. The version is read from the `VERSION` file in the repository root. With warnings as errors, an undocumented public member in a
 library fails the build (CS1591); that is intended. Debugging across package boundaries uses **embedded PDBs with
 embedded sources**, not `.snupkg`: symbol packages are meant for a symbol server, which a folder feed is not.
+
+A release tag also publishes the packages to GitHub Packages (`release.yml`), where a version cannot be replaced;
+builds of this repository still take them from the local feed only.
 
 ### 4.3 Directory.Packages.props
 
@@ -511,7 +514,8 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
   sees an address of the stream. The volume follows hearing, gain = 10^(10·log2(p)/20). Behind an ID3 tag the demuxer is forced, so that LibVLC cannot choose a playlist reader.
 - **Local files** (chosen or dropped by the user) are served by `LocalMedia` on 127.0.0.1, by number behind a random
   token, and queued like any other address. The `http`/`https` rule of control and backend stays as it is, and a
-  controller sees no path. It is a UI feature: nothing a controller sends can add a file.
+  controller sees no path. It is a UI feature: nothing a controller sends can add a file. An audio file's cover is the
+  first picture of its tags (ATL), read only when asked for, pixel formats up to 10 MiB.
 - **Full screen** hides everything but the stage of the same window; the video view is never moved, its native window
   would be made anew. Controls on the video are the content of `VideoView`, a window of its own: keys are handled
   there too, and a double click is read from `ClickCount`, since `DoubleTapped` comes twice there.
@@ -540,7 +544,9 @@ Services: LibVlcPlaybackBackend : IMediaPlaybackBackend ; renderer host from Upn
   two clocks (28 s at 100 ppm last for days).
 - **Station titles (ICY):** `HttpInput` asks with `Icy-MetaData: 1`; `IcyStream` takes the blocks out before anything
   else reads the bytes, and `TitleAt` gives each song when playing reaches its byte (`icy-br`). `IStreamTitle` of the
-  backend brings it to the window; UPnP events do not carry it. The page asks the station itself (`followSongs`).
+  backend brings it to the window; UPnP events do not carry it. The page asks the server (`api/song?id=`,
+  `followSongs`), as many stations do not allow a browser to send that header: the server reads one block of the station
+  of that library entry, keeps the answer 15 s for all viewers, and the call does not count for `MaxUsers`.
 - **Sound and subtitle tracks** are chosen through `ITracks` of the backend; subtitles are off until chosen. This is a
   matter of the window: UPnP has no action for it, so it does not go through `IMediaRendererControl`.
 - Data flow: `UI command → IMediaRendererControl → backend → state change → { GENA LastChange, UI }`.
@@ -601,7 +607,8 @@ the next one of the list; its search uses `Search` of the whole server.
 - Rate-limit SSDP replies (amplification).
 - Media is served by opaque ID only, inside configured roots, without following links out of them.
 - A playlist can name only files that the scan found; its paths are never opened or probed. Its `http`/`https`
-  addresses are published without being fetched.
+  addresses are published without being fetched, except that `api/song` reads one ICY block of a station, asked for by
+  library ID, and answers with the title alone.
 - Changing files (`FileAccessOptions`, off by default: web page and/or FTP) goes through `FileStore` alone. A path is
   matched level by level against the real entries of the shares, so `..`, short names, streams and links lead nowhere;
   names are checked, only published file types are taken, nothing is overwritten, an upload is written beside its place

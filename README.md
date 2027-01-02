@@ -131,8 +131,9 @@ per computer, and the player plays the files given on its command line.
 | `Upnp.Client` | MediaRenderer device with a replaceable playback backend |
 | `Upnp.Controller` | Control point |
 
-The packages are not published on a feed; they are built into `artifacts/packages`, and each CI run on GitHub keeps
-them as `nuget-packages`. The
+A release tag publishes the packages to GitHub Packages
+(`https://nuget.pkg.github.com/feuster/index.json`); reading them there needs a GitHub token with `read:packages`, even
+for public packages. Each CI run also keeps them as `nuget-packages`. The
 [developer guide](docs/developer-guide.md) shows how to use them, with examples.
 
 ## Release
@@ -160,7 +161,7 @@ without arguments, so it builds everything. The macOS archives have no player. N
 are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md); notes for Linux
 and macOS are in the [media server README](apps/Upnp.App.MediaServer/README.md#quick-start).
 
-On GitHub, `.github/workflows/release.yml` builds the same: a tag `v<VERSION>` (or `V<VERSION>`) collects all targets with their checksums in a draft release, which is published by hand, or adds them to the release already made for that tag; started by hand (*Run workflow*) it only builds and keeps the files with the run.
+On GitHub, `.github/workflows/release.yml` builds the same: a tag `v<VERSION>` (or `V<VERSION>`) collects all targets with their checksums in a draft release, which is published by hand, or adds them to the release already made for that tag. A tag also publishes the NuGet packages; started by hand (*Run workflow*) it only builds and keeps the files with the run.
 
 ## Build
 

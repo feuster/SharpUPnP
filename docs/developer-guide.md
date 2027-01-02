@@ -6,7 +6,15 @@ default).
 
 ## Getting the packages
 
-The packages are not on a public feed. Build them from the source tree:
+Releases publish them to GitHub Packages (`https://nuget.pkg.github.com/feuster/index.json`), which asks for a GitHub
+token with `read:packages` even for public packages; keep it out of files that are committed:
+
+```
+dotnet nuget add source https://nuget.pkg.github.com/feuster/index.json --name sharpupnp \
+    --username <GitHub user> --password <token> --store-password-in-clear-text
+```
+
+Or build them from the source tree:
 
 ```
 ./build-packages.ps1          # Windows, PowerShell 7.4 or later

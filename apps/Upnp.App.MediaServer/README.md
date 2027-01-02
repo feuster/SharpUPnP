@@ -127,7 +127,7 @@ and disc images are not published. Links and hidden or system files are not publ
 
 Playlists (`.m3u`, `.m3u8`, `.pls`) appear as folders, in their own order. A file they name is listed only if it lies
 in a media folder; `http` and `https` addresses (internet radio, TV channels) are passed on as they are, and the server
-does not fetch them. An address ending in `.m3u8` counts as a TV stream, one without a known extension as MP3 radio.
+does not fetch them (only the song a radio station names, for the web page). An address ending in `.m3u8` counts as a TV stream, one without a known extension as MP3 radio.
 A station or channel takes the logo its playlist names (`tvg-logo`).
 Formats, entries and limits: [playlists](../../docs/playlists.md).
 
@@ -240,9 +240,10 @@ title on. It is computed in the browser; the server does nothing for it.
 
 - Where the pictures keep coming under 18 a second, the field is drawn with 10 by 10 bars. The sound does not wait for
   the drawing.
-- Where a radio station names its songs (ICY), the song stands beside the station's name. The browser asks the
-  station itself, every 30 s while it plays (16 to 33 kB each time); the server fetches no address of a playlist. A
-  station that does not let pages send that request shows its name only. TV channels name nothing of the kind.
+- Where a radio station names its songs (ICY), the song stands beside the station's name. The server asks the
+  station every 30 s while it plays and reads only up to the first title (usually 16 to 33 kB); apart from this it
+  fetches no address of a playlist. TV channels whose stream sends no title show their name only; no programme guide
+  (EPG) is used.
 - A station must allow other pages to read its stream (CORS). One that does not plays in the music bar as before.
 - Not on an iPhone or iPad, where sound that takes that way may stop when the screen locks, and not in a browser
   without Web Audio.

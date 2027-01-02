@@ -27,24 +27,21 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 
 - [ ] Not tried: Intel N100 (processor load, player and page), Linux, Safari, Edge, a phone, HLS radio (keeps the cover
       in the player), any station but ROCK ANTENNE (MP3 and AAC)
-- [ ] Player: the choice in Settings not seen on screen; a file opened from the computer has no cover (only media of a
-      server have one; reading it needs a tag reader in the player, not decided)
+- [ ] Player: the choice in Settings not seen on screen; the cover from the tags of a file opened from the computer
+      not seen on screen
 - [ ] Processor load on the development machine, window: 21 % of one core with the 3D field, 7 % without
 - [ ] Web view: a phone with touch, and whether the 10 by 10 field comes up by itself on a slow device
 - [ ] Player: after a jump in an MP3 the field is about 0.2 s off
 - [ ] Player full screen: the field now stays above the controls; not seen on screen with the controls showing
-- [ ] Web page: after the last change to the station titles (retry after a failed request) only Chrome had run them
+- [ ] Web page: giving up after three failed title requests not run in a browser
 - [ ] Further kinds (waveform, MilkDrop-like presets): not planned for now
 
 ### Station titles and sync
 
-- [ ] Titles not seen with a station of the user's other than ROCK ANTENNE; the page's request not tried in Safari or
-      on a phone; a station without `icy-br` shows a title about half a minute early
-- [ ] Page: a station that does not answer the browser's question about the `Icy-MetaData` header shows no title (ROCK
-      ANTENNE does). The server could read it instead, which would break the rule that it fetches no playlist address:
-      wanted?
-- [ ] TV: ZDF, Phoenix, WDR, 3sat and Tagesschau24 send no titles in their streams (2027-01-02). Showing the programme
-      would need a guide (EPG) from another service: wanted?
+- [ ] Titles not seen with a station of the user's other than ROCK ANTENNE; the page not tried in Safari or on a
+      phone; a station without `icy-br` shows a title about half a minute early in the player
+- [ ] Titles read by the server (`api/song`): not tried with an installed build; a station that answers `ICY 200 OK`
+      (old SHOUTcast) gives none. Tried with a test build: 12 stations of the user's lists, 4 hosts, all named a title
 - [ ] Radio over hours: no later re-sync, on purpose (it would be heard). Measured 25 minutes on ROCK ANTENNE; a station
       with little lead and a fast sound card could stutter after hours
 
@@ -64,10 +61,6 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
       place, the warning under 5 % free space, a run of the installed service over the whole library
 - [ ] Saved previews not tried: the tray menu and its window, the launcher's checkbox, installing the new setup (rights
       on `C:\ProgramData\SharpUPnP`, move of `metadata.json`), Linux systemd unit
-- [ ] Web page on the user's phone: video previews missing on the first visit and playback sometimes failing
-      (torn-file icon). Fixed what WebKit showed (15 s wait for every film) and added time limits and a second try;
-      to be confirmed on the phone after installing a new build. Playback failure never reproduced. Which phone and
-      browser is it?
 - [ ] Player: the doubled subtitles of ZDFinfo are now listed once by name; not seen on screen
 - [ ] Web page: no picture subtitles (PGS, DVD); reading subtitles from a very large file was not timed
 - [ ] app.js has no automated tests; the windows of launcher, controller and player and the media server's `Program.cs`
@@ -80,11 +73,10 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
       refuse a stream without ranges)
 
 
-- [ ] Conversion: the software fallback not tried with an installed service (needs a new build installed); why hardware
-      decoding gives nothing there is not known. The server now logs ffmpeg's last message when it falls back: read the
-      log of the service after such a film
-- [ ] NuGet packages: publish to nuget.org or GitHub Packages? The eight `Upnp.*` names were free on nuget.org on
-      2026-12-29. Needs the user's account and key
+- [ ] Conversion: the software fallback not seen with the installed service: on 2027-01-02 (build 36ca424) three
+      HEVC films converted without it. Why hardware decoding once gave nothing there is not known; if it happens again,
+      the log of the service has ffmpeg's message
+- [ ] NuGet packages: `release.yml` publishes them to GitHub Packages on a tag; not run yet
 - [ ] Logos looked up by the server itself: not built, it would have to fetch addresses
 
 ### Player
@@ -127,6 +119,14 @@ None of these holds back release 1.0.0 (2026-12-26): known limits, and what has 
 - [ ] Untested: the themes on a Linux desktop
 
 ## Done
+
+### Titles, covers, packages (2027-01-02)
+
+- [x] The server reads the song of a station for the web page (`api/song`)
+- [x] Player: cover from the tags of files opened from the computer
+- [x] No external programme guide (EPG): the limit is in the docs
+- [x] GitHub Packages publishing in `release.yml`
+- [x] Installed service (36ca424): HEVC conversion checked
 
 ### Visualizer fixes and user limit (2027-01-02)
 
