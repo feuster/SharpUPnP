@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using System.Net.NetworkInformation;
 using System.Net;
 using WebRequest = Upnp.WebServer.WebRequest;
@@ -401,8 +402,11 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
         // The viewer's own choice; without one the server's.
         var mode = FFmpegConverter.ParseMode(query.GetValueOrDefault("conversion"));
         var plain = _plain.ContainsKey(version);
+        // Why the first attempt gave nothing, for the log.
+        string? reason = null;
         Func<Process> Converting(bool software) =>
-            () => converter.Convert(file, source, start, track, exact, mode, software);
+            () => converter.Convert(file, source, start, track, exact, mode, software,
+                software ? null : line => reason = line);
         // Only if software would do anything else.
         var fallback = !plain && !FFmpegConverter.Arguments(file, source, start, track, exact, mode ?? converter.Mode,
                 encoder: converter.HardwareEncoder, software: converter.SoftwareDecoding)
@@ -411,7 +415,12 @@ internal sealed class WebLibrary(IContentLibrary library, IWebContentProvider pa
         return new(default, source.VideoCodec is null ? "audio/mp4" : "video/mp4")
         {
             Open = _ => ValueTask.FromResult(
-                _conversions.Start(viewer, Converting(plain), fallback, () => _plain[version] = 0)),
+                _conversions.Start(viewer, Converting(plain), fallback, () =>
+                {
+                    _plain[version] = 0;
+                    (library as FolderLibrary)?.Logger.LogWarning("Only software could convert {File}: {Reason}",
+                        file, reason ?? "ffmpeg gave no message");
+                })),
         };
     }
 

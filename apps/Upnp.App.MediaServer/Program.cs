@@ -77,6 +77,13 @@ if (settings["WebPort"] is { Length: > 0 } webNumber)
     // 0: the page shares the port of the device.
     if (parsed != 0) webPort = parsed;
 }
+var maxUsers = 0;
+if (settings["MaxUsers"] is { Length: > 0 } users
+    && !int.TryParse(users, NumberStyles.None, CultureInfo.InvariantCulture, out maxUsers))
+{
+    Console.Error.WriteLine("MediaServer:MaxUsers must be a number from 0 up; 0 for no limit.");
+    return 1;
+}
 var interfaces = settings.GetSection("Interfaces").GetChildren().Select(c => c.Value)
     .OfType<string>().Where(v => !string.IsNullOrWhiteSpace(v)).ToList();
 if (interfaces.FirstOrDefault(i => NetworkInterfaceProvider.MacOf(i) is null) is { } wrong)
@@ -229,6 +236,7 @@ builder.Services.AddUpnpDeviceHost(o =>
 {
     if (port is { } fixedPort) o.Port = fixedPort;
     o.WebPort = webPort;
+    o.MaxUsers = maxUsers;
     // Only where there are web pages: a second entry in Windows' network view that opens them on a double-click.
     o.WebPageEntry = true;
     foreach (var adapter in interfaces) o.Adapters.Add(adapter);

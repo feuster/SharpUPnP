@@ -421,12 +421,15 @@ public sealed partial class FFmpegConverter
 
     /// <summary>Starts a conversion from <paramref name="start"/> seconds on: MP4 in fragments on the output.</summary>
     internal Process Convert(string file, ConversionSource source, double start, int track = 0, bool exact = false,
-        ConversionMode? mode = null, bool plain = false)
+        ConversionMode? mode = null, bool plain = false, Action<string>? said = null)
     {
         var process = Start(Path, Arguments(file, source, start, track, exact, mode ?? Mode, plain, HardwareEncoder,
             SoftwareDecoding));
         // Read away, or ffmpeg stops when the pipe is full.
-        process.ErrorDataReceived += static (_, _) => { };
+        process.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data is { Length: > 0 } line) said?.Invoke(line);
+        };
         process.BeginErrorReadLine();
         return process;
     }

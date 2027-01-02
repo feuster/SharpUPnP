@@ -50,6 +50,8 @@ public sealed class FolderLibraryOptions
 public sealed class FolderLibrary : IRefreshingLibrary, IScanProgress, IFileLibrary
 {
     private readonly ILogger _logger;
+
+    internal ILogger Logger => _logger;
     private readonly FolderScanner _scanner;
     private readonly MetadataCache? _cache;
     private int _scans, _watched;
