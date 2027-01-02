@@ -28,6 +28,7 @@
   <String Id="SoftwareDecoding" Value="Décodage logiciel uniquement" />
   <String Id="AllowedNamesLabel" Value="Autres noms :" />
   <String Id="PortLabel" Value="Port de la page web (vide : 8290, partagé avec l’appareil) :" />
+  <String Id="MaxUsersLabel" Value="Appareils servis à la fois (vide : sans limite)" />
   <String Id="ServiceNote" Value="Le service s’exécute sous LocalService : il doit pouvoir lire les dossiers multimédias et ne voit pas les lecteurs réseau connectés. Placez ffmpeg dans un dossier que seuls les administrateurs peuvent modifier, par exemple sous Program Files." />
   <String Id="AccessTitle" Value="Ajouter et supprimer des fichiers" />
   <String Id="AccessLabel" Value="Désactivés sauf si cochés ; nom d’utilisateur et mot de passe requis." />

@@ -19,6 +19,7 @@
     <Property Id="MEDIAFOLDER" Secure="yes" />
     <Property Id="FFMPEG" Secure="yes" />
     <Property Id="WEBPORT" Secure="yes" />
+    <Property Id="MAXUSERS" Secure="yes" />
     <Property Id="ALLOWEDNAMES" Secure="yes" />
     <Property Id="OLDSERVICEALLOWEDNAMES" Secure="yes">
       <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="ServiceAllowedNames" Type="raw" />
@@ -59,8 +60,14 @@
     <Property Id="OLDSERVICEWEBPORT" Secure="yes">
       <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="ServiceWebPort" Type="raw" />
     </Property>
+    <Property Id="OLDSERVICEMAXUSERS" Secure="yes">
+      <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="ServiceMaxUsers" Type="raw" />
+    </Property>
     <Property Id="OLDWEBPORT" Secure="yes">
       <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="WebPort" Type="raw" />
+    </Property>
+    <Property Id="OLDMAXUSERS" Secure="yes">
+      <RegistrySearch Root="HKLM" Key="Software\SharpUPnP" Name="MaxUsers" Type="raw" />
     </Property>
     <!-- What a service was last installed with counts before what the server was: "Change" writes only the former. -->
     <Property Id="OLDSERVICEFOLDER" Secure="yes">
@@ -143,6 +150,10 @@
                  Sequence="first" Condition="NOT WEBPORT AND OLDSERVICEWEBPORT" />
     <SetProperty Action="ServerWebPortBefore" Id="WEBPORT" Value="[OLDWEBPORT]" After="ServiceWebPortBefore"
                  Sequence="first" Condition="NOT WEBPORT AND NOT OLDSERVICEFOLDER AND OLDWEBPORT" />
+    <SetProperty Action="ServiceMaxUsersBefore" Id="MAXUSERS" Value="[OLDSERVICEMAXUSERS]" After="AppSearch"
+                 Sequence="first" Condition="NOT MAXUSERS AND OLDSERVICEMAXUSERS" />
+    <SetProperty Action="ServerMaxUsersBefore" Id="MAXUSERS" Value="[OLDMAXUSERS]" After="ServiceMaxUsersBefore"
+                 Sequence="first" Condition="NOT MAXUSERS AND NOT OLDSERVICEFOLDER AND OLDMAXUSERS" />
     <SetProperty Action="ServiceAllowedNamesBefore" Id="ALLOWEDNAMES" Value="[OLDSERVICEALLOWEDNAMES]"
                  After="AppSearch" Sequence="first" Condition="NOT ALLOWEDNAMES AND OLDSERVICEALLOWEDNAMES" />
     <SetProperty Action="ServerAllowedNamesBefore" Id="ALLOWEDNAMES" Value="[OLDALLOWEDNAMES]"
@@ -165,7 +176,7 @@
          property is empty: "\." alone would share the whole drive. The "\." after a folder keeps its trailing backslash
          from escaping the closing quote. -->
     <SetProperty Id="SERVERARGS" After="CostFinalize" Sequence="execute"
-                 Value="&quot;--MediaServer:Folders:0=[MEDIAFOLDER]\.&quot; &quot;--MediaServer:FFmpegPath=[FFMPEG]&quot;{ &quot;--MediaServer:Folders:1=[MEDIAFOLDER2]\.&quot;}{ &quot;--MediaServer:Folders:2=[MEDIAFOLDER3]\.&quot;}{ &quot;--MediaServer:Folders:3=[MEDIAFOLDER4]\.&quot;}{ &quot;--MediaServer:Folders:4=[MEDIAFOLDER5]\.&quot;}{ &quot;--MediaServer:Folders:5=[MEDIAFOLDER6]\.&quot;}{ &quot;--MediaServer:Folders:6=[MEDIAFOLDER7]\.&quot;}{ &quot;--MediaServer:Folders:7=[MEDIAFOLDER8]\.&quot;}{ &quot;--MediaServer:WebPort=[WEBPORT]&quot;}{ &quot;--MediaServer:AllowedNames=[ALLOWEDNAMES]&quot;}{ &quot;--MediaServer:Conversion=[CONVERSION]&quot;}{ &quot;--MediaServer:SavePreviews=[SAVEPREVIEWS]&quot;}{ &quot;--MediaServer:SoftwareDecoding=[SOFTWAREDECODING]&quot;}" />
+                 Value="&quot;--MediaServer:Folders:0=[MEDIAFOLDER]\.&quot; &quot;--MediaServer:FFmpegPath=[FFMPEG]&quot;{ &quot;--MediaServer:Folders:1=[MEDIAFOLDER2]\.&quot;}{ &quot;--MediaServer:Folders:2=[MEDIAFOLDER3]\.&quot;}{ &quot;--MediaServer:Folders:3=[MEDIAFOLDER4]\.&quot;}{ &quot;--MediaServer:Folders:4=[MEDIAFOLDER5]\.&quot;}{ &quot;--MediaServer:Folders:5=[MEDIAFOLDER6]\.&quot;}{ &quot;--MediaServer:Folders:6=[MEDIAFOLDER7]\.&quot;}{ &quot;--MediaServer:Folders:7=[MEDIAFOLDER8]\.&quot;}{ &quot;--MediaServer:WebPort=[WEBPORT]&quot;}{ &quot;--MediaServer:AllowedNames=[ALLOWEDNAMES]&quot;}{ &quot;--MediaServer:MaxUsers=[MAXUSERS]&quot;}{ &quot;--MediaServer:Conversion=[CONVERSION]&quot;}{ &quot;--MediaServer:SavePreviews=[SAVEPREVIEWS]&quot;}{ &quot;--MediaServer:SoftwareDecoding=[SOFTWAREDECODING]&quot;}" />
 
     <!-- Only holds what the folder dialog works on. -->
     <StandardDirectory Id="TARGETDIR">
@@ -193,6 +204,7 @@
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="MediaFolder" Type="string" Value="[MEDIAFOLDER]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="FFmpegPath" Type="string" Value="[FFMPEG]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="WebPort" Type="string" Value="[WEBPORT]" />
+        <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="MaxUsers" Type="string" Value="[MAXUSERS]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="AllowedNames" Type="string"
                        Value="[ALLOWEDNAMES]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="Conversion" Type="string" Value="[CONVERSION]" />
@@ -235,6 +247,7 @@
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceMediaFolder" Type="string" Value="[MEDIAFOLDER]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceFFmpegPath" Type="string" Value="[FFMPEG]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceWebPort" Type="string" Value="[WEBPORT]" />
+        <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceMaxUsers" Type="string" Value="[MAXUSERS]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceAllowedNames" Type="string"
                        Value="[ALLOWEDNAMES]" />
         <RegistryValue Root="HKLM" Key="Software\SharpUPnP" Name="ServiceConversion" Type="string"
@@ -520,7 +533,9 @@
                  HideCondition="NOT FFMPEG" ShowCondition="FFMPEG" />
         <Control Id="SavePreviews" Type="CheckBox" X="20" Y="163" Width="330" Height="17" Property="SAVEPREVIEWS"
                  CheckBoxValue="true" Text="!(loc.SavePreviews)" HideCondition="NOT FFMPEG" ShowCondition="FFMPEG" />
-        <Control Id="Note" Type="Text" X="20" Y="182" Width="330" Height="50" NoPrefix="yes"
+        <Control Id="MaxUsersLabel" Type="Text" X="20" Y="184" Width="245" Height="12" Text="!(loc.MaxUsersLabel)" />
+        <Control Id="MaxUsers" Type="Edit" X="270" Y="181" Width="60" Height="17" Property="MAXUSERS" Integer="yes" />
+        <Control Id="Note" Type="Text" X="20" Y="199" Width="330" Height="35" NoPrefix="yes"
                  Text="!(loc.ServiceNote)" />
         <Control Id="Line" Type="Line" X="0" Y="234" Width="370" Height="0" />
         <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
