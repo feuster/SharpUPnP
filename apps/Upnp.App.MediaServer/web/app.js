@@ -1232,72 +1232,39 @@ async function watch(item) {
 
 let listening = 0, sounding = null, heardItem = null;
 
-// What a station says it plays (ICY). The browser asks it itself: the server fetches no address of a playlist.
+// What a station says it plays (ICY). The server asks it: many stations do not let a page send the header for it.
 let song = '';
 const nowTitle = item => (item.artist ? tr('{0} by {1}', item.title, item.artist) : item.title) + (song ? ' · ' + song : '');
 
-// The song of the first block; null for a station that names none at all, undefined when this block is empty.
-async function readSong(response) {
-  const every = Number(response.headers.get('icy-metaint'));
-  if (!(every > 0 && every <= 1e6) || !response.body) return null;
-  const reader = response.body.getReader();
-  const bytes = new Uint8Array(every + 1 + 255 * 16);
-  let got = 0;
-  while (got <= every || got < every + 1 + bytes[every] * 16) {
-    const { done, value } = await reader.read();
-    if (done) return null;
-    bytes.set(value.subarray(0, bytes.length - got), got);
-    got = Math.min(bytes.length, got + value.length);
-  }
-  const block = bytes.subarray(every + 1, every + 1 + bytes[every] * 16);
-  let text;
-  try { text = new TextDecoder('utf-8', { fatal: true }).decode(block); } catch { text = new TextDecoder('latin1').decode(block); }
-  // A song may hold an apostrophe: only one before a semicolon ends it.
-  const from = text.indexOf("StreamTitle='"), to = text.indexOf("';", from + 13);
-  return from < 0 || to < 0 ? undefined : text.slice(from + 13, to).replace(/[\p{Cc}\p{Cf}]/gu, '').trim();
-}
-
 async function followSongs(item, request) {
-  const ask = async (url, headers, use) => {
-    const stop = new AbortController();
-    const limit = setTimeout(() => stop.abort(), 10000);
-    try {
-      return await use(await fetch(url, { headers, signal: stop.signal, cache: 'no-store', credentials: 'omit' }));
-    } finally {
-      clearTimeout(limit);
-      // A station never ends by itself.
-      stop.abort();
-    }
+  const show = text => {
+    song = text;
+    $('dock-title').textContent = nowTitle(item);
+    tellVisual();
   };
-  try {
-    // First where it leads: a browser follows no redirect when it asks whether it may send a header.
-    const url = await ask(link(item.url), {}, response => response.url);
-    const show = text => {
-      song = text;
-      $('dock-title').textContent = nowTitle(item);
-      tellVisual();
-    };
-    for (let failed = 0; request === listening && heardItem === item;) {
-      let wait = 2000;
-      if (!audio.paused && !document.hidden) {
-        // Each time some of the stream is loaded a second time: not too often.
-        wait = 30000;
-        try {
-          const found = await ask(url, { 'Icy-MetaData': '1' }, readSong);
-          if (found === null || request !== listening || heardItem !== item) return;
-          if (found !== undefined) show(found);
-          failed = 0;
-        } catch {
-          // A gap of the network passes. After three in a row: no more asking, and no old song for good.
-          if (++failed === 3) {
-            if (request === listening && heardItem === item) show('');
-            return;
-          }
+  for (let failed = 0; request === listening && heardItem === item;) {
+    let wait = 2000;
+    if (!audio.paused && !document.hidden) {
+      // Each time the server loads some of the stream: not too often.
+      wait = 30000;
+      try {
+        const response = await fetch('api/song?id=' + encodeURIComponent(item.id),
+          { signal: AbortSignal.timeout(15000), cache: 'no-store' });
+        if (!response.ok) throw new Error(response.status);
+        const found = await response.json();
+        if (found.none || request !== listening || heardItem !== item) return;
+        if (typeof found.title === 'string') show(found.title);
+        failed = 0;
+      } catch {
+        // A gap of the network passes. After three in a row: no more asking, and no old song for good.
+        if (++failed === 3) {
+          if (request === listening && heardItem === item) show('');
+          return;
         }
       }
-      await new Promise(done => setTimeout(done, wait));
     }
-  } catch { /* a station that does not let pages read it says nothing */ }
+    await new Promise(done => setTimeout(done, wait));
+  }
 }
 // Stations which gave nothing to an element that asked for the right to analyse them.
 const unanalysable = new Set();
